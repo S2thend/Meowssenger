@@ -6,12 +6,12 @@ import { useState, useRef, useEffect } from 'react'
 // order by timestamp desc
 function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
     console.log('fetchHistoryNamesByPage called with:', { page, pageSize, uid });
-    
+
     return new Promise((resolve, reject) => {
         try {
             const request = indexedDB.open('MeowssengerDB', 1);
             console.log('IndexedDB open request created');
-            
+
             request.onupgradeneeded = e => {
                 console.log('onupgradeneeded triggered');
                 const db = e.target.result;
@@ -20,20 +20,20 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
                     console.log('Created chatHistory store');
                 }
             };
-            
+
             request.onsuccess = e => {
                 console.log('onsuccess triggered');
                 const db = e.target.result;
                 console.log('DB object stores:', Array.from(db.objectStoreNames));
-                
+
                 try {
                     const tx = db.transaction(['chatHistory'], 'readonly');
                     const store = tx.objectStore('chatHistory');
                     const allRecords = [];
-                    
+
                     console.log('Opening cursor');
                     const cursorRequest = store.openCursor();
-                    
+
                     cursorRequest.onsuccess = event => {
                         const cursor = event.target.result;
                         if (cursor) {
@@ -43,7 +43,7 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
                                     id: cursor.value.id,
                                     name: cursor.value.name || 'New Chat',
                                     title: cursor.value.messages?.[0]?.content?.substring(0, 30) || 'New Chat',
-                                    date: cursor.value.messages?.[cursor.value.messages.length - 1]?.created_time 
+                                    date: cursor.value.messages?.[cursor.value.messages.length - 1]?.created_time
                                 });
                             }
                             cursor.continue();
@@ -56,7 +56,7 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
                             db.close();
                         }
                     };
-                    
+
                     cursorRequest.onerror = event => {
                         console.error('Cursor error:', event.target.error);
                         db.close();
@@ -68,7 +68,7 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
                     resolve([]);
                 }
             };
-            
+
             request.onerror = e => {
                 console.error('IndexedDB open error:', e.target.error);
                 reject(e.target.error);
@@ -102,7 +102,7 @@ function saveChatHistory(chatMessages, selectedChatId, historyName, userId = 'lo
     return new Promise((resolve, reject) => {
         // Open (or create) the database
         const request = indexedDB.open('MeowssengerDB', 1);
-    
+
         // Handle database setup/upgrade
         request.onupgradeneeded = (event) => {
             const db = event.target.result;
@@ -110,32 +110,32 @@ function saveChatHistory(chatMessages, selectedChatId, historyName, userId = 'lo
                 db.createObjectStore('chatHistory', { keyPath: 'id' });
             }
         };
-    
+
         request.onerror = (event) => {
             console.error('IndexedDB error:', event.target.error);
             reject(event.target.error);
         };
-    
+
         request.onsuccess = (event) => {
             const db = event.target.result;
             const transaction = db.transaction(['chatHistory'], 'readwrite');
             const store = transaction.objectStore('chatHistory');
-    
+
             const chatHistory = {
                 id: selectedChatId,
                 uid: userId,
                 name: historyName,
                 messages: chatMessages
             };
-    
+
             store.put(chatHistory);
-    
+
             transaction.oncomplete = () => {
                 db.close();
                 resolve(true);
             };
         };
-        
+
     })
 }
 
@@ -152,7 +152,7 @@ const BEGINING = "Begining"
 const LOADING = "Loading"
 const COMPLETED = "Completed"
 
-export default function ChatView({ chatMessages, setChatMessages, selectedChatId, setChatHistory}) {
+export default function ChatView({ chatMessages, setChatMessages, selectedChatId, setChatHistory }) {
 
     const fetchHistoryList = async () => {
         const historyNames = await fetchHistoryNamesByPage()
@@ -170,7 +170,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
     const [isLoadingReply, setIsLoadingReply] = useState(BEGINING)
 
     useEffect(() => {
-        console.log("isloading",isLoadingReply)
+        console.log("isloading", isLoadingReply)
         if (isLoadingReply === COMPLETED) {
             setIsLoadingReply(BEGINING)
             saveChatHistory(chatMessages, selectedChatId, getHistoryName(chatMessages)).then(result => {
@@ -350,7 +350,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                     {/* Chat messages container with dark theme support */}
                     <div
                         ref={chatContainerRef}
-                        className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-800 p-6 max-h-[calc(100vh-192px)]"
+                        className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900 p-6 max-h-[calc(100vh-192px)]"
                     >
                         {chatMessages.map((message, index) => (
                             <div key={index} className="mb-6">
@@ -451,7 +451,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
 
                     {/* interface when chat message length is 0 */}
                     {chatMessages.length === 0 && (
-                            <div className="h-full max-w-[80vw] mx-auto flex flex-col items-center">
+                        <div className="h-full max-w-[80vw] mx-auto flex flex-col items-center">
                             <div className="text-center mb-1">
                                 <div className="w-10 h-10 md:w-20 md:h-20  bg-blue-500 dark:bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <span className="text-white text-xl md:text-3xl">🐱</span>
@@ -479,7 +479,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                         label: "Learn something interesting about cats"
                                     }
                                 ].map((suggestion) => (
-                                    <div onClick={() => setChatInput(suggestion.name)} 
+                                    <div onClick={() => setChatInput(suggestion.name)}
                                         className="bg-white dark:bg-gray-700 p-2 md:p-4 w-full rounded-lg border border-gray-200 dark:border-gray-600 shadow-sm cursor-pointer hover:shadow-md transition-shadow">
                                         <h3 className="font-medium text-gray-800 dark:text-gray-200 mb-1 text-sm md:text-m">{suggestion.name}</h3>
                                         <p className="text-xs text-gray-500 dark:text-gray-400 md:text-sm">{suggestion.label}</p>
@@ -517,38 +517,38 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                         </div>
                     )}
 
-                {/* Input area with dark theme support - only show when messages exist */}
-                {chatMessages.length > 0 && (
-                    <div className="bg-white dark:bg-gray-900 p-4 border-t border-gray-200 dark:border-gray-700">
-                        <div className="max-w-3xl mx-auto flex">
-                            <div className="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2">
-                                <input
-                                    type="text"
-                                    value={chatInput}
-                                    onChange={(e) => setChatInput(e.target.value)}
-                                    placeholder="Message Meow"
-                                    className="flex-grow bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400"
-                                />
-                                <div className="flex items-center space-x-2 ml-2">
-                                    <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                            <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
-                                        </svg>
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        onClick={handleChatSubmit}
-                                        className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-                                    >
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                            <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-                                        </svg>
-                                    </button>
+                    {/* Input area with dark theme support - only show when messages exist */}
+                    {chatMessages.length > 0 && (
+                        <div className="bg-white dark:bg-gray-900 p-4 border-t border-gray-200 dark:border-gray-700">
+                            <div className="max-w-3xl mx-auto flex">
+                                <div className="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2">
+                                    <input
+                                        type="text"
+                                        value={chatInput}
+                                        onChange={(e) => setChatInput(e.target.value)}
+                                        placeholder="Message Meow"
+                                        className="flex-grow bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400"
+                                    />
+                                    <div className="flex items-center space-x-2 ml-2">
+                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
+                                            </svg>
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            onClick={handleChatSubmit}
+                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                                        >
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                            </svg>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                )}
+                    )}
                 </div>
             </div>
         </>

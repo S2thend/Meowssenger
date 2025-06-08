@@ -16,12 +16,12 @@ const CONSTANTS = {
 // order by timestamp desc
 function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
     console.log('fetchHistoryNamesByPage called with:', { page, pageSize, uid });
-    
+
     return new Promise((resolve, reject) => {
         try {
             const request = indexedDB.open('MeowssengerDB', 1);
             console.log('IndexedDB open request created');
-            
+
             request.onupgradeneeded = e => {
                 console.log('onupgradeneeded triggered');
                 const db = e.target.result;
@@ -30,20 +30,20 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
                     console.log('Created chatHistory store');
                 }
             };
-            
+
             request.onsuccess = e => {
                 console.log('onsuccess triggered');
                 const db = e.target.result;
                 console.log('DB object stores:', Array.from(db.objectStoreNames));
-                
+
                 try {
                     const tx = db.transaction(['chatHistory'], 'readonly');
                     const store = tx.objectStore('chatHistory');
                     const allRecords = [];
-                    
+
                     console.log('Opening cursor');
                     const cursorRequest = store.openCursor();
-                    
+
                     cursorRequest.onsuccess = event => {
                         const cursor = event.target.result;
                         if (cursor) {
@@ -53,7 +53,7 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
                                     id: cursor.value.id,
                                     name: cursor.value.name || 'New Chat',
                                     title: cursor.value.messages?.[0]?.content?.substring(0, 30) || 'New Chat',
-                                    date: cursor.value.messages?.[cursor.value.messages.length - 1]?.created_time 
+                                    date: cursor.value.messages?.[cursor.value.messages.length - 1]?.created_time
                                 });
                             }
                             cursor.continue();
@@ -66,7 +66,7 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
                             db.close();
                         }
                     };
-                    
+
                     cursorRequest.onerror = event => {
                         console.error('Cursor error:', event.target.error);
                         db.close();
@@ -78,7 +78,7 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
                     resolve([]);
                 }
             };
-            
+
             request.onerror = e => {
                 console.error('IndexedDB open error:', e.target.error);
                 reject(e.target.error);
@@ -91,7 +91,7 @@ function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
     });
 }
 
-function removeChatHistoryById(id){
+function removeChatHistoryById(id) {
     return new Promise((resolve, reject) => {
         const request = indexedDB.open('MeowssengerDB', 1);
         request.onsuccess = e => {
@@ -107,11 +107,11 @@ function removeChatHistoryById(id){
 }
 
 
-export default function ChatHistorySideBar({ 
-    isSidebarOpen, 
-    setIsSidebarOpen, 
-    selectedChatId, 
-    setSelectedChatId, 
+export default function ChatHistorySideBar({
+    isSidebarOpen,
+    setIsSidebarOpen,
+    selectedChatId,
+    setSelectedChatId,
     setChatMessages,
     chatHistory,
     setChatHistory
@@ -241,8 +241,8 @@ export default function ChatHistorySideBar({
                             className={`p-3 border-b cursor-pointer transition-colors flex justify-between items-center 
                                 dark:hover:bg-gray-700 dark:text-gray-200 
                                 border-gray-100 hover:bg-gray-100 text-gray-800 
-                                ${selectedChatId === chat.id ? 
-                                    'dark:bg-gray-700 bg-gray-100 border-l-4 dark:border-l-blue-500 border-l-pink-500 font-medium shadow-sm' : 
+                                ${selectedChatId === chat.id ?
+                                    'dark:bg-gray-700 bg-gray-100 border-l-4 dark:border-l-blue-500 border-l-pink-500 font-medium shadow-sm' :
                                     ''}`}
                         >
                             <div>

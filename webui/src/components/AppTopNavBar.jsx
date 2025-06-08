@@ -7,8 +7,8 @@ export default function AppTopNavBar({ isDarkMode, setIsDarkMode, setActiveTab, 
                     <div className="flex items-center">
                         <span className="font-medium mr-2">MCP Connection:</span>
                         <span className={`px-2 py-1 rounded-md text-sm ${connectionStatus === 'connected' ? 'bg-green-100 text-green-800' :
-                                connectionStatus === 'connecting' ? 'bg-yellow-100 text-yellow-800' :
-                                    'bg-red-100 text-red-800'
+                            connectionStatus === 'connecting' ? 'bg-yellow-100 text-yellow-800' :
+                                'bg-red-100 text-red-800'
                             }`}>
                             {connectionStatus || 'disconnected'}
                         </span>

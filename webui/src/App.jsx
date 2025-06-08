@@ -57,9 +57,9 @@ function App() {
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex-1 py-3 px-4 font-medium transition duration-200 ${activeTab === tab.id ?
-                  'bg-transparent text-pink-600 border-b border-pink-500/70 dark:text-blue-400 dark:border-blue-500/70'
-                  :
-                  'bg-transparent text-gray-500 hover:text-pink-500 border-b border-transparent dark:text-gray-400 dark:hover:text-blue-300'
+                'bg-transparent text-pink-600 border-b border-pink-500/70 dark:text-blue-400 dark:border-blue-500/70'
+                :
+                'bg-transparent text-gray-500 hover:text-pink-500 border-b border-transparent dark:text-gray-400 dark:hover:text-blue-300'
                 }`}
             >
               {tab.label}
