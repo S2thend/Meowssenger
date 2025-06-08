@@ -17,9 +17,7 @@ function App() {
 
   const [selectedChatId, setSelectedChatId] = useState(crypto.randomUUID().replaceAll("-", ""))
 
-  const [chatMessages, setChatMessages] = useState([
-    { type: 'bot', content: `Hello! I'm meow, your AI catssistant. How can I help you today?`, created_time: Date.now() }
-  ])
+  const [chatMessages, setChatMessages] = useState([])
 
   const [chatHistory, setChatHistory] = useState([])
 

@@ -449,7 +449,76 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                         ))}
                     </div>
 
-                    {/* Input area with dark theme support */}
+                    {/* interface when chat message length is 0 */}
+                    {chatMessages.length === 0 && (
+                            <div className="h-full max-w-[80vw] mx-auto flex flex-col items-center">
+                            <div className="text-center mb-1">
+                                <div className="w-10 h-10 md:w-20 md:h-20  bg-blue-500 dark:bg-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                                    <span className="text-white text-xl md:text-3xl">🐱</span>
+                                </div>
+                                <h1 className="text-lg md:text-2xl font-bold text-gray-800 dark:text-gray-200 mb-2">Welcome to Meowssenger</h1>
+                                <p className="text-gray-600 dark:text-gray-400 text-sm md:text-m">How can I help you today?</p>
+                            </div>
+
+                            <div className="max-h-[50%] overflow-auto grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl mb-1">
+                                {[
+                                    {
+                                        name: "Tell me about yourself",
+                                        label: "Learn about Meowssenger's capabilities"
+                                    },
+                                    {
+                                        name: "How do you work?",
+                                        label: "Learn about the technology behind Meowssenger"
+                                    },
+                                    {
+                                        name: "What can you help me with?",
+                                        label: "Discover the ways I can assist you"
+                                    },
+                                    {
+                                        name: "Tell me a cat fact",
+                                        label: "Learn something interesting about cats"
+                                    }
+                                ].map((suggestion) => (
+                                    <div onClick={() => setChatInput(suggestion.name)} 
+                                        className="bg-white dark:bg-gray-700 p-2 md:p-4 w-full rounded-lg border border-gray-200 dark:border-gray-600 shadow-sm cursor-pointer hover:shadow-md transition-shadow">
+                                        <h3 className="font-medium text-gray-800 dark:text-gray-200 mb-1 text-sm md:text-m">{suggestion.name}</h3>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 md:text-sm">{suggestion.label}</p>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="max-w-3xl w-full">
+                                <div className="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2">
+                                    <input
+                                        type="text"
+                                        value={chatInput}
+                                        onChange={(e) => setChatInput(e.target.value)}
+                                        placeholder="Message Meow"
+                                        className="flex-grow bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400"
+                                    />
+                                    <div className="flex items-center space-x-2 ml-2">
+                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
+                                            </svg>
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            onClick={handleChatSubmit}
+                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                                        >
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                {/* Input area with dark theme support - only show when messages exist */}
+                {chatMessages.length > 0 && (
                     <div className="bg-white dark:bg-gray-900 p-4 border-t border-gray-200 dark:border-gray-700">
                         <div className="max-w-3xl mx-auto flex">
                             <div className="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2">
@@ -479,6 +548,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                             </div>
                         </div>
                     </div>
+                )}
                 </div>
             </div>
         </>
