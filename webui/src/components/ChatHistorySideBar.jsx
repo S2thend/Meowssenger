@@ -13,22 +13,110 @@ const CONSTANTS = {
 
 }
 
+// order by timestamp desc
+function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
+    console.log('fetchHistoryNamesByPage called with:', { page, pageSize, uid });
+    
+    return new Promise((resolve, reject) => {
+        try {
+            const request = indexedDB.open('MeowssengerDB', 1);
+            console.log('IndexedDB open request created');
+            
+            request.onupgradeneeded = e => {
+                console.log('onupgradeneeded triggered');
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains('chatHistory')) {
+                    db.createObjectStore('chatHistory', { keyPath: 'id' });
+                    console.log('Created chatHistory store');
+                }
+            };
+            
+            request.onsuccess = e => {
+                console.log('onsuccess triggered');
+                const db = e.target.result;
+                console.log('DB object stores:', Array.from(db.objectStoreNames));
+                
+                try {
+                    const tx = db.transaction(['chatHistory'], 'readonly');
+                    const store = tx.objectStore('chatHistory');
+                    const allRecords = [];
+                    
+                    console.log('Opening cursor');
+                    const cursorRequest = store.openCursor();
+                    
+                    cursorRequest.onsuccess = event => {
+                        const cursor = event.target.result;
+                        if (cursor) {
+                            console.log('Cursor found record:', cursor.value);
+                            if (cursor.value.uid === uid || uid === 'local_user') {
+                                allRecords.push({
+                                    id: cursor.value.id,
+                                    name: cursor.value.name || 'New Chat',
+                                    title: cursor.value.messages?.[0]?.content?.substring(0, 30) || 'New Chat',
+                                    date: cursor.value.messages?.[cursor.value.messages.length - 1]?.created_time 
+                                });
+                            }
+                            cursor.continue();
+                        } else {
+                            console.log(`Cursor complete, found ${allRecords.length} records`);
+                            const start = (page - 1) * pageSize;
+                            const result = allRecords.sort((a, b) => b.date - a.date).slice(start, start + pageSize);
+                            console.log('Returning records:', result);
+                            resolve(result);
+                            db.close();
+                        }
+                    };
+                    
+                    cursorRequest.onerror = event => {
+                        console.error('Cursor error:', event.target.error);
+                        db.close();
+                        resolve([]);
+                    };
+                } catch (error) {
+                    console.error('Transaction error:', error);
+                    db.close();
+                    resolve([]);
+                }
+            };
+            
+            request.onerror = e => {
+                console.error('IndexedDB open error:', e.target.error);
+                reject(e.target.error);
+            };
 
-export default function ChatHistorySideBar({ isSidebarOpen, setIsSidebarOpen, selectedChatId, setSelectedChatId, setChatMessages }) {
-
-    const [chatHistory, setChatHistory] = useState([])
-
-    const selectChat = (chatId) => {
-        console.log(`Selected chat: ${chatId}`)
-        setSelectedChatId(chatId)
-        // Future implementation: load selected chat
-        // Only fetch the history list if this is an existing chat
-        // (i.e., don't fetch when selecting a newly created chat)
-        const existingChat = chatHistory.find(chat => chat.id === chatId);
-        if (existingChat) {
-            fetchHistoryList()
+        } catch (error) {
+            console.error('Unexpected error in fetchHistoryNamesByPage:', error);
+            reject(error);
         }
-    }
+    });
+}
+
+function removeChatHistoryById(id){
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open('MeowssengerDB', 1);
+        request.onsuccess = e => {
+            const db = e.target.result;
+            const tx = db.transaction(['chatHistory'], 'readwrite');
+            const store = tx.objectStore('chatHistory');
+            const getReq = store.get(id);
+            getReq.onsuccess = () => resolve(getReq.result);
+            getReq.onerror = reject;
+            tx.oncomplete = () => db.close();
+        }
+    })
+}
+
+
+export default function ChatHistorySideBar({ 
+    isSidebarOpen, 
+    setIsSidebarOpen, 
+    selectedChatId, 
+    setSelectedChatId, 
+    setChatMessages,
+    chatHistory,
+    setChatHistory
+}) {
+
 
     const createNewChat = () => {
 
@@ -39,131 +127,17 @@ export default function ChatHistorySideBar({ isSidebarOpen, setIsSidebarOpen, se
         }
         setChatMessages([])
         setChatHistory([newChat, ...chatHistory])
-        selectChat(newChat.id)
+        setSelectedChatId(newChat.id)
     }
 
-    const deleteChat = async (chatId, event) => {
-        // Stop the click event from propagating to parent elements
-        event.stopPropagation()
-
-        // Get current username from auth context or local storage
-        const username = localStorage.getItem('username') || 'default';
-
-        try {
-
-            // Create the query string - this works in browsers!
-            const url = new URL(`${config.BASE_URL}/api/chatHistory`);
-            url.searchParams.append('username', 'default');
-            url.searchParams.append('historyId', chatId || "all");
-
-            // Call the backend API to delete the chat history
-            const response = await sendRequest(
-                url.toString(),
-                {
-                    method: 'DELETE'
-                },
-                CONSTANTS.WEB
-            );
-
-            const result = await response.json();
-
-            if (!result.success) {
-                console.error('Failed to delete chat history:', result.error);
-                return;
-            }
-
-            // Only update the UI if server deletion was successful
-            // Filter out the chat to be deleted
-            const updatedHistory = chatHistory.filter(chat => chat.id !== chatId)
-            setChatHistory(updatedHistory)
-
-            // If the deleted chat was selected, clear the selection
-            if (selectedChatId === chatId) {
-                //clear chat messages first
-                setChatMessages([])
-                if (updatedHistory.length > 0) {
-                    selectChat(updatedHistory[0].id)
-                } else {
-                    //initialize new chat with new id
-                    setSelectedChatId(crypto.randomUUID().replaceAll("-", ""))
-                }
-            }
-        } catch (error) {
-            console.error('Error deleting chat history:', error);
-        }
-    }
-    // End of chat history sidebar additions
-
-    const fetchHistoryData = async (id) => {
-        try {
-            // Create the query string - this works in browsers!
-            const url = new URL(`${config.BASE_URL}/api/chatHistory`);
-            url.searchParams.append('username', 'default');
-            url.searchParams.append('historyId', id || "all");
-
-            // const result = await sendRequest(
-            //     url.toString(),
-            //     {
-            //         method: "GET"
-            //     },
-            //     CONSTANTS.WEB
-            // );
-
-
-            // const parsedData = await result.json();
-            const parsedData = {
-                messages: [
-                    {
-                        role: "bot",
-                        content: "Hello! How can I help you today?",
-                    }
-                ]
-            }
-            console.log(parsedData);
-            if (parsedData.success) {
-                // Use the result to update your metrics state
-                setChatMessages(parsedData.messages.map(
-                    (message) => {
-                        return {
-                            type: message.role,
-                            ...message
-                        }
-                    }
-                ));
-            }
-        } catch (error) {
-            console.error('Error fetching history data:', error);
-        }
-    };
 
     const fetchHistoryList = async () => {
-        // Create the query string - this works in browsers!
-        const url = new URL(`${config.BASE_URL}/api/chatHistorysByUsername`);
-        url.searchParams.append('username', 'default');
+        const historyNames = await fetchHistoryNamesByPage()
 
-        // const result = await sendRequest(
-        //     url.toString(),
-        //     {
-        //         method: "GET"
-        //     },
-        //     CONSTANTS.WEB
-        // );
-
-
-        // const parsedData = await result.json();
-        const parsedData = {
-            histories: [
-                {
-                    id: "1",
-                    name: "New Chat",
-                    date: Date.now()
-                }
-            ]
-        }
-        console.log(parsedData);
+        console.log(historyNames);
 
         // Sort histories by date in descending order (newest first) before updating state
-        const sortedHistories = parsedData.histories.sort((a, b) => b.date - a.date);
+        const sortedHistories = historyNames.sort((a, b) => b.date - a.date);
         setChatHistory(sortedHistories);
         return sortedHistories;
     };
@@ -171,16 +145,10 @@ export default function ChatHistorySideBar({ isSidebarOpen, setIsSidebarOpen, se
     // Call fetchData oninit
     useEffect(() => {
         const historyList = fetchHistoryList();
-        if (historyList.length > 0) {
-            selectChat(historyList[0].id)
-        }
+        // if (historyList.length > 0) {
+        //     selectChat(historyList[0].id)
+        // }
     }, []);
-
-    useEffect(() => {
-        if (selectedChatId) {
-            fetchHistoryData(selectedChatId);
-        }
-    }, [selectedChatId]);
 
 
 
@@ -269,8 +237,13 @@ export default function ChatHistorySideBar({ isSidebarOpen, setIsSidebarOpen, se
                     {chatHistory.map((chat) => (
                         <div
                             key={chat.id}
-                            onClick={() => selectChat(chat.id)}
-                            className={`p-3 border-b cursor-pointer transition-colors flex justify-between items-center dark:border-gray-700 dark:hover:bg-gray-700 dark:text-gray-200 border-gray-100 hover:bg-gray-100 text-gray-800 ${selectedChatId === chat.id ? 'dark:bg-gray-700 bg-gray-100' : ''}`}
+                            onClick={() => setSelectedChatId(chat.id)}
+                            className={`p-3 border-b cursor-pointer transition-colors flex justify-between items-center 
+                                dark:hover:bg-gray-700 dark:text-gray-200 
+                                border-gray-100 hover:bg-gray-100 text-gray-800 
+                                ${selectedChatId === chat.id ? 
+                                    'dark:bg-gray-700 bg-gray-100 border-l-4 dark:border-l-blue-500 border-l-pink-500 font-medium shadow-sm' : 
+                                    ''}`}
                         >
                             <div>
                                 <div className="font-medium">{chat.name}</div>

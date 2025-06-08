@@ -21,6 +21,7 @@ function App() {
     { type: 'bot', content: `Hello! I'm meow, your AI catssistant. How can I help you today?`, created_time: Date.now() }
   ])
 
+  const [chatHistory, setChatHistory] = useState([])
 
   useEffect(() => {
     if (isDarkMode) {
@@ -84,10 +85,16 @@ function App() {
               setIsSidebarOpen={setIsSidebarOpen}
               selectedChatId={selectedChatId}
               setSelectedChatId={setSelectedChatId}
-              setChatMessages={setChatMessages} />
+              setChatMessages={setChatMessages}
+              chatHistory={chatHistory}
+              setChatHistory={setChatHistory}
+            />
             <ChatView
               chatMessages={chatMessages}
+              selectedChatId={selectedChatId}
               setChatMessages={setChatMessages}
+              chatHistory={chatHistory}
+              setChatHistory={setChatHistory}
             />
           </div>
         )}

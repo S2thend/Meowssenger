@@ -3,11 +3,195 @@ import { useState, useRef, useEffect } from 'react'
 // import config from '../../../core/configs/pulse.confg'
 // import CONSTANTS from '../../../core/configs/constants'
 
-export default function ChatView({ chatMessages, setChatMessages }) {
+// order by timestamp desc
+function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
+    console.log('fetchHistoryNamesByPage called with:', { page, pageSize, uid });
+    
+    return new Promise((resolve, reject) => {
+        try {
+            const request = indexedDB.open('MeowssengerDB', 1);
+            console.log('IndexedDB open request created');
+            
+            request.onupgradeneeded = e => {
+                console.log('onupgradeneeded triggered');
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains('chatHistory')) {
+                    db.createObjectStore('chatHistory', { keyPath: 'id' });
+                    console.log('Created chatHistory store');
+                }
+            };
+            
+            request.onsuccess = e => {
+                console.log('onsuccess triggered');
+                const db = e.target.result;
+                console.log('DB object stores:', Array.from(db.objectStoreNames));
+                
+                try {
+                    const tx = db.transaction(['chatHistory'], 'readonly');
+                    const store = tx.objectStore('chatHistory');
+                    const allRecords = [];
+                    
+                    console.log('Opening cursor');
+                    const cursorRequest = store.openCursor();
+                    
+                    cursorRequest.onsuccess = event => {
+                        const cursor = event.target.result;
+                        if (cursor) {
+                            console.log('Cursor found record:', cursor.value);
+                            if (cursor.value.uid === uid || uid === 'local_user') {
+                                allRecords.push({
+                                    id: cursor.value.id,
+                                    name: cursor.value.name || 'New Chat',
+                                    title: cursor.value.messages?.[0]?.content?.substring(0, 30) || 'New Chat',
+                                    date: cursor.value.messages?.[cursor.value.messages.length - 1]?.created_time 
+                                });
+                            }
+                            cursor.continue();
+                        } else {
+                            console.log(`Cursor complete, found ${allRecords.length} records`);
+                            const start = (page - 1) * pageSize;
+                            const result = allRecords.sort((a, b) => b.date - a.date).slice(start, start + pageSize);
+                            console.log('Returning records:', result);
+                            resolve(result);
+                            db.close();
+                        }
+                    };
+                    
+                    cursorRequest.onerror = event => {
+                        console.error('Cursor error:', event.target.error);
+                        db.close();
+                        resolve([]);
+                    };
+                } catch (error) {
+                    console.error('Transaction error:', error);
+                    db.close();
+                    resolve([]);
+                }
+            };
+            
+            request.onerror = e => {
+                console.error('IndexedDB open error:', e.target.error);
+                reject(e.target.error);
+            };
+
+        } catch (error) {
+            console.error('Unexpected error in fetchHistoryNamesByPage:', error);
+            reject(error);
+        }
+    });
+}
+
+function fetchHistoryById(id) {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open('MeowssengerDB', 1);
+        request.onsuccess = e => {
+            const db = e.target.result;
+            const tx = db.transaction(['chatHistory'], 'readonly');
+            const store = tx.objectStore('chatHistory');
+            const getReq = store.get(id);
+            getReq.onsuccess = () => resolve(getReq.result);
+            getReq.onerror = reject;
+            tx.oncomplete = () => db.close();
+        };
+        request.onerror = reject;
+    });
+}
+
+function saveChatHistory(chatMessages, selectedChatId, historyName, userId = 'local_user') {
+
+    return new Promise((resolve, reject) => {
+        // Open (or create) the database
+        const request = indexedDB.open('MeowssengerDB', 1);
+    
+        // Handle database setup/upgrade
+        request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains('chatHistory')) {
+                db.createObjectStore('chatHistory', { keyPath: 'id' });
+            }
+        };
+    
+        request.onerror = (event) => {
+            console.error('IndexedDB error:', event.target.error);
+            reject(event.target.error);
+        };
+    
+        request.onsuccess = (event) => {
+            const db = event.target.result;
+            const transaction = db.transaction(['chatHistory'], 'readwrite');
+            const store = transaction.objectStore('chatHistory');
+    
+            const chatHistory = {
+                id: selectedChatId,
+                uid: userId,
+                name: historyName,
+                messages: chatMessages
+            };
+    
+            store.put(chatHistory);
+    
+            transaction.oncomplete = () => {
+                db.close();
+                resolve(true);
+            };
+        };
+        
+    })
+}
+
+function getHistoryName(chatMessages) {
+    //DEFAULT find the first user message
+    const userMessage = chatMessages.find(message => message.type === 'user')
+    if (userMessage) {
+        return userMessage.content
+    }
+    return "New Chat"
+}
+
+const BEGINING = "Begining"
+const LOADING = "Loading"
+const COMPLETED = "Completed"
+
+export default function ChatView({ chatMessages, setChatMessages, selectedChatId, setChatHistory}) {
+
+    const fetchHistoryList = async () => {
+        const historyNames = await fetchHistoryNamesByPage()
+
+        console.log(historyNames);
+
+        // Sort histories by date in descending order (newest first) before updating state
+        const sortedHistories = historyNames.sort((a, b) => b.timestamp - a.timestamp);
+        setChatHistory(sortedHistories);
+        return sortedHistories;
+    };
 
     const [chatInput, setChatInput] = useState('')
     const chatContainerRef = useRef(null)
-    const [isLoadingReply, setIsLoadingReply] = useState(true)
+    const [isLoadingReply, setIsLoadingReply] = useState(BEGINING)
+
+    useEffect(() => {
+        console.log("isloading",isLoadingReply)
+        if (isLoadingReply === COMPLETED) {
+            setIsLoadingReply(BEGINING)
+            saveChatHistory(chatMessages, selectedChatId, getHistoryName(chatMessages)).then(result => {
+                console.log("saveChatHistory result", result)
+                //update history list
+                fetchHistoryList()
+                setSelectedChatId(selectedChatId)
+            })
+        }
+    }, [isLoadingReply])
+
+    useEffect(
+        () => {
+            fetchHistoryById(selectedChatId).then(history => {
+                if (history) {
+                    setChatMessages(history.messages)
+                }
+            })
+        },
+        [selectedChatId]
+    )
 
     // Function to scroll to bottom of chat
     const scrollToBottom = () => {
@@ -17,6 +201,11 @@ export default function ChatView({ chatMessages, setChatMessages }) {
             }
         }, 0);
     }
+
+    // Scroll to bottom of chat when messages change
+    useEffect(() => {
+        scrollToBottom();
+    }, [chatMessages]);
 
     const handleChatSubmit = async (e) => {
         e.preventDefault()
@@ -51,7 +240,7 @@ export default function ChatView({ chatMessages, setChatMessages }) {
         }
 
         try {
-            setIsLoadingReply(true)
+            setIsLoadingReply(LOADING)
             // Add Content-Type header
 
             const chat = updatedMessages.map(message => ({ role: message.type, content: message.content }))
@@ -148,16 +337,10 @@ export default function ChatView({ chatMessages, setChatMessages }) {
             console.error('Error in transformers:run handler:', error);
             return { status: 'error', message: error.message };
         } finally {
-            setIsLoadingReply(false)
+            setIsLoadingReply(COMPLETED)
         }
 
     }
-
-
-    // Scroll to bottom of chat when messages change
-    useEffect(() => {
-        scrollToBottom();
-    }, [chatMessages]);
 
     return (
         <>
@@ -181,8 +364,8 @@ export default function ChatView({ chatMessages, setChatMessages }) {
                                     )}
 
                                     <div className={`rounded-lg p-4 break-words max-w-full ${message.type === 'user'
-                                            ? 'bg-white dark:bg-gray-700 shadow-sm dark:text-gray-200'
-                                            : 'bg-blue-50 dark:bg-gray-800 dark:text-gray-200'
+                                        ? 'bg-white dark:bg-gray-700 shadow-sm dark:text-gray-200'
+                                        : 'bg-blue-50 dark:bg-gray-800 dark:text-gray-200'
                                         }`}>
                                         {message.type === 'bot' ? (
                                             message.content.split(/(<think>[\s\S]*?<\/think>)/g).map((part, i) => {
@@ -274,7 +457,7 @@ export default function ChatView({ chatMessages, setChatMessages }) {
                                     type="text"
                                     value={chatInput}
                                     onChange={(e) => setChatInput(e.target.value)}
-                                    placeholder="Message DeepSeek"
+                                    placeholder="Message Meow"
                                     className="flex-grow bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400"
                                 />
                                 <div className="flex items-center space-x-2 ml-2">
