@@ -1,7 +1,4 @@
 import { useState, useRef, useEffect } from 'react'
-// import {getOpenaiClient, sendRequest} from '../../../core/requests_handler'
-// import config from '../../../core/configs/pulse.confg'
-// import CONSTANTS from '../../../core/configs/constants'
 
 // order by timestamp desc
 function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
@@ -151,6 +148,104 @@ function getHistoryName(chatMessages) {
 const BEGINING = "Begining"
 const LOADING = "Loading"
 const COMPLETED = "Completed"
+
+function ChatBubbles({ message, index }) {
+    return (
+        <div key={index} className="mb-6">
+            {/* if bot and think then render think section */}
+            <div className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}>
+                {/* AI Avatar for bot messages */}
+                {message.type === 'bot' && (
+                    <div className="mt-4 flex-shrink-0 h-8 w-8 rounded-full bg-blue-500 dark:bg-blue-600 flex items-center justify-center mr-2 text-white text-sm font-medium">
+                        AI
+                    </div>
+                )}
+
+                <div className={`rounded-lg p-4 break-words max-w-full ${message.type === 'user'
+                    ? 'bg-white dark:bg-gray-700 shadow-sm dark:text-gray-200'
+                    : 'bg-blue-50 dark:bg-gray-800 dark:text-gray-200'
+                    }`}>
+                    {message.type === 'bot' ? (
+                        message.content.split(/(<think>[\s\S]*?<\/think>)/g).map((part, i) => {
+                            if (part.startsWith('<think>') && part.endsWith('</think>')) {
+                                // Extract content between <think> tags
+                                const thinkContent = part.substring(7, part.length - 8);
+                                return (
+                                    <details key={i} className="my-2 text-sm">
+                                        <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 inline-flex items-center">
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span>think complete</span>
+                                        </summary>
+                                        <div className="italic text-gray-500 dark:text-gray-400 border-l-2 border-gray-300 dark:border-gray-600 pl-2 mt-1 ml-1">
+                                            {thinkContent}
+                                        </div>
+                                    </details>
+                                );
+                            }
+                            return <span key={i}>{part}</span>;
+                        })
+                    ) : (
+                        message.content
+                    )}
+                </div>
+
+                {/* Optional user avatar - uncomment if needed */}
+                {
+                    message.type === 'user' && (
+                        <div className="mt-4 flex-shrink-0 h-8 w-8 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center ml-2 text-white text-sm font-medium">
+                            U
+                        </div>
+                    )
+                }
+            </div>
+
+            {/* Reaction buttons placed in a separate div below message */}
+            {message.type === 'bot' && (
+                <div className="flex mt-2 ml-10 space-x-2">
+                    <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2" />
+                        </svg>
+                    </button>
+                    <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                    </button>
+                    <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905a3.61 3.61 0 01-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5" />
+                        </svg>
+                    </button>
+                    <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 14H5.236a2 2 0 01-1.789-2.894l3.5-7A2 2 0 018.736 3h4.018a2 2 0 01.485.06l3.76.94m-7 10v5a2 2 0 002 2h.096c.5 0 .905-.405.905-.904 0-.715.211-1.413.608-2.008L17 13V4m-7 10h2" />
+                        </svg>
+                    </button>
+                </div>
+            )}
+
+            {
+                message.type === 'user' && (
+                    <div className="flex mt-2 mr-10 space-x-2 justify-end">
+                        <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                            </svg>
+                        </button>
+                        <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                        </button>
+                    </div>
+                )
+            }
+        </div>
+    )
+}
 
 export default function ChatView({ chatMessages, setChatMessages, selectedChatId, setChatHistory }) {
 
@@ -353,99 +448,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                         className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900 p-6 max-h-[calc(100vh-192px)]"
                     >
                         {chatMessages.map((message, index) => (
-                            <div key={index} className="mb-6">
-                                {/* if bot and think then render think section */}
-                                <div className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                    {/* AI Avatar for bot messages */}
-                                    {message.type === 'bot' && (
-                                        <div className="mt-4 flex-shrink-0 h-8 w-8 rounded-full bg-blue-500 dark:bg-blue-600 flex items-center justify-center mr-2 text-white text-sm font-medium">
-                                            AI
-                                        </div>
-                                    )}
-
-                                    <div className={`rounded-lg p-4 break-words max-w-full ${message.type === 'user'
-                                        ? 'bg-white dark:bg-gray-700 shadow-sm dark:text-gray-200'
-                                        : 'bg-blue-50 dark:bg-gray-800 dark:text-gray-200'
-                                        }`}>
-                                        {message.type === 'bot' ? (
-                                            message.content.split(/(<think>[\s\S]*?<\/think>)/g).map((part, i) => {
-                                                if (part.startsWith('<think>') && part.endsWith('</think>')) {
-                                                    // Extract content between <think> tags
-                                                    const thinkContent = part.substring(7, part.length - 8);
-                                                    return (
-                                                        <details key={i} className="my-2 text-sm">
-                                                            <summary className="cursor-pointer text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 inline-flex items-center">
-                                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                                </svg>
-                                                                <span>think complete</span>
-                                                            </summary>
-                                                            <div className="italic text-gray-500 dark:text-gray-400 border-l-2 border-gray-300 dark:border-gray-600 pl-2 mt-1 ml-1">
-                                                                {thinkContent}
-                                                            </div>
-                                                        </details>
-                                                    );
-                                                }
-                                                return <span key={i}>{part}</span>;
-                                            })
-                                        ) : (
-                                            message.content
-                                        )}
-                                    </div>
-
-                                    {/* Optional user avatar - uncomment if needed */}
-                                    {
-                                        message.type === 'user' && (
-                                            <div className="mt-4 flex-shrink-0 h-8 w-8 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center ml-2 text-white text-sm font-medium">
-                                                U
-                                            </div>
-                                        )
-                                    }
-                                </div>
-
-                                {/* Reaction buttons placed in a separate div below message */}
-                                {message.type === 'bot' && (
-                                    <div className="flex mt-2 ml-10 space-x-2">
-                                        <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2" />
-                                            </svg>
-                                        </button>
-                                        <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                            </svg>
-                                        </button>
-                                        <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905a3.61 3.61 0 01-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5" />
-                                            </svg>
-                                        </button>
-                                        <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 14H5.236a2 2 0 01-1.789-2.894l3.5-7A2 2 0 018.736 3h4.018a2 2 0 01.485.06l3.76.94m-7 10v5a2 2 0 002 2h.096c.5 0 .905-.405.905-.904 0-.715.211-1.413.608-2.008L17 13V4m-7 10h2" />
-                                            </svg>
-                                        </button>
-                                    </div>
-                                )}
-
-                                {
-                                    message.type === 'user' && (
-                                        <div className="flex mt-2 mr-10 space-x-2 justify-end">
-                                            <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                                                </svg>
-                                            </button>
-                                            <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    )
-                                }
-                            </div>
+                            <ChatBubbles key={index} message={message} />
                         ))}
                     </div>
 
@@ -479,7 +482,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                         label: "Learn something interesting about cats"
                                     }
                                 ].map((suggestion) => (
-                                    <div onClick={() => setChatInput(suggestion.name)}
+                                    <div key={suggestion.name} onClick={() => setChatInput(suggestion.name)}
                                         className="bg-white dark:bg-gray-700 p-2 md:p-4 w-full rounded-lg border border-gray-200 dark:border-gray-600 shadow-sm cursor-pointer hover:shadow-md transition-shadow">
                                         <h3 className="font-medium text-gray-800 dark:text-gray-200 mb-1 text-sm md:text-m">{suggestion.name}</h3>
                                         <p className="text-xs text-gray-500 dark:text-gray-400 md:text-sm">{suggestion.label}</p>
