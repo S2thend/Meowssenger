@@ -463,7 +463,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                 <p className="text-gray-600 dark:text-gray-400 text-sm md:text-m">How can I help you today?</p>
                             </div>
 
-                            <div className="max-h-[50%] overflow-auto grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl mb-1">
+                            <div className="max-h-[50%] overflow-auto grid grid-cols-1 md:grid-cols-2 gap-4 w-full max-w-3xl mb-2 pb-2">
                                 {[
                                     {
                                         name: "Tell me about yourself",
@@ -523,31 +523,47 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                     {/* Input area with dark theme support - only show when messages exist */}
                     {chatMessages.length > 0 && (
                         <div className="bg-white dark:bg-gray-900 p-4 border-t border-gray-200 dark:border-gray-700">
-                            <div className="max-w-3xl mx-auto flex">
-                                <div className="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2">
-                                    <input
-                                        type="text"
+                            <div className="max-w-3xl mx-auto flex flex-col">
+                                {/* First row: textarea for input */}
+                                <div className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2 mb-2">
+                                    <textarea
                                         value={chatInput}
                                         onChange={(e) => setChatInput(e.target.value)}
                                         placeholder="Message Meow"
-                                        className="flex-grow bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400"
+                                        rows="3"
+                                        className="w-full bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 resize-none"
                                     />
-                                    <div className="flex items-center space-x-2 ml-2">
-                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                                </div>
+
+                                {/* Second row: functional buttons */}
+                                <div className="flex justify-between items-center">
+                                    <div className="flex items-center space-x-3">
+                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
                                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                                                 <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
                                             </svg>
                                         </button>
-                                        <button
-                                            type="submit"
-                                            onClick={handleChatSubmit}
-                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-                                        >
+                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
                                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                                <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
+                                            </svg>
+                                        </button>
+                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM14 11a1 1 0 011 1v1h1a1 1 0 110 2h-1v1a1 1 0 11-2 0v-1h-1a1 1 0 110-2h1v-1a1 1 0 011-1z" />
                                             </svg>
                                         </button>
                                     </div>
+                                    <button
+                                        type="submit"
+                                        onClick={handleChatSubmit}
+                                        className="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-md flex items-center"
+                                    >
+                                        <span className="mr-1">Send</span>
+                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                            <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                        </svg>
+                                    </button>
                                 </div>
                             </div>
                         </div>
