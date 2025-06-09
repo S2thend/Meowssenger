@@ -437,6 +437,19 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
 
     }
 
+    const [files, setFiles] = useState([])
+
+    const handleFileUpload = () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.multiple = true;
+        input.onchange = (e) => {
+            console.log("e.target.files", e.target.files)
+            setFiles(files=>[...files, ...e.target.files])
+        };
+        input.click();
+    }
+
     return (
         <>
             <div className="flex-1 flex flex-col dark:bg-gray-900 w-full">
@@ -500,9 +513,9 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                         className="flex-grow bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400"
                                     />
                                     <div className="flex items-center space-x-2 ml-2">
-                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
                                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                                <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
+                                                <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
                                             </svg>
                                         </button>
                                         <button
@@ -524,6 +537,22 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                     {chatMessages.length > 0 && (
                         <div className="bg-white dark:bg-gray-900 p-4 border-t border-gray-200 dark:border-gray-700">
                             <div className="max-w-3xl mx-auto flex flex-col">
+                                {/* Display attached files */}
+                                {files.length > 0 && (
+                                    <div className="mb-2">
+                                        {files.map((file, index) => (
+                                            <div key={index} className="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2 mb-1">
+                                                <span className="text-gray-500 dark:text-gray-400">{file.name}</span>
+                                                <button 
+                                                    onClick={() => setFiles(files.filter((_, i) => i !== index))}
+                                                    className="ml-auto text-gray-500 hover:text-red-500">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                                
                                 {/* First row: textarea for input */}
                                 <div className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2 mb-2">
                                     <textarea
@@ -538,14 +567,11 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                 {/* Second row: functional buttons */}
                                 <div className="flex justify-between items-center">
                                     <div className="flex items-center space-x-3">
-                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
+                                        <button 
+                                        onClick={handleFileUpload}
+                                        className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
                                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                                <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
-                                            </svg>
-                                        </button>
-                                        <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
-                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM7 9a1 1 0 000 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
+                                                <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
                                             </svg>
                                         </button>
                                         <button className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
