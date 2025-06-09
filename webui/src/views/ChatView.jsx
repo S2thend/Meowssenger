@@ -458,7 +458,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                     {/* Chat messages container with dark theme support */}
                     <div
                         ref={chatContainerRef}
-                        className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900 p-6 max-h-[calc(100vh-192px)]"
+                        className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900 p-6 max-h-[calc(100vh-220px)]"
                     >
                         {chatMessages.map((message, index) => (
                             <ChatBubbles key={index} message={message} />
@@ -536,30 +536,88 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                     {/* Input area with dark theme support - only show when messages exist */}
                     {chatMessages.length > 0 && (
                         <div className="bg-white dark:bg-gray-900 p-4 border-t border-gray-200 dark:border-gray-700">
-                            <div className="max-w-3xl mx-auto flex flex-col">
-                                {/* Display attached files */}
-                                {files.length > 0 && (
-                                    <div className="mb-2">
-                                        {files.map((file, index) => (
-                                            <div key={index} className="flex items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2 mb-1">
-                                                <span className="text-gray-500 dark:text-gray-400">{file.name}</span>
-                                                <button 
-                                                    onClick={() => setFiles(files.filter((_, i) => i !== index))}
-                                                    className="ml-auto text-gray-500 hover:text-red-500">
-                                                    ×
-                                                </button>
+                            {/* Display attached files */}
+                            {files.length > 0 && (
+                                <div className="mb-1 pb-2 flex flex-row mx-auto space-x-1 overflow-scroll">
+                                    {files.map((file, index) => {
+                                        // Determine file type
+                                        const fileType = file.type.split('/')[0];
+                                        const fileExtension = file.name.split('.').pop().toLowerCase();
+                                        
+                                        // Set icon based on file type
+                                        let icon = (
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                            </svg>
+                                        );
+                                        
+                                        let bgColor = "bg-gray-100";
+                                        
+                                        if (fileType === 'image') {
+                                            icon = (
+                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                                </svg>
+                                            );
+                                            bgColor = "bg-green-50";
+                                        } else if (fileType === 'audio') {
+                                            icon = (
+                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                                                </svg>
+                                            );
+                                            bgColor = "bg-purple-50";
+                                        } else if (fileType === 'video') {
+                                            icon = (
+                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                                </svg>
+                                            );
+                                            bgColor = "bg-red-50";
+                                        } else if (fileType === 'application' && ['pdf', 'doc', 'docx', 'txt', 'rtf'].includes(fileExtension)) {
+                                            icon = (
+                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                                </svg>
+                                            );
+                                            bgColor = "bg-blue-50";
+                                        }
+                                        
+                                        return (
+                                            <div key={index} className={`${bgColor} flex-shrink-0 flex-row dark:bg-gray-700 rounded-lg overflow-hidden shadow-sm border border-gray-200 dark:border-gray-600 flex flex-col`}>
+                                                <div className="p-1 flex-grow flex flex-row items-center justify-center">
+                                                    {icon}
+                                                    <div className="mt-2 text-center">
+                                                        <p className="text-sm font-medium text-gray-700 dark:text-gray-300 truncate max-w-full" title={file.name}>
+                                                            {file.name.length > 15 ? file.name.substring(0, 12) + '...' : file.name}
+                                                        </p>
+                                                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                            {(file.size / 1024).toFixed(1)} KB
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex justify-end p-1">
+                                                    <button 
+                                                        onClick={() => setFiles(files.filter((_, i) => i !== index))}
+                                                        className="text-gray-400 hover:text-red-500 focus:outline-none">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                                            <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+                                                        </svg>
+                                                    </button>
+                                                </div>
                                             </div>
-                                        ))}
-                                    </div>
-                                )}
-                                
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            <div className="max-w-3xl mx-auto flex flex-col">
                                 {/* First row: textarea for input */}
                                 <div className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 w-full p-2 mb-2">
                                     <textarea
                                         value={chatInput}
                                         onChange={(e) => setChatInput(e.target.value)}
                                         placeholder="Message Meow"
-                                        rows="3"
+                                        rows="1"
                                         className="w-full bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 resize-none"
                                     />
                                 </div>
@@ -583,7 +641,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                     <button
                                         type="submit"
                                         onClick={handleChatSubmit}
-                                        className="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-md flex items-center"
+                                        className="bg-blue-500 dark:bg-gray-600 hover:bg-blue-600 text-white py-1 px-2 rounded-md flex items-center"
                                     >
                                         <span className="mr-1">Send</span>
                                         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">

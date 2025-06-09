@@ -238,7 +238,7 @@ export default function ChatHistorySideBar({
                         <div
                             key={chat.id}
                             onClick={() => setSelectedChatId(chat.id)}
-                            className={`p-3 border-b cursor-pointer transition-colors flex justify-between items-center 
+                            className={`p-3 cursor-pointer transition-colors flex justify-between items-center 
                                 dark:hover:bg-gray-700 dark:text-gray-200 
                                 border-gray-100 hover:bg-gray-100 text-gray-800 
                                 ${selectedChatId === chat.id ?
