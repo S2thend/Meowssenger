@@ -1,4 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
+import 'katex/dist/katex.min.css' // Import KaTeX CSS
 
 // order by timestamp desc
 function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
@@ -184,10 +188,23 @@ function ChatBubbles({ message, index }) {
                                     </details>
                                 );
                             }
-                            return <span key={i}>{part}</span>;
+                            return (
+                                <ReactMarkdown 
+                                    key={i}
+                                    remarkPlugins={[remarkMath]} 
+                                    rehypePlugins={[rehypeKatex]}
+                                >
+                                    {part}
+                                </ReactMarkdown>
+                            );
                         })
                     ) : (
-                        message.content
+                        <ReactMarkdown 
+                            remarkPlugins={[remarkMath]} 
+                            rehypePlugins={[rehypeKatex]}
+                        >
+                            {message.content}
+                        </ReactMarkdown>
                     )}
                 </div>
 
