@@ -127,5 +127,21 @@ function getHistoryName(chatMessages) {
     return "New Chat"
 }
 
+function fetchHistoryById(id) {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open('MeowssengerDB', 1);
+        request.onsuccess = e => {
+            const db = e.target.result;
+            const tx = db.transaction(['chatHistory'], 'readonly');
+            const store = tx.objectStore('chatHistory');
+            const getReq = store.get(id);
+            getReq.onsuccess = () => resolve(getReq.result);
+            getReq.onerror = reject;
+            tx.oncomplete = () => db.close();
+        };
+        request.onerror = reject;
+    });
+}
 
-export { fetchHistoryNamesByPage, saveChatHistory, getHistoryName };
+
+export { fetchHistoryNamesByPage, saveChatHistory, getHistoryName, fetchHistoryById };
