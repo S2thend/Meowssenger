@@ -1,17 +1,4 @@
 import { useState, useRef, useEffect } from 'react'
-// import {sendRequest} from '../../../core/requests_handler'
-// import config from '../../../core/configs/pulse.confg'
-// import CONSTANTS from '../../../core/configs/constants'
-
-const config = {
-    BASE_URL: "http://localhost:5556"
-}
-
-const sendRequest = () => { }
-
-const CONSTANTS = {
-
-}
 
 // order by timestamp desc
 function fetchHistoryNamesByPage(page = 1, pageSize = 10, uid = 'local_user') {
@@ -106,12 +93,63 @@ function removeChatHistoryById(id) {
     })
 }
 
+function saveChatHistory(chatMessages, selectedChatId, historyName, userId = 'local_user') {
+
+    return new Promise((resolve, reject) => {
+        // Open (or create) the database
+        const request = indexedDB.open('MeowssengerDB', 1);
+
+        // Handle database setup/upgrade
+        request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains('chatHistory')) {
+                db.createObjectStore('chatHistory', { keyPath: 'id' });
+            }
+        };
+
+        request.onerror = (event) => {
+            console.error('IndexedDB error:', event.target.error);
+            reject(event.target.error);
+        };
+
+        request.onsuccess = (event) => {
+            const db = event.target.result;
+            const transaction = db.transaction(['chatHistory'], 'readwrite');
+            const store = transaction.objectStore('chatHistory');
+
+            const chatHistory = {
+                id: selectedChatId,
+                uid: userId,
+                name: historyName,
+                messages: chatMessages
+            };
+
+            store.put(chatHistory);
+
+            transaction.oncomplete = () => {
+                db.close();
+                resolve(true);
+            };
+        };
+
+    })
+}
+
+function getHistoryName(chatMessages) {
+    //DEFAULT find the first user message
+    const userMessage = chatMessages.find(message => message.type === 'user')
+    if (userMessage) {
+        return userMessage.content
+    }
+    return "New Chat"
+}
 
 export default function ChatHistorySideBar({
     isSidebarOpen,
     setIsSidebarOpen,
     selectedChatId,
     setSelectedChatId,
+    chatMessages,
     setChatMessages,
     chatHistory,
     setChatHistory
@@ -120,14 +158,48 @@ export default function ChatHistorySideBar({
 
     const createNewChat = () => {
 
-        const newChat = {
-            id: crypto.randomUUID().replaceAll("-", ""),
-            name: `New conversation`,
-            date: Date.now()
+        if (chatMessages.length > 0 && selectedChatId) {
+            saveChatHistory(chatMessages, selectedChatId, getHistoryName(chatMessages)).then(result => {
+                console.log("saveChatHistory result", result)
+                const newChat = {
+                    id: crypto.randomUUID().replaceAll("-", ""),
+                    name: `New conversation`,
+                    date: Date.now()
+                }
+                setChatMessages([])
+                setChatHistory([newChat, ...chatHistory])
+                setSelectedChatId(newChat.id)
+            })
+        } else {
+            const newChat = {
+                id: crypto.randomUUID().replaceAll("-", ""),
+                name: `New conversation`,
+                date: Date.now()
+            }
+            setChatMessages([])
+            setChatHistory([newChat, ...chatHistory])
+            setSelectedChatId(newChat.id)
         }
-        setChatMessages([])
-        setChatHistory([newChat, ...chatHistory])
-        setSelectedChatId(newChat.id)
+
+    }
+
+    const handleChatClick = (chatId) => {
+        if (chatId === selectedChatId) {
+            return
+        }
+
+        if (chatMessages.length > 0 && selectedChatId) {
+            saveChatHistory(chatMessages, selectedChatId, getHistoryName(chatMessages)).then(result => {
+                console.log("saveChatHistory result", result)
+                //update history list
+                fetchHistoryList()
+                setSelectedChatId(chatId)
+            })
+        } else {
+            fetchHistoryList()
+            setSelectedChatId(chatId)
+        }
+
     }
 
 
@@ -237,7 +309,7 @@ export default function ChatHistorySideBar({
                     {chatHistory.map((chat) => (
                         <div
                             key={chat.id}
-                            onClick={() => setSelectedChatId(chat.id)}
+                            onClick={() => handleChatClick(chat.id)}
                             className={`p-3 cursor-pointer transition-colors flex justify-between items-center 
                                 dark:hover:bg-gray-700 dark:text-gray-200 
                                 border-gray-100 hover:bg-gray-100 text-gray-800 

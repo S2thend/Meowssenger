@@ -83,6 +83,7 @@ function App() {
               setIsSidebarOpen={setIsSidebarOpen}
               selectedChatId={selectedChatId}
               setSelectedChatId={setSelectedChatId}
+              chatMessages={chatMessages}
               setChatMessages={setChatMessages}
               chatHistory={chatHistory}
               setChatHistory={setChatHistory}

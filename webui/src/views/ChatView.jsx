@@ -189,9 +189,9 @@ function ChatBubbles({ message, index }) {
                                 );
                             }
                             return (
-                                <ReactMarkdown 
+                                <ReactMarkdown
                                     key={i}
-                                    remarkPlugins={[remarkMath]} 
+                                    remarkPlugins={[remarkMath]}
                                     rehypePlugins={[rehypeKatex]}
                                 >
                                     {part}
@@ -199,8 +199,8 @@ function ChatBubbles({ message, index }) {
                             );
                         })
                     ) : (
-                        <ReactMarkdown 
-                            remarkPlugins={[remarkMath]} 
+                        <ReactMarkdown
+                            remarkPlugins={[remarkMath]}
                             rehypePlugins={[rehypeKatex]}
                         >
                             {message.content}
@@ -280,24 +280,32 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
     const [chatInput, setChatInput] = useState('')
     const chatContainerRef = useRef(null)
     const [isLoadingReply, setIsLoadingReply] = useState(BEGINING)
+    const abortControllerRef = useRef(null)
 
     useEffect(() => {
         console.log("isloading", isLoadingReply)
         if (isLoadingReply === COMPLETED) {
-            setIsLoadingReply(BEGINING)
+            if (abortControllerRef.current.signal.aborted) {
+                return
+            }
             saveChatHistory(chatMessages, selectedChatId, getHistoryName(chatMessages)).then(result => {
                 console.log("saveChatHistory result", result)
                 //update history list
                 fetchHistoryList()
-                setSelectedChatId(selectedChatId)
+                setIsLoadingReply(BEGINING)
             })
         }
     }, [isLoadingReply])
 
     useEffect(
         () => {
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort()
+            }
+
             fetchHistoryById(selectedChatId).then(history => {
                 if (history) {
+                    setIsLoadingReply(BEGINING)
                     setChatMessages(history.messages)
                 }
             })
@@ -326,6 +334,11 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
         // Add user message
         const newUserMessage = { type: 'user', content: chatInput, created_time: Date.now() }
         const updatedMessages = [...chatMessages, newUserMessage]
+        saveChatHistory(updatedMessages, selectedChatId, getHistoryName(updatedMessages)).then(result => {
+            console.log("saveChatHistory result", result)
+            //update history list
+            fetchHistoryList()
+        })
         setChatMessages(updatedMessages)
         setChatInput('')
 
@@ -351,11 +364,14 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
             scrollToBottom();
         }
 
+        setIsLoadingReply(LOADING)
+
         try {
-            setIsLoadingReply(LOADING)
             // Add Content-Type header
 
             const chat = updatedMessages.map(message => ({ role: message.type, content: message.content }))
+
+            abortControllerRef.current = new AbortController();
 
             console.log("chat", chat)
             const response = await fetch(`http://localhost:9070/v1/chat/completions`, {
@@ -367,7 +383,8 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                     messages: chat,
                     model: 'Qwen3-0.6B-ONNX',
                     stream: true
-                })
+                }),
+                signal: abortControllerRef.current.signal
             });
 
             // Check response status
@@ -462,7 +479,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
         input.multiple = true;
         input.onchange = (e) => {
             console.log("e.target.files", e.target.files)
-            setFiles(files=>[...files, ...e.target.files])
+            setFiles(files => [...files, ...e.target.files])
         };
         input.click();
     }
@@ -560,16 +577,16 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                         // Determine file type
                                         const fileType = file.type.split('/')[0];
                                         const fileExtension = file.name.split('.').pop().toLowerCase();
-                                        
+
                                         // Set icon based on file type
                                         let icon = (
                                             <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                                             </svg>
                                         );
-                                        
+
                                         let bgColor = "bg-gray-100";
-                                        
+
                                         if (fileType === 'image') {
                                             icon = (
                                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -599,7 +616,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                             );
                                             bgColor = "bg-blue-50";
                                         }
-                                        
+
                                         return (
                                             <div key={index} className={`${bgColor} flex-shrink-0 flex-row dark:bg-gray-700 rounded-lg overflow-hidden shadow-sm border border-gray-200 dark:border-gray-600 flex flex-col`}>
                                                 <div className="p-1 flex-grow flex flex-row items-center justify-center">
@@ -614,7 +631,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                                     </div>
                                                 </div>
                                                 <div className="flex justify-end p-1">
-                                                    <button 
+                                                    <button
                                                         onClick={() => setFiles(files.filter((_, i) => i !== index))}
                                                         className="text-gray-400 hover:text-red-500 focus:outline-none">
                                                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -642,9 +659,9 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                 {/* Second row: functional buttons */}
                                 <div className="flex justify-between items-center">
                                     <div className="flex items-center space-x-3">
-                                        <button 
-                                        onClick={handleFileUpload}
-                                        className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
+                                        <button
+                                            onClick={handleFileUpload}
+                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300 p-1">
                                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                                                 <path fillRule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clipRule="evenodd" />
                                             </svg>
