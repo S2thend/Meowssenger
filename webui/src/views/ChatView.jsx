@@ -410,12 +410,32 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                         </button>
                                         <button
                                             type="submit"
-                                            onClick={handleChatSubmit}
-                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                                            onClick={isLoadingReply !== BEGINING 
+                                                ? () => {
+                                                    if (abortControllerRef.current) {
+                                                        abortControllerRef.current.abort();
+                                                        saveChatHistory(chatMessages, selectedChatId, getHistoryName(chatMessages)).then(result => {
+                                                            console.log("saveChatHistory result", result)
+                                                            //update history list
+                                                            fetchHistoryList()
+                                                            setIsLoadingReply(BEGINING)
+                                                        })
+                                                    }
+                                                } 
+                                                : handleChatSubmit
+                                            }
+                                            className="bg-blue-500 dark:bg-gray-600 hover:bg-blue-600 text-white py-1 px-2 rounded-md flex items-center"
                                         >
-                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                                <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-                                            </svg>
+                                            <span className="mr-1">{isLoadingReply !== BEGINING ? "Stop" : "Send"}</span>
+                                            {isLoadingReply !== BEGINING ? (
+                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clipRule="evenodd" />
+                                                </svg>
+                                            ) : (
+                                                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                                    <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                                </svg>
+                                            )}
                                         </button>
                                     </div>
                                 </div>
@@ -506,8 +526,9 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                     <textarea
                                         value={chatInput}
                                         onChange={(e) => setChatInput(e.target.value)}
-                                        placeholder="Message Meow"
+                                        placeholder={isLoadingReply !== BEGINING ? "Thinking..." : "Message Meow"}
                                         rows="1"
+                                        disabled={isLoadingReply !== BEGINING}
                                         className="w-full bg-transparent outline-none px-2 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 resize-none"
                                     />
                                 </div>
@@ -530,13 +551,32 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                     </div>
                                     <button
                                         type="submit"
-                                        onClick={handleChatSubmit}
+                                        onClick={isLoadingReply !== BEGINING 
+                                            ? () => {
+                                                if (abortControllerRef.current) {
+                                                    abortControllerRef.current.abort();
+                                                    saveChatHistory(chatMessages, selectedChatId, getHistoryName(chatMessages)).then(result => {
+                                                        console.log("saveChatHistory result", result)
+                                                        //update history list
+                                                        fetchHistoryList()
+                                                        setIsLoadingReply(BEGINING)
+                                                    })
+                                                }
+                                            } 
+                                            : handleChatSubmit
+                                        }
                                         className="bg-blue-500 dark:bg-gray-600 hover:bg-blue-600 text-white py-1 px-2 rounded-md flex items-center"
                                     >
-                                        <span className="mr-1">Send</span>
-                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                                            <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-                                        </svg>
+                                        <span className="mr-1">{isLoadingReply !== BEGINING ? "Stop" : "Send"}</span>
+                                        {isLoadingReply !== BEGINING ? (
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clipRule="evenodd" />
+                                            </svg>
+                                        ) : (
+                                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                                <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
+                                            </svg>
+                                        )}
                                     </button>
                                 </div>
                             </div>
