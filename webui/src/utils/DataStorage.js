@@ -143,5 +143,20 @@ function fetchHistoryById(id) {
     });
 }
 
+function removeChatHistoryById(id) {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open('MeowssengerDB', 1);
+        request.onsuccess = e => {
+            const db = e.target.result;
+            const tx = db.transaction(['chatHistory'], 'readwrite');
+            const store = tx.objectStore('chatHistory');
+            const deleteReq = store.delete(id);
+            deleteReq.onsuccess = () => resolve(true);
+            deleteReq.onerror = reject;
+            tx.oncomplete = () => db.close();
+        }
+    })
+}
 
-export { fetchHistoryNamesByPage, saveChatHistory, getHistoryName, fetchHistoryById };
+
+export { fetchHistoryNamesByPage, saveChatHistory, getHistoryName, fetchHistoryById, removeChatHistoryById };

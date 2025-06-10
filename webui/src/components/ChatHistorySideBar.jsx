@@ -1,20 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { fetchHistoryNamesByPage, saveChatHistory, getHistoryName } from '../utils/DataStorage.js'
-
-function removeChatHistoryById(id) {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open('MeowssengerDB', 1);
-        request.onsuccess = e => {
-            const db = e.target.result;
-            const tx = db.transaction(['chatHistory'], 'readwrite');
-            const store = tx.objectStore('chatHistory');
-            const getReq = store.get(id);
-            getReq.onsuccess = () => resolve(getReq.result);
-            getReq.onerror = reject;
-            tx.oncomplete = () => db.close();
-        }
-    })
-}
+import { fetchHistoryNamesByPage, saveChatHistory, getHistoryName, removeChatHistoryById } from '../utils/DataStorage.js'
 
 
 export default function ChatHistorySideBar({
@@ -75,6 +60,14 @@ export default function ChatHistorySideBar({
 
     }
 
+    const deleteChat = (chatId, e) => {
+        e.stopPropagation();
+        removeChatHistoryById(chatId).then(result => {
+            console.log("removeChatHistoryById result", result)
+            fetchHistoryList()
+            setChatMessages([])
+        })
+    }
 
     const fetchHistoryList = async () => {
         const historyNames = await fetchHistoryNamesByPage()
