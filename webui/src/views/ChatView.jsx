@@ -9,7 +9,7 @@ const BEGINING = "Begining"
 const LOADING = "Loading"
 const COMPLETED = "Completed"
 
-function ChatBubbles({ message, index, chatMessages, setChatMessages, setIsLoadingReply, selectedChatId, fetchHistoryList, abortControllerRef}) {
+function ChatBubbles({ message, index, chatMessages, setChatMessages, isLoadingReply, setIsLoadingReply, selectedChatId, fetchHistoryList, abortControllerRef}) {
     
     const [editContent, setEditContent] = useState(message.content);
     const [isEditing, setIsEditing] = useState(false);
@@ -40,20 +40,21 @@ function ChatBubbles({ message, index, chatMessages, setChatMessages, setIsLoadi
         //drop chats behind
         console.log("index", index)
         const newChatMessages = updatedMessages.slice(0, index + 1)
-        saveChatHistory(newChatMessages, selectedChatId, getHistoryName(newChatMessages)).then(result => {
-            console.log("saveChatHistory result", result)
-            //update history list
-            fetchHistoryList();
-            setIsEditing(false);
-        });
-        setChatMessages(newChatMessages)
-
+        
         console.log("newChatMessages", newChatMessages)
 
-        handleChatSubmit(newChatMessages)
-
-        
-        
+        if(isLoadingReply === BEGINING) {
+            saveChatHistory(newChatMessages, selectedChatId, getHistoryName(newChatMessages)).then(result => {
+                console.log("saveChatHistory result", result)
+                //update history list
+                fetchHistoryList();
+                setIsEditing(false);
+            });
+            setChatMessages(newChatMessages)
+            handleChatSubmit(newChatMessages)
+        } else {
+            abortAndSubmit(newChatMessages)
+        }
 
     };
 
@@ -183,6 +184,18 @@ function ChatBubbles({ message, index, chatMessages, setChatMessages, setIsLoadi
             setIsLoadingReply(COMPLETED)
         }
 
+    }
+
+    const abortAndSubmit = (messages) => {
+        abortControllerRef.current.abort();
+        saveChatHistory(messages, selectedChatId, getHistoryName(messages)).then(result => {
+            console.log("saveChatHistory result", result)
+            //update history list
+            fetchHistoryList();
+            setIsEditing(false);
+        });
+        setChatMessages(messages)
+        handleChatSubmit(messages)
     }
     
     return (
@@ -552,7 +565,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                         className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900 p-6 max-h-[calc(100vh-220px)]"
                     >
                         {chatMessages.map((message, index) => (
-                            <ChatBubbles key={index} message={message} index={index} selectedChatId={selectedChatId} chatMessages={chatMessages} setChatMessages={setChatMessages} setIsLoadingReply={setIsLoadingReply} fetchHistoryList={fetchHistoryList} abortControllerRef={abortControllerRef}/>
+                            <ChatBubbles key={index} message={message} index={index} selectedChatId={selectedChatId} chatMessages={chatMessages} setChatMessages={setChatMessages} isLoadingReply={isLoadingReply} setIsLoadingReply={setIsLoadingReply} fetchHistoryList={fetchHistoryList} abortControllerRef={abortControllerRef}/>
                         ))}
                     </div>
 
