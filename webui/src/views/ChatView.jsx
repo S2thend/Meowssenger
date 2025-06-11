@@ -9,21 +9,31 @@ const BEGINING = "Begining"
 const LOADING = "Loading"
 const COMPLETED = "Completed"
 
-function ChatBubbles({ message, index, chatMessages, setChatMessages, isLoadingReply, setIsLoadingReply, selectedChatId, fetchHistoryList, abortControllerRef}) {
-    
+function ChatBubbles({
+    message,
+    index,
+    chatMessages,
+    setChatMessages,
+    isLoadingReply,
+    setIsLoadingReply,
+    selectedChatId,
+    fetchHistoryList,
+    abortControllerRef
+}) {
+
     const [editContent, setEditContent] = useState(message.content);
     const [isEditing, setIsEditing] = useState(false);
 
-    
+
     const handleEditClick = () => {
         setEditContent(message.content);
         setIsEditing(true);
     };
-    
+
     const handleCancelEdit = () => {
         setIsEditing(false);
     };
-    
+
     const handleSaveEdit = () => {
 
         if (!editContent.trim()) return
@@ -40,10 +50,10 @@ function ChatBubbles({ message, index, chatMessages, setChatMessages, isLoadingR
         //drop chats behind
         console.log("index", index)
         const newChatMessages = updatedMessages.slice(0, index + 1)
-        
+
         console.log("newChatMessages", newChatMessages)
 
-        if(isLoadingReply === BEGINING) {
+        if (isLoadingReply === BEGINING) {
             saveChatHistory(newChatMessages, selectedChatId, getHistoryName(newChatMessages)).then(result => {
                 console.log("saveChatHistory result", result)
                 //update history list
@@ -197,7 +207,7 @@ function ChatBubbles({ message, index, chatMessages, setChatMessages, isLoadingR
         setChatMessages(messages)
         handleChatSubmit(messages)
     }
-    
+
     return (
         <div key={index} className="mb-6">
             {/* if bot and think then render think section */}
@@ -247,18 +257,18 @@ function ChatBubbles({ message, index, chatMessages, setChatMessages, isLoadingR
                             <textarea
                                 value={editContent}
                                 onChange={(e) => setEditContent(e.target.value)}
-                                className="w-full bg-white dark:bg-gray-600 border border-gray-300 dark:border-gray-500 rounded p-2 mb-2 text-gray-800 dark:text-gray-200 resize-none"
+                                className="w-full focus:outline-none bg-white dark:bg-gray-600 border border-gray-300 dark:border-gray-500 rounded p-2 mb-2 text-gray-800 dark:text-gray-200 resize-none"
                                 rows={2}
                                 autoFocus
                             />
                             <div className="flex justify-end space-x-2">
-                                <button 
+                                <button
                                     onClick={handleCancelEdit}
                                     className="px-3 py-1 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-300 dark:hover:bg-gray-500"
                                 >
                                     Cancel
                                 </button>
-                                <button 
+                                <button
                                     onClick={handleSaveEdit}
                                     className="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
                                 >
@@ -320,7 +330,7 @@ function ChatBubbles({ message, index, chatMessages, setChatMessages, isLoadingR
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                             </svg>
                         </button>
-                        <button 
+                        <button
                             className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
                             onClick={!isEditing ? handleEditClick : null}
                         >
@@ -565,7 +575,18 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                         className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900 p-6 max-h-[calc(100vh-220px)]"
                     >
                         {chatMessages.map((message, index) => (
-                            <ChatBubbles key={index} message={message} index={index} selectedChatId={selectedChatId} chatMessages={chatMessages} setChatMessages={setChatMessages} isLoadingReply={isLoadingReply} setIsLoadingReply={setIsLoadingReply} fetchHistoryList={fetchHistoryList} abortControllerRef={abortControllerRef}/>
+                            <ChatBubbles
+                                key={index}
+                                message={message}
+                                index={index}
+                                selectedChatId={selectedChatId}
+                                chatMessages={chatMessages}
+                                setChatMessages={setChatMessages}
+                                isLoadingReply={isLoadingReply}
+                                etIsLoadingReply={setIsLoadingReply}
+                                fetchHistoryList={fetchHistoryList}
+                                abortControllerRef={abortControllerRef}
+                            />
                         ))}
                     </div>
 
@@ -624,7 +645,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                         </button>
                                         <button
                                             type="submit"
-                                            onClick={isLoadingReply !== BEGINING 
+                                            onClick={isLoadingReply !== BEGINING
                                                 ? () => {
                                                     if (abortControllerRef.current) {
                                                         abortControllerRef.current.abort();
@@ -635,7 +656,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                                             setIsLoadingReply(BEGINING)
                                                         })
                                                     }
-                                                } 
+                                                }
                                                 : handleChatSubmit
                                             }
                                             className="bg-blue-500 dark:bg-gray-600 hover:bg-blue-600 text-white py-1 px-2 rounded-md flex items-center"
@@ -765,7 +786,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                     </div>
                                     <button
                                         type="submit"
-                                        onClick={isLoadingReply !== BEGINING 
+                                        onClick={isLoadingReply !== BEGINING
                                             ? () => {
                                                 if (abortControllerRef.current) {
                                                     abortControllerRef.current.abort();
@@ -776,7 +797,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                                         setIsLoadingReply(BEGINING)
                                                     })
                                                 }
-                                            } 
+                                            }
                                             : handleChatSubmit
                                         }
                                         className="bg-blue-500 dark:bg-gray-600 hover:bg-blue-600 text-white py-1 px-2 rounded-md flex items-center"
