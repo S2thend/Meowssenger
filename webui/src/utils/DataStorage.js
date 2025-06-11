@@ -158,5 +158,142 @@ function removeChatHistoryById(id) {
     })
 }
 
+// function saveFile(file) {
+//     //save a file handle to indexdb not full blob, return file id and name
+//     return new Promise((resolve, reject) => {
+//         const request = indexedDB.open('MeowssengerDB', 1);
 
-export { fetchHistoryNamesByPage, saveChatHistory, getHistoryName, fetchHistoryById, removeChatHistoryById };
+//         request.onupgradeneeded = (event) => {
+//             const db = event.target.result;
+//             if (!db.objectStoreNames.contains('files')) {
+//                 db.createObjectStore('files', { keyPath: 'id' });
+//             }
+//         };
+
+//         request.onerror = (event) => {
+//             reject(event.target.error);
+//         };
+
+//         request.onsuccess = e => {
+//             const db = e.target.result;
+//             try {
+//                 const tx = db.transaction(['files'], 'readwrite');
+//                 const store = tx.objectStore('files');
+
+//                 const fileId = crypto.randomUUID().replaceAll("-", "");
+//                 const fileEntry = {
+//                     id: fileId,
+//                     name: file.name,
+//                     type: file.type,
+//                     lastModified: file.lastModified,
+//                     handle: file
+//                 };
+
+//                 const addRequest = store.add(fileEntry);
+
+//                 addRequest.onsuccess = () => {
+//                     db.close();
+//                     resolve({ id: fileId, name: file.name });
+//                 };
+
+//                 addRequest.onerror = (event) => {
+//                     db.close();
+//                     reject(event.target.error);
+//                 };
+
+//                 tx.onerror = (event) => {
+//                     db.close();
+//                     reject(event.target.error);
+//                 };
+//             } catch (error) {
+//                 db.close();
+//                 reject(error);
+//             }
+//         };
+//     });
+// }
+
+function saveFile(file) {
+    //save a file handle to indexdb not full blob, return file id and name
+    return new Promise((resolve, reject) => {
+        // First check if the store exists
+        const checkRequest = indexedDB.open('MeowssengerDB', 1);
+        
+        checkRequest.onsuccess = (event) => {
+            const db = event.target.result;
+            
+            // Check if 'files' store exists
+            if (!db.objectStoreNames.contains('files')) {
+                db.close();
+                
+                // If not, increment version to trigger onupgradeneeded
+                const upgradeRequest = indexedDB.open('MeowssengerDB', 2);
+                
+                upgradeRequest.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains('files')) {
+                        db.createObjectStore('files', { keyPath: 'id' });
+                        console.log('Created files store');
+                    }
+                };
+                
+                upgradeRequest.onerror = (event) => {
+                    console.error('IndexedDB upgrade error:', event.target.error);
+                    reject(event.target.error);
+                };
+                
+                upgradeRequest.onsuccess = (event) => {
+                    saveFileToStore(event.target.result);
+                };
+            } else {
+                // Store exists, proceed with saving
+                saveFileToStore(db);
+            }
+        };
+        
+        checkRequest.onerror = (event) => {
+            console.error('IndexedDB check error:', event.target.error);
+            reject(event.target.error);
+        };
+        
+        // Helper function to save the file to the store
+        function saveFileToStore(db) {
+            try {
+                const tx = db.transaction(['files'], 'readwrite');
+                const store = tx.objectStore('files');
+                
+                const fileId = crypto.randomUUID().replaceAll("-", "");
+                const fileEntry = {
+                    id: fileId,
+                    name: file.name,
+                    type: file.type,
+                    lastModified: file.lastModified,
+                    handle: file
+                };
+                
+                const addRequest = store.add(fileEntry);
+                
+                addRequest.onsuccess = () => {
+                    db.close();
+                    resolve({ id: fileId, name: file.name });
+                };
+                
+                addRequest.onerror = (event) => {
+                    db.close();
+                    reject(event.target.error);
+                };
+                
+                tx.onerror = (event) => {
+                    db.close();
+                    reject(event.target.error);
+                };
+            } catch (error) {
+                db.close();
+                reject(error);
+            }
+        }
+    });
+}
+
+
+export { fetchHistoryNamesByPage, saveChatHistory, getHistoryName, fetchHistoryById, removeChatHistoryById, saveFile };

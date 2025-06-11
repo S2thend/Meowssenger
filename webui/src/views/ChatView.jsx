@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css' // Import KaTeX CSS
-import { fetchHistoryById, fetchHistoryNamesByPage, saveChatHistory, getHistoryName } from '../utils/DataStorage'
+import { fetchHistoryById, fetchHistoryNamesByPage, saveChatHistory, getHistoryName, saveFile } from '../utils/DataStorage'
 
 const BEGINING = "Begining"
 const LOADING = "Loading"
@@ -565,9 +565,35 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
         const input = document.createElement('input');
         input.type = 'file';
         input.multiple = true;
-        input.onchange = (e) => {
+        input.onchange = async (e) => {
             console.log("e.target.files", e.target.files)
-            setFiles(files => [...files, ...e.target.files])
+            //filter out same file
+            const filesToBeAdded = Array.from(e.target.files).filter(
+                file => !files.some(f => f.name === file.name)
+            ).map(file => ({
+                ...file,
+                id: crypto.randomUUID().replaceAll("-", ""),
+                name: file.name,
+                size: file.size,
+                type: file.type,
+                isSaved: false
+            }))
+
+            setFiles(files => [...files, ...filesToBeAdded])
+            // Save each file to IndexedDB and collect results
+            for (const file of filesToBeAdded) {
+                try {
+                    // Save file to IndexedDB
+                    const savedFileInfo = await saveFile(file);
+                    
+                    // Create a display object with original file and saved info
+                    setFiles(files => files.map(f => f.name === file.name ? { ...f, id: savedFileInfo.id, name: savedFileInfo.name, isSaved: true } : f));
+
+                } catch (error) {
+                    console.error("Failed to save file:", file.name, error);
+                }
+            }
+
         };
         input.click();
     }
@@ -737,7 +763,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                         }
 
                                         return (
-                                            <div key={index} className={`${bgColor} flex-shrink-0 flex-row dark:bg-gray-700 rounded-lg overflow-hidden shadow-sm border border-gray-200 dark:border-gray-600 flex flex-col`}>
+                                            <div key={index} className={`${bgColor} flex-shrink-0 flex-row dark:bg-gray-700 rounded-lg overflow-hidden shadow-sm border border-gray-200 dark:border-gray-600 flex flex-col ${file.isSaved ? 'opacity-100' : 'opacity-50'}`}>
                                                 <div className="p-1 flex-grow flex flex-row items-center justify-center">
                                                     {icon}
                                                     <div className="mt-2 text-center">
