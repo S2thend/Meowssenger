@@ -9,7 +9,182 @@ const BEGINING = "Begining"
 const LOADING = "Loading"
 const COMPLETED = "Completed"
 
-function ChatBubbles({ message, index }) {
+function ChatBubbles({ message, index, chatMessages, setChatMessages, setIsLoadingReply, selectedChatId, fetchHistoryList, abortControllerRef}) {
+    
+    const [editContent, setEditContent] = useState(message.content);
+    const [isEditing, setIsEditing] = useState(false);
+
+    
+    const handleEditClick = () => {
+        setEditContent(message.content);
+        setIsEditing(true);
+    };
+    
+    const handleCancelEdit = () => {
+        setIsEditing(false);
+    };
+    
+    const handleSaveEdit = () => {
+
+        if (!editContent.trim()) return
+
+        const updatedMessages = [...chatMessages];
+        console.log("handleSaveEdit", updatedMessages)
+        updatedMessages[index] = {
+            ...updatedMessages[index],
+            content: editContent,
+            created_time: Date.now(),
+            edited: true
+        };
+        console.log("updatedMessages", updatedMessages[index])
+        //drop chats behind
+        console.log("index", index)
+        const newChatMessages = updatedMessages.slice(0, index + 1)
+        saveChatHistory(newChatMessages, selectedChatId, getHistoryName(newChatMessages)).then(result => {
+            console.log("saveChatHistory result", result)
+            //update history list
+            fetchHistoryList();
+            setIsEditing(false);
+        });
+        setChatMessages(newChatMessages)
+
+        console.log("newChatMessages", newChatMessages)
+
+        handleChatSubmit(newChatMessages)
+
+        
+        
+
+    };
+
+    const handleChatSubmit = async (messages) => {
+
+        const appendToBotBubbleMessages = (message) => {
+            console.log("message", message)
+            setChatMessages(prev => {
+                const updated = [...prev];
+                if (updated.length > 0) {
+                    if (updated[updated.length - 1].type === 'bot') {
+                        const lastMessage = updated[updated.length - 1];
+                        updated[updated.length - 1] = {
+                            ...lastMessage,
+                            content: lastMessage.content + message
+                        };
+                    } else {
+                        updated.push({ type: 'bot', content: message, created_time: Date.now() + 1 })
+                    }
+                }
+                return updated;
+            });
+        }
+
+        setIsLoadingReply(LOADING)
+
+        try {
+            // Add Content-Type header
+
+            const chat = messages.map(message => ({ role: message.type, content: message.content }))
+
+            abortControllerRef.current = new AbortController();
+
+            console.log("chat", chat)
+            const response = await fetch(`http://localhost:9070/v1/chat/completions`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    messages: chat,
+                    model: 'Qwen3-0.6B-ONNX',
+                    stream: true
+                }),
+                signal: abortControllerRef.current.signal
+            });
+
+            // Check response status
+            console.log('Response status:', response.status);
+            console.log('Response headers:', [...response.headers.entries()]);
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            // Try to read the initial data differently
+            const reader = response.body.getReader();
+
+            // Add initial empty bot message
+            setChatMessages(prev => [...prev, { type: 'bot', content: '', created_time: Date.now() + 1 }]);
+
+            let messageContent = ''
+
+            console.log('Starting to read stream...');
+
+            try {
+                while (true) {
+                    console.log('Reading chunk...');
+                    const { done, value } = await reader.read();
+
+                    if (done) {
+                        console.log('Stream complete');
+                        break;
+                    }
+
+                    if (!value || value.length === 0) {
+                        console.log('Empty chunk received');
+                        continue;
+                    }
+
+                    // Log raw chunk to see what we're getting
+                    console.log('Raw chunk received:', value);
+
+                    // Decode the chunk
+                    const chunk = new TextDecoder().decode(value, { stream: true });
+                    console.log('Decoded chunk:', chunk);
+                    // Process each line that starts with "data: "
+                    const lines = chunk.split('\n').filter(line => line.trim());
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                // Extract JSON string after "data: " prefix
+                                const jsonStr = line.substring(6);
+                                const parsedData = JSON.parse(jsonStr);
+
+                                if (parsedData.choices &&
+                                    parsedData.choices[0].delta &&
+                                    parsedData.choices[0].delta.content) {
+
+                                    // Extract the actual content
+                                    const content = parsedData.choices[0].delta.content;
+                                    messageContent += content;
+
+                                    // Send just the content to the UI
+                                    appendToBotBubbleMessages(content);
+                                }
+                            } catch (err) {
+                                console.error('Error parsing chunk:', err, line);
+                            }
+                        }
+                    }
+
+                    // Basic handling - just append text for now
+                    messageContent += chunk;
+                    // event.sender.send('transformers:stream', chunk);
+                }
+            } catch (readError) {
+                console.error('Error reading stream:', readError);
+            }
+
+            return { status: 'completed', finalContent: messageContent };
+        } catch (error) {
+            console.error('Error in transformers:run handler:', error);
+            return { status: 'error', message: error.message };
+        } finally {
+            setIsLoadingReply(COMPLETED)
+        }
+
+    }
+    
     return (
         <div key={index} className="mb-6">
             {/* if bot and think then render think section */}
@@ -21,7 +196,7 @@ function ChatBubbles({ message, index }) {
                     </div>
                 )}
 
-                <div className={`rounded-lg p-4 break-words max-w-full ${message.type === 'user'
+                <div className={`rounded-lg p-4 break-words max-w-full ${isEditing && 'w-full'} ${message.type === 'user'
                     ? 'bg-white dark:bg-gray-700 shadow-sm dark:text-gray-200'
                     : 'bg-blue-50 dark:bg-gray-800 dark:text-gray-200'
                     }`}>
@@ -54,6 +229,30 @@ function ChatBubbles({ message, index }) {
                                 </ReactMarkdown>
                             );
                         })
+                    ) : isEditing ? (
+                        <div className="flex flex-col">
+                            <textarea
+                                value={editContent}
+                                onChange={(e) => setEditContent(e.target.value)}
+                                className="w-full bg-white dark:bg-gray-600 border border-gray-300 dark:border-gray-500 rounded p-2 mb-2 text-gray-800 dark:text-gray-200 resize-none"
+                                rows={2}
+                                autoFocus
+                            />
+                            <div className="flex justify-end space-x-2">
+                                <button 
+                                    onClick={handleCancelEdit}
+                                    className="px-3 py-1 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 rounded hover:bg-gray-300 dark:hover:bg-gray-500"
+                                >
+                                    Cancel
+                                </button>
+                                <button 
+                                    onClick={handleSaveEdit}
+                                    className="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                                >
+                                    Save
+                                </button>
+                            </div>
+                        </div>
                     ) : (
                         <ReactMarkdown
                             remarkPlugins={[remarkMath]}
@@ -108,7 +307,10 @@ function ChatBubbles({ message, index }) {
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                             </svg>
                         </button>
-                        <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+                        <button 
+                            className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                            onClick={!isEditing ? handleEditClick : null}
+                        >
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                             </svg>
@@ -183,8 +385,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
         scrollToBottom();
     }, [chatMessages]);
 
-    const handleChatSubmit = async (e) => {
-        e.preventDefault()
+    const handleChatSubmit = async () => {
         if (!chatInput.trim()) return
 
         // Add user message
@@ -351,7 +552,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                         className="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900 p-6 max-h-[calc(100vh-220px)]"
                     >
                         {chatMessages.map((message, index) => (
-                            <ChatBubbles key={index} message={message} />
+                            <ChatBubbles key={index} message={message} index={index} selectedChatId={selectedChatId} chatMessages={chatMessages} setChatMessages={setChatMessages} setIsLoadingReply={setIsLoadingReply} fetchHistoryList={fetchHistoryList} abortControllerRef={abortControllerRef}/>
                         ))}
                     </div>
 
