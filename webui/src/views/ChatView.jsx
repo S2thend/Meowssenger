@@ -8,6 +8,7 @@ import { fetchHistoryById, fetchHistoryNamesByPage, saveChatHistory, getHistoryN
 const BEGINING = "Begining"
 const LOADING = "Loading"
 const COMPLETED = "Completed"
+const ABORTED = "Aborted"
 
 function ChatBubbles({
     message,
@@ -34,7 +35,7 @@ function ChatBubbles({
         setIsEditing(false);
     };
 
-    const handleSaveEdit = () => {
+    const handleSaveEdit = async () => {
 
         if (!editContent.trim()) return
 
@@ -61,9 +62,9 @@ function ChatBubbles({
                 setIsEditing(false);
             });
             setChatMessages(newChatMessages)
-            handleChatSubmit(newChatMessages)
+            await handleChatSubmit(newChatMessages)
         } else {
-            abortAndSubmit(newChatMessages)
+            await abortAndSubmit(newChatMessages)
         }
 
     };
@@ -91,12 +92,14 @@ function ChatBubbles({
 
         setIsLoadingReply(LOADING)
 
+        const abortController = new AbortController();
+
         try {
             // Add Content-Type header
 
             const chat = messages.map(message => ({ role: message.type, content: message.content }))
 
-            abortControllerRef.current = new AbortController();
+            abortControllerRef.current = abortController;
 
             console.log("chat", chat)
             const response = await fetch(`http://localhost:9070/v1/chat/completions`, {
@@ -191,13 +194,18 @@ function ChatBubbles({
             console.error('Error in transformers:run handler:', error);
             return { status: 'error', message: error.message };
         } finally {
-            setIsLoadingReply(COMPLETED)
+            if (abortController.signal.aborted) {
+                setIsLoadingReply(ABORTED)
+            } else {
+                setIsLoadingReply(COMPLETED)
+            }
         }
 
     }
 
-    const abortAndSubmit = (messages) => {
+    const abortAndSubmit = async (messages) => {
         abortControllerRef.current.abort();
+        console.log("abortAndSubmit")
         saveChatHistory(messages, selectedChatId, getHistoryName(messages)).then(result => {
             console.log("saveChatHistory result", result)
             //update history list
@@ -205,7 +213,7 @@ function ChatBubbles({
             setIsEditing(false);
         });
         setChatMessages(messages)
-        handleChatSubmit(messages)
+        await handleChatSubmit(messages)
     }
 
     return (
@@ -583,7 +591,7 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                 chatMessages={chatMessages}
                                 setChatMessages={setChatMessages}
                                 isLoadingReply={isLoadingReply}
-                                etIsLoadingReply={setIsLoadingReply}
+                                setIsLoadingReply={setIsLoadingReply}
                                 fetchHistoryList={fetchHistoryList}
                                 abortControllerRef={abortControllerRef}
                             />
