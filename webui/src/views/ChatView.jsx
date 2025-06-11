@@ -580,11 +580,17 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
             }))
 
             setFiles(files => [...files, ...filesToBeAdded])
+
             // Save each file to IndexedDB and collect results
             for (const file of filesToBeAdded) {
                 try {
+
+                    const abortController = new AbortController();
+
+                    setFiles(files => files.map(f => f.name === file.name ? { ...f, abortController } : f));
+
                     // Save file to IndexedDB
-                    const savedFileInfo = await saveFile(file);
+                    const savedFileInfo = await saveFile(file, abortController);
                     
                     // Create a display object with original file and saved info
                     setFiles(files => files.map(f => f.name === file.name ? { ...f, id: savedFileInfo.id, name: savedFileInfo.name, isSaved: true } : f));
@@ -777,7 +783,13 @@ export default function ChatView({ chatMessages, setChatMessages, selectedChatId
                                                 </div>
                                                 <div className="flex justify-end p-1">
                                                     <button
-                                                        onClick={() => setFiles(files.filter((_, i) => i !== index))}
+                                                        onClick={() => {
+                                                            setFiles(files.filter((_, i) => i !== index))
+                                                            if(file.abortController) {
+                                                                console.log("aborting file upload", file.name)
+                                                                file.abortController.abort()
+                                                            }
+                                                        }}
                                                         className="text-gray-400 hover:text-red-500 focus:outline-none">
                                                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                                                             <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
