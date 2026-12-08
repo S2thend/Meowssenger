@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 
+import { validatePluginSettings, withPluginDefaults } from '../plugins/index.ts'
+import type { PluginSettings } from '../plugins/types'
 import { isDeepSeekAsr } from './deepseek-asr.ts'
 
 export const deepSeekBaseUrl = 'https://api.deepseek.com'
@@ -21,8 +23,7 @@ export interface ServerConfig {
 }
 export interface McpSettings { mcpServers: Record<string, ServerConfig> }
 export interface AsrSettings { endpoint: string; model: string; apiKey: string }
-export interface OtherToolsSettings { amap: { enabled: boolean; apiKey: string } }
-type Sections = { tools: OtherToolsSettings; model: ModelSettings; mcp: McpSettings; asr: AsrSettings }
+type Sections = { tools: PluginSettings; model: ModelSettings; mcp: McpSettings; asr: AsrSettings }
 type Section = keyof Sections
 const key = (section: Section) => 'meow-settings-v1-' + section
 
@@ -47,14 +48,9 @@ export function readMcp(): McpSettings {
   const raw = stored(key('mcp'))
   return raw ? JSON.parse(raw) : { mcpServers: { clock: { type: 'clock' } } }
 }
-export function readOtherTools(): OtherToolsSettings {
+export function readOtherTools(): PluginSettings {
   const raw = stored(key('tools'))
-  return raw ? JSON.parse(raw) : { amap: { enabled: false, apiKey: '' } }
-}
-function validateOtherTools(input: OtherToolsSettings): OtherToolsSettings {
-  const apiKey = input.amap.apiKey.trim()
-  if (input.amap.enabled && !apiKey) throw new Error('Enter an Amap Web Service API key.')
-  return { amap: { enabled: input.amap.enabled, apiKey } }
+  return withPluginDefaults(raw ? JSON.parse(raw) : {})
 }
 export function readAsr(): AsrSettings {
   const raw = stored(key('asr'))
@@ -178,7 +174,7 @@ function load<S extends Section>(section: S) {
 export function saveSetting<S extends Section>(section: S, input: Sections[S], expectedRevision: string | null) {
   if (stored(key(section)) !== expectedRevision) throw new Error('Settings changed in another tab. Reload before saving.')
   const validators: { [K in Section]: (v: Sections[K]) => Sections[K] } = {
-    model: validateModelPreferences, mcp: validateMcp, asr: validateAsr, tools: validateOtherTools,
+    model: validateModelPreferences, mcp: validateMcp, asr: validateAsr, tools: validatePluginSettings,
   }
   const value = validators[section](input)
   const name = key(section)

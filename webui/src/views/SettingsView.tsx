@@ -4,7 +4,8 @@ import type { useMcpStatus } from '../chat/mcp'
 import { useSetting, type Setting } from '../chat/settings'
 import ModelSettingsForm from './ModelSettingsForm'
 import McpSettingsForm from './McpSettingsForm'
-import OtherToolsSettingsForm from './OtherToolsSettingsForm'
+import PluginSettingsForm from './PluginSettingsForm'
+import { plugins } from '../plugins'
 
 export default function SettingsView({ mcp, model }: { mcp: ReturnType<typeof useMcpStatus>; model: Setting<'model'> }) {
   const { t, feedback } = useI18n()
@@ -30,10 +31,9 @@ export default function SettingsView({ mcp, model }: { mcp: ReturnType<typeof us
       </aside>}
       {servers.record && <McpSettingsForm setting={servers} mcp={mcp} />}
     </section>
-    <section className="settings-card" hidden={tab !== 'tools'}>
-      <h2>{t('Amap route planner')}</h2>
-      {tools.record && <OtherToolsSettingsForm setting={tools} />}
-    </section>
+    <div hidden={tab !== 'tools'}>
+      {tools.record && plugins.map(plugin => <PluginSettingsForm key={plugin.id} plugin={plugin} setting={tools} />)}
+    </div>
     {!current.record && !current.error && <p role="status">{t('Loading settings…')}</p>}
     {current.error && <p role="alert">{feedback(current.error)} <button className="config-button" onClick={current.reload}>{t('Retry')}</button></p>}
   </main>

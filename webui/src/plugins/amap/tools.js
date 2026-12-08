@@ -1,4 +1,4 @@
-import { browserFetch } from './events.js'
+import { browserFetch } from '../../chat/events.js'
 
 const endpoints = {
   transit: 'transit/integrated', driving: 'driving', walking: 'walking', cycling: 'bicycling', ebike: 'electrobike',
@@ -51,8 +51,7 @@ function transitLegs(segments = []) {
   })
 }
 
-export function amapTools({ enabled, apiKey }) {
-  if (!enabled || !apiKey) return []
+export function createTools({ apiKey }) {
   return [{
     name: 'plan_route',
     description: 'Look up actual Amap routes in China and compare travel times, directions and transit transfers. Returns GCJ-02 endpoints for an amap_route artifact. Ask for the city if ambiguous.',

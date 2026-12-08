@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { plugins, pluginTools, withPluginDefaults, validatePluginSettings } from '../src/plugins/index.ts'
 import { composerAsr, speechPreferences, replyTts, validateModel, readModel, readMcp, readOtherTools, readAsr, validateAsr, saveSetting, validateMcp } from '../src/chat/settings.ts'
 
 test('browser settings persist per origin and work in memory when persistent storage is blocked', t => {
@@ -70,4 +71,15 @@ test('DeepSeek Official pins its endpoints and resolves voice from the saved mod
   assert.equal(replyTts({ ...model, provider: undefined }), undefined)
   assert.deepEqual(composerAsr(undefined, custom), custom)
   assert.throws(() => validateModel({ ...input, apiKey: ' ' }), /DeepSeek API key/)
+})
+
+
+test('plugin registration preserves saved configs and only exposes configured, enabled tools', async () => {
+  const existing = { amap: { apiKey: 'example', enabled: true }, other: { enabled: false, host: 'example' } }
+  assert.deepEqual(withPluginDefaults(existing), existing)
+  assert.deepEqual(validatePluginSettings(existing).other, existing.other)
+  assert.ok(plugins.some(plugin => plugin.id === 'amap' && plugin.fields.some(field => field.name === 'apiKey')))
+  assert.deepEqual((await pluginTools(existing)).map(tool => tool.name), ['plan_route'])
+  assert.deepEqual(await pluginTools({ amap: { apiKey: 'example', enabled: false } }), [])
+  assert.deepEqual(await pluginTools({ amap: { apiKey: '', enabled: true } }), [])
 })
