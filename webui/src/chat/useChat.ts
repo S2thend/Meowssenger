@@ -64,7 +64,7 @@ export function useChat() {
 
   function writeBranch(leafId: string, node: MessageNode, writeNode: boolean, signal?: AbortSignal) {
     if (temporary) return updateBranch(current.current, leafId, node, writeNode)
-    return saveBranch(id, leafId, node, writeNode, signal)
+    return saveBranch(id, leafId, node, writeNode, signal, current.current.nodes.length === 0)
   }
 
   async function generate(prompt: MessageNode, savePrompt = false, onAccepted?: () => void) {

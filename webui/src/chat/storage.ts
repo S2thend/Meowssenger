@@ -10,17 +10,62 @@ function readTree(chat: StoredChat): MessageTree {
   return { ...chat.tree, nodes: chat.tree.nodes.map(node => 'parts' in node ? node : upgradeMessage(node)) }
 }
 
+function pdfAttachmentIds(nodes: StoredTree['nodes']) {
+  const ids = new Set<string>()
+  for (const node of nodes) {
+    if (!('parts' in node)) continue
+    for (const part of node.parts) {
+      if (part.type === 'attachment' && part.payload.mime === 'application/pdf') ids.add(part.payload.id)
+    }
+  }
+  return [...ids]
+}
+
+// Version 3 encoded [endpoint, account hash, attachment ID] in the primary key.
+// Earlier file-picker entries have standalone IDs and no conversation owner.
+function legacyReferenceAttachment(key: IDBValidKey) {
+  if (typeof key !== 'string' || !key.startsWith('[')) return
+  try {
+    const parts: unknown = JSON.parse(key)
+    if (Array.isArray(parts) && parts.length === 3 && parts.every(part => typeof part === 'string')) {
+      return parts[2] as string
+    }
+  } catch { /* Unrecognized keys do not identify a PDF reference. */ }
+}
+
 let connection: Promise<IDBDatabase> | undefined
 
 function openDatabase() {
   if (!connection) {
     connection = new Promise<IDBDatabase>((resolve, reject) => {
       // Version 2 could contain only one store, depending on which feature ran first.
-      const request = indexedDB.open('MeowssengerDB', 3)
+      const request = indexedDB.open('MeowssengerDB', 4)
       request.onupgradeneeded = () => {
         const db = request.result
         for (const store of ['chatHistory', 'files']) {
           if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, { keyPath: 'id' })
+        }
+        const tx = request.transaction!
+        const chats = tx.objectStore('chatHistory')
+        const files = tx.objectStore('files')
+        chats.createIndex('pdfIds', 'pdfIds', { multiEntry: true })
+        files.createIndex('attachmentId', 'attachmentId')
+        const oldChats = chats.openCursor()
+        oldChats.onsuccess = () => {
+          const cursor = oldChats.result
+          if (!cursor) return
+          const chat: StoredChat = cursor.value
+          const pdfIds = 'tree' in chat ? pdfAttachmentIds(chat.tree.nodes) : []
+          if (pdfIds.length) cursor.update({ ...chat, pdfIds })
+          cursor.continue()
+        }
+        const oldFiles = files.openCursor()
+        oldFiles.onsuccess = () => {
+          const cursor = oldFiles.result
+          if (!cursor) return
+          const attachmentId = legacyReferenceAttachment(cursor.primaryKey)
+          if (attachmentId && typeof cursor.value.fileId === 'string') cursor.update({ ...cursor.value, attachmentId })
+          cursor.continue()
         }
       }
       request.onsuccess = () => {
@@ -94,7 +139,7 @@ export async function loadHistory(id: string) {
 
 // Merge the new or streaming node and the selected edge atomically. Two tabs can
 // fork the same conversation without replacing each other's descendants.
-export async function saveBranch(id: string, leafId: string, edge: MessageNode, writeNode: boolean, signal?: AbortSignal) {
+export async function saveBranch(id: string, leafId: string, edge: MessageNode, writeNode: boolean, signal?: AbortSignal, allowCreate = true) {
   const db = await openDatabase()
   signal?.throwIfAborted()
   return new Promise<MessageTree>((resolve, reject) => {
@@ -115,20 +160,45 @@ export async function saveBranch(id: string, leafId: string, edge: MessageNode, 
     request.onsuccess = () => {
       const previous = request.result
       const tree = previous ? readTree(previous) : emptyTree()
-      if ((edge.parentId && !tree.nodes.some(node => node.id === edge.parentId)) || (!writeNode && !previous)) {
+      if ((edge.parentId && !tree.nodes.some(node => node.id === edge.parentId)) || (!previous && (!writeNode || !allowCreate))) {
         tx.abort()
         return
       }
       saved = updateBranch(tree, leafId, edge, writeNode)
       const first = saved.nodes[0]
       const name = previous?.name || messageText(first) || first.parts.find(part => part.type === 'attachment')?.payload.name || 'New Chat'
-      store.put({ id, uid: previous?.uid ?? 'local_user', name, tree: saved })
+      store.put({ id, uid: previous?.uid ?? 'local_user', name, tree: saved, pdfIds: pdfAttachmentIds(saved.nodes) })
     }
   })
 }
 
+// These two operations lock the same stores. A late upload either commits before
+// deletion (and gets cleaned up) or sees that the last owner has already gone.
+async function changeFileReferences(action: (chats: IDBObjectStore, files: IDBObjectStore) => void) {
+  const db = await openDatabase()
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(['chatHistory', 'files'], 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error ?? new Error('File reference transaction aborted'))
+    action(tx.objectStore('chatHistory'), tx.objectStore('files'))
+  })
+}
+
 export function deleteHistory(id: string) {
-  return transact('chatHistory', 'readwrite', store => store.delete(id))
+  return changeFileReferences((chats, files) => {
+    const read = chats.get(id)
+    chats.delete(id)
+    read.onsuccess = () => {
+      for (const attachmentId of read.result?.pdfIds ?? []) {
+        const otherOwner = chats.index('pdfIds').getKey(attachmentId)
+        otherOwner.onsuccess = () => {
+          if (otherOwner.result !== undefined) return
+          const refs = files.index('attachmentId').getAllKeys(attachmentId)
+          refs.onsuccess = () => { for (const key of refs.result) files.delete(key) }
+        }
+      }
+    }
+  })
 }
 
 interface FileReference { fileId: string; expiresAt: number | null }
@@ -137,6 +207,11 @@ export function readFileReference(key: string) {
   return transact<FileReference | undefined>('files', 'readonly', store => store.get(key))
 }
 
-export function writeFileReference(key: string, ref: FileReference) {
-  return transact('files', 'readwrite', store => store.put({ id: key, ...ref }))
+export function writeFileReference(key: string, ref: FileReference, attachmentId: string) {
+  return changeFileReferences((chats, files) => {
+    const owner = chats.index('pdfIds').getKey(attachmentId)
+    owner.onsuccess = () => {
+      if (owner.result !== undefined) files.put({ id: key, attachmentId, ...ref })
+    }
+  })
 }

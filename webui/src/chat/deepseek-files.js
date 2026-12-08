@@ -66,7 +66,7 @@ export async function deepSeekPdfReferences(history, model, signal, persist, rep
         signal.throwIfAborted()
         throw new Error('Could not upload PDF "' + file.name + '" to the configured Files API: ' + cause.message)
       }
-      if (persist) await writeFileReference(key, ref).catch(() => {})
+      if (persist) await writeFileReference(key, ref, file.id).catch(() => {})
     }
     memory.set(key, ref)
     return ref.fileId
