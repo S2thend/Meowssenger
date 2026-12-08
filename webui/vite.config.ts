@@ -13,6 +13,9 @@ const pdfAssets = new Map(['cmaps', 'standard_fonts', 'wasm'].flatMap(dir =>
 export default defineConfig({
   base:"./",
   cacheDir: '.vite-cache',
+  server: {
+    host: process.env.TAURI_DEV_HOST,
+  },
   optimizeDeps: {
     include: ['react-dom/client'],
   },

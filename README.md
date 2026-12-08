@@ -2,9 +2,9 @@
 
 [在线试用喵呜传书（GitHub Pages）](https://s2thend.github.io/Meowssenger/)
 
-喵呜传书是一个在浏览器里运行的 AI 聊天客户端。接入自己的模型后，你可以带着图片或 PDF 提问，从一条消息分出不同的讨论方向，也可以让模型在对话旁边打开一个能操作的网页或一张高德路线图。
+喵呜传书是一个 AI 聊天客户端，可以在浏览器中使用，也可以用 Tauri 壳加载同一套界面。接入自己的模型后，你可以带着图片或 PDF 提问，从一条消息分出不同的讨论方向，也可以让模型在对话旁边打开一个能操作的网页或一张高德路线图。
 
-应用基于 React、TypeScript 和 Vite，构建后可以作为静态网站部署。模型请求和工具调用由当前浏览器标签页发起。界面支持简体中文和英文，默认跟随浏览器语言，也可以在右上角切换。
+应用基于 React、TypeScript 和 Vite，构建后可以作为静态网站部署。模型请求和工具调用由浏览器或应用内的 WebView 直接发起。界面支持简体中文和英文，默认跟随浏览器语言，也可以在右上角切换。
 
 下图是同一次路线查询的两个界面。发送起终点坐标后，点击回复中的「打开作品」，即可查看高德地图上的步行路线。
 
@@ -23,6 +23,62 @@ npm run dev
 ```
 
 打开终端输出的本地地址，进入 **设置 → 模型 API**。首次使用默认选中 **DeepSeek 官方**，填入 API 密钥后点击 **测试模型**，再点 **保存设置**。也可以选择 **OpenAI 兼容接口** 或 **Anthropic Messages**，填写对应的接口地址、模型 ID 和密钥。自建接口需要允许网页通过 CORS 跨域访问。
+
+## 桌面、Android 和 iOS 共用一个界面
+
+在 `webui/` 里改一次 React 组件，网页和应用下次构建时都会用到。旁边的 `app-shell/` 是 Tauri 2 宿主：开发时用系统 WebView 打开本地 Vite 服务，打包时把同一份 `webui/web-dist/` 嵌入应用。安装后的聊天界面可在离线时打开，模型和远程工具仍需联网。
+
+```text
+Meowssenger/
+├── webui/
+│   ├── src/                    # 各端共用的 React 界面、聊天和工具逻辑
+│   └── web-dist/               # Vite 构建产物
+└── app-shell/
+    ├── package.json            # Tauri CLI 和开发、打包命令
+    └── src-tauri/
+        ├── tauri.conf.json     # 窗口、前端路径和打包配置
+        ├── Cargo.toml
+        ├── src/
+        │   ├── lib.rs          # 共用的宿主启动逻辑，也是移动端入口
+        │   └── main.rs         # 桌面可执行程序入口
+        ├── icons/              # 应用图标
+        └── gen/                # 运行对应平台的 init 后生成原生工程
+            ├── android/        # Android Studio / Gradle
+            └── apple/          # Xcode
+```
+
+后续按以下约定添加原生功能：
+
+- 桌面专属 Rust 代码放在 `src-tauri/src/desktop/`，用 `#[cfg(desktop)]` 引入。
+- Android 和 iOS 共用的 Rust 代码放在 `src-tauri/src/mobile/`。两端有差异时，分别放在该目录的 `android.rs` 和 `ios.rs`，通过 `#[cfg(target_os = "android")]` 和 `#[cfg(target_os = "ios")]` 选择实现。
+- 需要直接使用 Kotlin 或 Swift 的功能做成 Tauri 插件，两端向 React 提供同一个接口。
+- 只有配置值不同时，在 `tauri.conf.json` 旁添加对应的覆盖文件，例如 `tauri.android.conf.json` 或 `tauri.ios.conf.json`。
+
+目前定位、录音和 MCP 请求都沿用 Web 实现，MCP 跨域提示默认开启。应用内的数据保存在各自 WebView 的存储空间，与 GitHub Pages 上的对话和密钥相互独立。
+
+### 运行桌面壳
+
+先安装 Node.js、npm、Rust 和对应平台的系统依赖。Linux 需要 WebKitGTK 4.1 开发包，Windows 需要 MSVC 构建工具和 WebView2，macOS 需要 Xcode 命令行工具。完整清单见 [Tauri 环境准备](https://v2.tauri.app/start/prerequisites/)。
+
+从仓库根目录执行以下命令。壳会自动启动 Vite，使用独立的开发端口 1420，可以与网页版同时运行。
+
+```bash
+npm --prefix webui ci
+cd app-shell
+npm ci
+npm run dev
+```
+
+在 `app-shell/` 执行 `npm run build` 会先构建 React，再打包当前桌面平台的应用。默认安装包输出到 `src-tauri/target/release/bundle/`。
+
+### 运行移动壳
+
+在 `app-shell/` 执行对应平台的命令。每个平台首次开发时运行一次 `init`，之后使用 `dev` 在模拟器或已连接的设备上运行。
+
+| 平台 | 准备环境 | 生成原生工程 | 启动调试 |
+| --- | --- | --- | --- |
+| Android | Android Studio、SDK、NDK、JDK 和 Android Rust targets | `npm run tauri -- android init` | `npm run tauri -- android dev` |
+| iOS | macOS、Xcode 和 iOS Rust targets | `npm run tauri -- ios init` | `npm run tauri -- ios dev` |
 
 ## 在对话里可以做什么
 
