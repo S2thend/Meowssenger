@@ -80,7 +80,7 @@ export function useChat() {
       }
       const context = pathTo(indexNodes(current.current.nodes).byId, prompt.id)
       let answer = newNode(prompt.id, 'bot', '')
-      for await (const event of streamReply(context, run.signal)) {
+      for await (const event of streamReply(context, run.signal, !temporary)) {
         run.signal.throwIfAborted()
         answer = event.type === 'message' ? { ...answer, ...event.message }
           : { ...answer, parts: textParts(messageText(answer) + event.text) }

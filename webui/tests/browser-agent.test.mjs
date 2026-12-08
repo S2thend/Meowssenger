@@ -179,3 +179,55 @@ test('selected attachments reach both model protocols on later turns of the same
     await Array.fromAsync(runAgent(history, model, { mcpServers: {} }, new AbortController().signal))
   }
 })
+
+test('DeepSeek Flash parses a historical PDF once and reuses its file ID in subsequent requests', async t => {
+  const file = { type: 'attachment', payload: { id: 'pdf-replay', name: 'notes.pdf', mime: 'application/pdf', data: btoa('%PDF-1.7\nnotes') } }
+  const assistant = { type: 'bot', parts: [{ type: 'text', payload: { text: 'OK' } }], created_time: 2 }
+  const history = [...prompt, assistant, ...prompt, assistant, { ...prompt[0], parts: [...prompt[0].parts, file] }]
+  const model = { ...settings, baseUrl: 'https://api.deepseek.com/v1', id: 'deepseek-flash' }
+  const paths = []
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    paths.push(new URL(url).pathname)
+    if (url.endsWith('/files')) {
+      assert.equal(init.headers.Authorization, 'Bearer fixture')
+      assert.equal(init.headers['Content-Type'], undefined)
+      const form = init.body
+      assert.equal(form.get('purpose'), 'rich_layout_recognition')
+      assert.ok([...form.keys()].indexOf('purpose') < [...form.keys()].indexOf('file'))
+      assert.equal(form.get('file').name, 'notes.pdf')
+      assert.equal(await form.get('file').text(), '%PDF-1.7\nnotes')
+      return Response.json({ id: 'file-api-parsed' })
+    }
+    const body = JSON.parse(init.body)
+    const block = body.messages[4].content[2]
+    assert.deepEqual(block, { type: 'file', file_id: 'file-api-parsed' })
+    assert.ok(!init.body.includes(file.payload.data))
+    return stream([openai({ content: 'Read it' }, 'stop'), '[DONE]'])
+  })
+  for (const path of [history, structuredClone([...history, assistant, ...prompt])]) {
+    await Array.fromAsync(runAgent(path, model, { mcpServers: {} }, new AbortController().signal))
+  }
+  assert.deepEqual(paths, ['/files', '/v1/chat/completions', '/v1/chat/completions'])
+  assert.equal(file.payload.data, btoa('%PDF-1.7\nnotes'))
+})
+
+test('a failed PDF upload is reported with its filename and a retry uses the configured gateway', async t => {
+  const history = [{ ...prompt[0], parts: [{ type: 'attachment', payload: {
+    id: 'retry-pdf', name: 'paper.pdf', mime: 'application/pdf', data: btoa('%PDF-test'),
+  } }] }]
+  const model = { ...settings, id: 'deepseek-v4-flash' }
+  let uploads = 0
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(new URL(url).origin, new URL(settings.baseUrl).origin)
+    if (url === settings.baseUrl + '/files') {
+      if (++uploads === 1) return Response.json({ error: { message: 'Could not parse document' } }, { status: 400 })
+      return Response.json({ id: 'file-api-retried' })
+    }
+    assert.equal(JSON.parse(init.body).messages[0].content[1].file_id, 'file-api-retried')
+    return stream([openai({ content: 'OK' }, 'stop'), '[DONE]'])
+  })
+  const run = () => Array.fromAsync(runAgent(history, model, { mcpServers: {} }, new AbortController().signal))
+  await assert.rejects(run(), /paper.pdf.*HTTP 400.*Could not parse/)
+  await run()
+  assert.equal(uploads, 2)
+})

@@ -36,7 +36,7 @@ export function recordMessage(message: Assistant | ToolResult, model: ModelSetti
 
 // A fork can end between two tool results. Mark unanswered calls in the outgoing
 // protocol only, so resuming never executes a historic call or borrows a sibling's result.
-export function replayMessages(history: Message[], model: ModelSettings) {
+export function replayMessages(history: Message[], model: ModelSettings, pdfRefs?: Map<string, string>) {
   const messages: (User | Assistant | ToolResult)[] = []
   const pending = new Map<string, ToolCall>()
   for (const node of history) {
@@ -57,7 +57,7 @@ export function replayMessages(history: Message[], model: ModelSettings) {
     }
     pending.clear()
     if (node.type === 'user') {
-      messages.push({ role: 'user', content: userContent(node, model.api), timestamp })
+      messages.push({ role: 'user', content: userContent(node, model.api, pdfRefs), timestamp })
       continue
     }
     const content: AssistantBlock[] = []

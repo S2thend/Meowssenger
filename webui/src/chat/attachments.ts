@@ -1,6 +1,11 @@
 import { messageText, newChatId, type AttachmentPart, type Message } from './types.ts'
 import type { ModelSettings } from './settings'
 
+export function isDeepSeekFlash(modelId: string) {
+  const name = modelId.toLowerCase().replace(/^deepseek\//, '')
+  return ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp'].includes(name)
+}
+
 const mediaTypes: Record<string, string> = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
   webp: 'image/webp', pdf: 'application/pdf',
@@ -48,10 +53,12 @@ export async function readAttachment(file: File): Promise<AttachmentPart> {
 type UserBlock =
   | { type: 'text'; text: string }
   | { type: 'image_url'; image_url: { url: string } }
+  | { type: 'file'; file_id: string }
+  | { type: 'document'; source: { type: 'file'; file_id: string } }
   | { type: 'file'; file: { filename: string; file_data: string } }
   | { type: 'image' | 'document'; source: { type: 'base64'; media_type: string; data: string } }
 
-export function userContent(message: Message, api: ModelSettings['api']): string | UserBlock[] {
+export function userContent(message: Message, api: ModelSettings['api'], pdfRefs?: Map<string, string>): string | UserBlock[] {
   if (!message.parts.some(part => part.type === 'attachment')) return messageText(message)
   const blocks: UserBlock[] = []
   for (const part of message.parts) {
@@ -64,7 +71,11 @@ export function userContent(message: Message, api: ModelSettings['api']): string
     }
     const pdf = mime === 'application/pdf'
     blocks.push({ type: 'text', text: 'File: ' + name })
-    if (api === 'anthropic-messages') {
+    const fileId = pdf && pdfRefs?.get(part.payload.id)
+    if (fileId) {
+      blocks.push(api === 'anthropic-messages' ? { type: 'document', source: { type: 'file', file_id: fileId } }
+        : { type: 'file', file_id: fileId })
+    } else if (api === 'anthropic-messages') {
       blocks.push({ type: pdf ? 'document' : 'image', source: { type: 'base64', media_type: mime, data } })
     } else {
       const url = 'data:' + mime + ';base64,' + data

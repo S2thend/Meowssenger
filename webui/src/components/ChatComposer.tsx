@@ -1,5 +1,5 @@
 import { useRef, useState, type RefObject } from 'react'
-import { readAttachment } from '../chat/attachments'
+import { isDeepSeekFlash, readAttachment } from '../chat/attachments'
 import { errorMessage, type AttachmentPart } from '../chat/types'
 
 import Icon from './Icon'
@@ -49,6 +49,8 @@ export default function ChatComposer({ model, value, onChange, busy, loading, on
       })
     }}>
       {error && <p role="alert" className="chat-alert">{error}</p>}
+      {isDeepSeekFlash(model) && files.some(file => file.payload.mime === 'application/pdf') &&
+        <p className="run-notice">DeepSeek uploads and parses PDFs when you send. Parsing is billed per page.</p>}
       {reading && <p role="status">Reading attachments…</p>}
       {files.length > 0 && <div className="attachments">{files.map(({ payload: file }) => (
         <span key={file.id} className="file-chip">

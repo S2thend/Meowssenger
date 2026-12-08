@@ -1,12 +1,14 @@
 import { agentLoopContinue } from './pi/agent-loop.js'
+import { deepSeekPdfReferences } from './deepseek-files.js'
 import { modelStream } from './model-stream.js'
 import { recordMessage, replayMessages } from './transcript.ts'
 import { connectMcp } from './mcp-client.js'
 
-export async function* runAgent(history, model, mcp, signal, maxTokens) {
+export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false) {
   const connection = await connectMcp(mcp, signal)
   try {
-    const messages = replayMessages(history, model)
+    const pdfRefs = await deepSeekPdfReferences(history, model, signal, persistFileRefs)
+    const messages = replayMessages(history, model, pdfRefs)
     let runs = 0
     const loop = agentLoopContinue({ messages, tools: connection.tools }, { model, convertToLlm: m => m }, signal,
       (target, context, options) => modelStream(target, context, { ...options, maxTokens, overLimit: ++runs > 16 }))

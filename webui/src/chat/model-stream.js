@@ -39,6 +39,9 @@ function providerRequest(model, context, maxTokens) {
   if (anthropic) {
     headers['anthropic-version'] = '2023-06-01'
     headers['anthropic-dangerous-direct-browser-access'] = 'true'
+    if (body.messages.some(message => Array.isArray(message.content) && message.content.some(block => block.source?.type === 'file'))) {
+      headers['anthropic-beta'] = 'files-api-2025-04-14'
+    }
     if (model.apiKey) headers['x-api-key'] = model.apiKey
     body.max_tokens = maxTokens || 4096
   } else {

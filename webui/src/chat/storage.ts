@@ -130,3 +130,13 @@ export async function saveBranch(id: string, leafId: string, edge: MessageNode, 
 export function deleteHistory(id: string) {
   return transact('chatHistory', 'readwrite', store => store.delete(id))
 }
+
+interface FileReference { fileId: string; expiresAt: number }
+
+export function readFileReference(key: string) {
+  return transact<FileReference | undefined>('files', 'readonly', store => store.get(key))
+}
+
+export function writeFileReference(key: string, ref: FileReference) {
+  return transact('files', 'readwrite', store => store.put({ id: key, ...ref }))
+}
