@@ -1,0 +1,52 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { useChat } from '../chat/useChat'
+import ChatComposer from '../components/ChatComposer'
+import ChatWelcome, { PromptSuggestions } from '../components/ChatWelcome'
+
+const MessageBubble = lazy(() => import('../components/MessageBubble'))
+
+export default function ChatView({ chat }: { chat: ReturnType<typeof useChat> }) {
+  const [draft, setDraft] = useState('')
+  const list = useRef<HTMLDivElement>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  const follow = useRef(true)
+  const welcome = !chat.loading && chat.messages.length === 0
+
+  useEffect(() => {
+    if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight
+  }, [chat.messages])
+
+  return (
+    <main className={'chat-view ' + (welcome ? 'empty-chat' : 'active-chat')} aria-label="Conversation">
+      {welcome && <ChatWelcome />}
+      {!welcome && <div className="message-scroll" ref={list} onScroll={event => {
+        const element = event.currentTarget
+        follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
+      }}>
+        <div className="transcript">
+          {chat.loading && <p role="status">Loading conversation…</p>}
+          <Suspense fallback={<p role="status">Loading messages…</p>}>
+            {chat.messages.map((message) => (
+              <MessageBubble key={message.id} message={message} siblings={chat.siblings.get(message.parentId) ?? []}
+                onEdit={chat.edit} onSwitch={chat.switchBranch} onFork={node => {
+                  chat.fork(node)
+                  if (node.type === 'bot') requestAnimationFrame(() => textarea.current?.focus())
+                }} />
+            ))}
+          </Suspense>
+          {chat.busy && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">Thinking…</p>}
+        </div>
+      </div>}
+      <div className="composer-zone">
+        {chat.forkPoint && <div className="fork-notice" role="status">
+          Your next message will start a branch here.
+          <button onClick={chat.cancelFork}>Cancel</button>
+        </div>}
+        {chat.error && <p role="alert" className="chat-alert">{chat.error}</p>}
+        <ChatComposer value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
+          onSend={() => { follow.current = true; chat.send(draft); setDraft('') }} />
+      </div>
+      {welcome && <PromptSuggestions onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}
+    </main>
+  )
+}
