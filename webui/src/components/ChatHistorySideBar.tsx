@@ -11,7 +11,7 @@ interface Props {
   onTemporary: () => void
   onNew: () => void
   onSelect: (id: string) => void
-  onRemove: (id: string) => void
+  onRemove: (chat: HistoryItem) => void
   onSettings: () => void
   onCollapse: () => void
 }
@@ -36,7 +36,7 @@ export default function ChatHistorySideBar({ mcpStatus, history, current, settin
               <Icon name="chat" size={15} /><span>{chat.name}</span>
             </button>
             <button className="icon-button remove-chat" title="Delete Chat" aria-label={`Delete ${chat.name}`}
-              onClick={() => onRemove(chat.id)}><Icon name="trash" size={15} /></button>
+              onClick={() => onRemove(chat)}><Icon name="trash" size={15} /></button>
           </li>
         ))}</ul>
       </section>}
