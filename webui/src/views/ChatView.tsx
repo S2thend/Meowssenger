@@ -34,7 +34,7 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
                 }} />
             ))}
           </Suspense>
-          {chat.busy && !chat.pdfProgress && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">Thinking…</p>}
+          {chat.busy && !chat.uploadProgress && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">Thinking…</p>}
         </div>
       </div>}
       <div className="composer-zone">
@@ -46,7 +46,7 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
           <button onClick={chat.cancelFork}>Cancel</button>
         </div>}
         {chat.error && <p role="alert" className="chat-alert">{chat.error}</p>}
-        <ChatComposer model={model} temporary={chat.temporary} progress={chat.pdfProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
+        <ChatComposer model={model} temporary={chat.temporary} progress={chat.uploadProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
           onSend={(files, accepted) => {
             follow.current = true
             chat.send(draft, files, () => { setDraft(''); accepted() })

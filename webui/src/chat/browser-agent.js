@@ -4,15 +4,18 @@ import { modelStream } from './model-stream.js'
 import { recordMessage, replayMessages } from './transcript.ts'
 import { connectMcp } from './mcp-client.js'
 
-export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportPdfProgress) {
+export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportUploadProgress) {
   const connection = await connectMcp(mcp, signal)
   try {
-    const pdfRefs = await deepSeekPdfReferences(history, model, signal, persistFileRefs, reportPdfProgress)
-    reportPdfProgress?.(null)
+    const pdfRefs = await deepSeekPdfReferences(history, model, signal, persistFileRefs, reportUploadProgress)
+    reportUploadProgress?.(null)
+    const images = history.flatMap(message => message.parts.filter(part => part.type === 'attachment' &&
+      (part.payload.mime.startsWith('image/') || (part.payload.mime === 'text/plain' && /\.svg$/i.test(part.payload.name)))))
+    const imageLabel = images.length > 1 ? images.length + ' images' : images[0]?.payload.name
     const messages = replayMessages(history, model, pdfRefs)
     let runs = 0
     const loop = agentLoopContinue({ messages, tools: connection.tools }, { model, convertToLlm: m => m }, signal,
-      (target, context, options) => modelStream(target, context, { ...options, maxTokens, overLimit: ++runs > 16 }))
+      (target, context, options) => modelStream(target, context, { ...options, maxTokens, imageLabel, reportUploadProgress, overLimit: ++runs > 16 }))
     for await (const event of loop) {
       if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') yield { type: 'text_delta', text: event.assistantMessageEvent.delta }
       if (event.type === 'message_end' && ['error','aborted'].includes(event.message.stopReason)) {

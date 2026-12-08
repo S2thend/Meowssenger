@@ -1,4 +1,5 @@
 import { AssistantMessageEventStream } from './pi/event-stream.js'
+import { uploadWithProgress } from './upload-progress.ts'
 import { browserFetch, checkResponse, events } from './events.js'
 
 function openaiMessages(messages) {
@@ -60,7 +61,10 @@ export function modelStream(model, context, options) {
       options.signal.throwIfAborted()
       if (options.overLimit) throw new Error('The model exceeded 16 tool rounds for this reply.')
       const req = providerRequest(model, context, options.maxTokens)
-      const response = await browserFetch(req.url, { method: 'POST', headers: req.headers, body: JSON.stringify(req.body), signal: options.signal })
+      const body = JSON.stringify(req.body)
+      const response = options.imageLabel && options.reportUploadProgress
+        ? await uploadWithProgress(req.url, req.headers, body, options.imageLabel, options.signal, options.reportUploadProgress)
+        : await browserFetch(req.url, { method: 'POST', headers: req.headers, body, signal: options.signal })
       await checkResponse(response)
       if (!response.headers.get('Content-Type')?.includes('text/event-stream')) throw new Error('The model endpoint did not return a streaming API response. Check the API base URL.')
       stream.push({ type: 'start', partial: message })

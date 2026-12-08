@@ -2,13 +2,13 @@ import { useRef, useState, type RefObject } from 'react'
 import { isDeepSeekFlash, readAttachment } from '../chat/attachments'
 import { errorMessage, type AttachmentPart } from '../chat/types'
 
-import type { PdfProgress } from '../chat/pdf-upload'
+import type { UploadProgress } from '../chat/upload-progress'
 import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
 
 interface Props {
   temporary: boolean
-  progress: PdfProgress | null
+  progress: UploadProgress | null
   model: string
   textarea: RefObject<HTMLTextAreaElement | null>
   value: string
@@ -55,7 +55,7 @@ export default function ChatComposer({ model, temporary, progress, value, onChan
       {error && <p role="alert" className="chat-alert">{error}</p>}
       {isDeepSeekFlash(model) && files.some(file => file.payload.mime === 'application/pdf') &&
         <p className="run-notice">DeepSeek parses PDFs when you send and charges per page. {temporary ? 'Files expire after 24 hours.' : 'Uploaded files stay in your DeepSeek account until deleted.'}</p>}
-      {progress && <div className="pdf-transfer">
+      {progress && <div className="attachment-transfer">
         <span role="status">{progress.phase === 'parsing' ? 'Parsing' : 'Uploading'} {progress.filename}…</span>
         {progress.phase === 'uploading' && <>
           <span aria-hidden="true">{progress.percent !== undefined && progress.percent + '%'}</span>

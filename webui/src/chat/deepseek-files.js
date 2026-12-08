@@ -1,5 +1,5 @@
 import { decodeAttachmentData, isDeepSeekFlash } from './attachments.ts'
-import { uploadWithProgress } from './pdf-upload.ts'
+import { uploadWithProgress } from './upload-progress.ts'
 import { browserFetch, checkResponse } from './events.js'
 import { readFileReference, writeFileReference } from './storage.ts'
 
