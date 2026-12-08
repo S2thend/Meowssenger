@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n/useI18n'
-import { useEffect, useRef, useState } from 'react'
-import { validateMcp, type McpSettings, type ServerConfig, type Setting } from '../chat/settings'
-import { discoverMcp, type useMcpStatus } from '../chat/mcp'
+import { useState } from 'react'
+import type { McpSettings, ServerConfig, Setting } from '../chat/settings'
+import type { useMcpStatus } from '../chat/mcp'
 import { errorMessage } from '../chat/types'
 
 type Transport = 'clock' | 'http' | 'sse'
@@ -37,7 +37,7 @@ function ServerEditor({ name, config, onApply, onCancel }: {
       <label>{t('Server URL')}<input type="url" required value={address} placeholder="http://localhost:8000/mcp" onChange={e => setAddress(e.target.value)} /></label>
       <label>{t('Request headers (JSON)')}<textarea rows={2} value={headers} onChange={e => setHeaders(e.target.value)} /></label>
     </>}
-    <div className="config-actions"><button className="primary" type="submit">{t('Apply to list')}</button>
+    <div className="config-actions"><button className="primary" type="submit">{t('Save')}</button>
       <button className="config-button" type="button" onClick={onCancel}>{t('Cancel')}</button></div>
     {error && <p role="alert">{feedback(error)}</p>}
   </form>
@@ -45,69 +45,53 @@ function ServerEditor({ name, config, onApply, onCancel }: {
 
 export default function McpSettingsForm({ setting, mcp }: { setting: Setting<'mcp'>; mcp: McpStatus }) {
   const { t, feedback } = useI18n()
-  const [draft, setDraft] = useState(setting.record!.value)
+  const [snapshot, setSnapshot] = useState(setting.record!)
   const [editor, setEditor] = useState<string | null>(null)
   const [raw, setRaw] = useState<string | null>(null)
   const [message, setMessage] = useState('')
-  const [results, setResults] = useState<McpStatus['servers'] | null>(null)
-  const [busy, setBusy] = useState(false)
-  const baseline = useRef(setting.record!.revision)
-  const request = useRef<AbortController | null>(null)
-  useEffect(() => () => request.current?.abort(), [])
   const editing = editor !== null || raw !== null
-  function update(next: McpSettings) { validateMcp(next); setDraft(next); setResults(null); setMessage('Unsaved changes') }
-
-  async function submit(test: boolean) {
-    setBusy(true)
-    setMessage(test ? 'Connecting to servers…' : 'Saving…')
-    const controller = new AbortController()
-    request.current = controller
-    try {
-      if (test) {
-        const result = await discoverMcp(draft, controller.signal)
-        setResults(result)
-        setMessage(result.length ? 'Connection test complete.' : 'No enabled servers to test.')
-      } else {
-        const saved = await setting.save(draft, baseline.current)
-        baseline.current = saved.revision
-        setDraft(saved.value)
-        setResults(null)
-        mcp.refresh()
-        setMessage(saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.' : 'MCP servers saved.')
-      }
-    } catch (cause) { if (!controller.signal.aborted) setMessage(errorMessage(cause)) }
-    finally { if (!controller.signal.aborted) setBusy(false) }
+  const record = editing ? snapshot : setting.record!
+  const draft = record.value
+  function save(next: McpSettings) {
+    const saved = setting.save(next, record.revision)
+    setMessage(saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.' : 'MCP servers saved.')
+    mcp.refresh()
   }
-  return <fieldset disabled={busy} className="config-fields">
+  function changeServer(next: McpSettings) {
+    try { save(next) } catch (cause) { setMessage(errorMessage(cause)) }
+  }
+  function beginEdit() {
+    setSnapshot(setting.record!)
+    setMessage('')
+  }
+  return <fieldset className="config-fields">
     <p>{t('Connect a browser-accessible MCP endpoint over HTTP or SSE. The built-in clock runs in this tab.')}</p>
     <ul className="server-list">{Object.entries(draft.mcpServers).map(([name, cfg]) => {
-      const live = (results || mcp.servers).find(server => server.name === name)
-      const saved = JSON.stringify(setting.record!.value.mcpServers[name]) === JSON.stringify(cfg)
-      const status = (results || saved) && live
+      const status = mcp.servers.find(server => server.name === name)
       return <li key={name}><div><strong>{name}</strong><p>
-        {cfg.enabled === false ? t('Disabled') : status ? (status.error && feedback(status.error)) || status.tools.join(', ') || t('Connected · no tools') : t('Untested')}
+        {cfg.enabled === false ? t('Disabled') : mcp.loading ? t('Checking…') : status ? (status.error && feedback(status.error)) || status.tools.join(', ') || t('Connected · no tools') : t('Untested')}
       </p></div>
         <div className="server-controls">
           <label><input type="checkbox" checked={cfg.enabled !== false} disabled={editing} aria-label={t('Enable {name}', { name })}
-            onChange={e => update({ mcpServers: { ...draft.mcpServers, [name]: { ...cfg, enabled: e.target.checked } } })} /> {t('Enabled')}</label>
-          <button type="button" disabled={editing} onClick={() => setEditor(name)}>{t('Edit')}</button>
+            onChange={e => changeServer({ mcpServers: { ...draft.mcpServers, [name]: { ...cfg, enabled: e.target.checked } } })} /> {t('Enabled')}</label>
+          <button type="button" disabled={editing} onClick={() => { beginEdit(); setEditor(name) }}>{t('Edit')}</button>
           <button type="button" disabled={editing} onClick={() => {
-            const remaining = { ...draft.mcpServers }; delete remaining[name]; update({ mcpServers: remaining })
+            const remaining = { ...draft.mcpServers }; delete remaining[name]; changeServer({ mcpServers: remaining })
           }}>{t('Remove')}</button>
         </div>
       </li>
     })}</ul>
     {!Object.keys(draft.mcpServers).length && <p>{t('No MCP servers configured.')}</p>}
     {!editing && <div className="config-actions">
-      <button className="config-button" onClick={() => setEditor('')}>{t('Add server')}</button>
-      <button className="config-button" onClick={() => setRaw(format(draft))}>{t('Edit JSON')}</button>
+      <button className="config-button" onClick={() => { beginEdit(); setEditor('') }}>{t('Add server')}</button>
+      <button className="config-button" onClick={() => { beginEdit(); setRaw(format(draft)) }}>{t('Edit JSON')}</button>
     </div>}
     {editor !== null && <ServerEditor key={editor} name={editor} config={editor ? draft.mcpServers[editor] : {}} onCancel={() => setEditor(null)}
       onApply={(name, cfg) => {
-        if (!name || (name !== editor && Object.hasOwn(draft.mcpServers, name))) throw new Error('Enter a unique server name')
+        if (!name || (name !== editor && Object.prototype.hasOwnProperty.call(draft.mcpServers, name))) throw new Error('Enter a unique server name')
         const servers = { ...draft.mcpServers }
         if (editor && editor !== name) delete servers[editor]
-        update({ mcpServers: { ...servers, [name]: cfg } })
+        save({ mcpServers: { ...servers, [name]: cfg } })
         setEditor(null)
       }} />}
     {raw !== null && <div className="server-editor config-fields">
@@ -119,13 +103,12 @@ export default function McpSettingsForm({ setting, mcp }: { setting: Setting<'mc
               Object.entries(next.mcpServers).some(([key,v]) => !key.trim() || !v || typeof v !== 'object' || Array.isArray(v))) {
             throw new Error('Enter a mcpServers object containing named server configurations')
           }
-          update({ mcpServers: next.mcpServers }); setRaw(null)
+          save({ mcpServers: next.mcpServers }); setRaw(null)
         } catch (cause) { setMessage(errorMessage(cause)) }
-      }}>{t('Apply JSON')}</button><button className="config-button" onClick={() => setRaw(null)}>{t('Cancel')}</button></div>
+      }}>{t('Save')}</button><button className="config-button" onClick={() => setRaw(null)}>{t('Cancel')}</button></div>
     </div>}
     <div className="config-actions">
-      <button className="primary" disabled={editing} onClick={() => void submit(false)}>{t('Save servers')}</button>
-      <button className="config-button" disabled={editing} onClick={() => void submit(true)}>{t('Test connections')}</button>
+      <button className="config-button" disabled={editing || mcp.loading} onClick={() => { setMessage(''); mcp.refresh() }}>{t('Test connections')}</button>
     </div>
     {(message || mcp.error) && <p role="status">{feedback(message || mcp.error)}</p>}
   </fieldset>

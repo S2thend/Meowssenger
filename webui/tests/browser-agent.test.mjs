@@ -248,3 +248,34 @@ test('truncated or filtered answers do not trigger automatic reading', async t =
     assert.equal(events.at(-1).naturalEnd, false)
   }
 })
+
+test('Amap discovers tools after an unreadable notification acknowledgement, without resending', async t => {
+  const methods = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://mcp.amap.com/mcp?key=test-only')
+    const { method, id } = JSON.parse(options.body)
+    methods.push(method)
+    if (method === 'notifications/initialized') throw new TypeError('Failed to fetch')
+    const result = method === 'initialize' ? { protocolVersion: '2025-06-18', capabilities: { tools: {} } }
+      : { tools: [{ name: 'maps', inputSchema: { type: 'object' } }] }
+    return Response.json({ jsonrpc: '2.0', id, result })
+  })
+  const c = await connectMcp({ mcpServers: { amap: { url: 'https://mcp.amap.com/mcp?key=%20test-only' } } }, new AbortController().signal)
+  try { assert.deepEqual(c.servers[0].tools, ['maps']) }
+  finally { await c.close() }
+  assert.deepEqual(methods, ['initialize', 'notifications/initialized', 'tools/list'])
+})
+
+test('an invalid Amap key and a mismatched RPC response have distinct errors', async t => {
+  let reply
+  t.mock.method(globalThis, 'fetch', async () => Response.json(reply))
+  for (const [body, diagnostic] of [
+    [{ status: '0', info: 'INVALID_USER_KEY', infocode: '10001' }, /INVALID_USER_KEY.*10001/],
+    [{ jsonrpc: '2.0', id: 999, result: {} }, /Invalid MCP response ID/],
+  ]) {
+    reply = body
+    const c = await connectMcp({ mcpServers: { amap: { url: 'https://mcp.amap.com/mcp?key=test-only' } } }, new AbortController().signal)
+    try { assert.match(c.servers[0].error, diagnostic); assert.equal(c.tools.length, 0) }
+    finally { await c.close() }
+  }
+})

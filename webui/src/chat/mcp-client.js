@@ -21,6 +21,11 @@ async function clockTransport() {
 
 // Streamable HTTP uses a POST per JSON-RPC message. Servers may reply with JSON or an SSE stream.
 function httpClient(config) {
+  const url = new URL(config.url)
+  const amap = url.origin === 'https://mcp.amap.com' && url.pathname === '/mcp'
+  const key = amap && url.searchParams.get('key')
+  if (key && key !== key.trim()) url.searchParams.set('key', key.trim())
+
   let session, version, sequence = 0
   function headers() {
     const result = new Headers(config.headers)
@@ -32,13 +37,30 @@ function httpClient(config) {
   }
   async function send(method, params, signal, notify = false) {
     const id = notify ? undefined : ++sequence
-    const response = await browserFetch(config.url, { method: 'POST', headers: headers(), signal,
-      body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) })
+    let response
+    try {
+      response = await browserFetch(url.href, { method: 'POST', headers: headers(), signal,
+        body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) })
+    } catch (error) {
+      signal.throwIfAborted()
+      // Amap's 202 for notifications/initialized omits Access-Control-Allow-Origin.
+      // The POST may already have arrived. Continue to tools/list without replaying it.
+      if (amap && notify && method === 'notifications/initialized' && error.cause instanceof TypeError) return
+      if (amap && method === 'initialize' && error.cause instanceof TypeError) {
+        throw new Error('Amap MCP initialization failed. Check your network. If the browser blocks the CORS preflight, use an MCP endpoint that allows this site.')
+      }
+      throw error
+    }
     await checkResponse(response)
     if (method === 'initialize') session = response.headers.get('Mcp-Session-Id')
     if (notify) { await response.body?.cancel(); return }
     function result(message) {
-      if (message.jsonrpc !== '2.0' || message.id !== id) throw new Error('Invalid MCP response ID')
+      if (amap && message?.status === '0' && typeof message.info === 'string') {
+        throw new Error('Amap MCP: ' + message.info + (message.infocode ? ' (' + message.infocode + ')' : ''))
+      }
+      if (message?.jsonrpc !== '2.0') throw new Error('The endpoint did not return a JSON-RPC 2.0 response.')
+      if (message.id === null && typeof message.error?.message === 'string') throw new Error(message.error.message)
+      if (message.id !== id) throw new Error('Invalid MCP response ID')
       if (message.error) throw new Error(message.error.message)
       return message.result
     }
@@ -62,7 +84,7 @@ function httpClient(config) {
     list: (cursor, signal) => send('tools/list', { cursor }, signal),
     call: (name, args, signal) => send('tools/call', { name, arguments: args }, signal),
     async close() {
-      if (session) await browserFetch(config.url, { method: 'DELETE', headers: headers(), signal: AbortSignal.timeout(2500) })
+      if (session) await browserFetch(url.href, { method: 'DELETE', headers: headers(), signal: AbortSignal.timeout(2500) })
         .then(response => response.body?.cancel()).catch(() => {})
     },
   }
