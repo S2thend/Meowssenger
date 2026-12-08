@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
+import { amapRouteUrl } from '../chat/amap-route'
 import type { Artifact } from '../chat/artifacts'
 import { previewHtml, runProgram, type RunResult } from '../chat/artifact-runtime'
 
 export default function ArtifactPanel({ artifact, onClose }: { artifact: Artifact; onClose: () => void }) {
+  return <aside className="artifact-panel" aria-label="Artifact">
+    <header><h2>{artifact.title}</h2><button className="config-button" onClick={onClose}>Close</button></header>
+    {artifact.type === 'amap_route' ? <>
+      <a className="config-button" target="_blank" rel="noopener noreferrer" href={amapRouteUrl(artifact.content)}>Open in Amap ↗</a>
+      <iframe title={artifact.title} src={amapRouteUrl(artifact.content)}
+        sandbox="allow-scripts allow-same-origin" referrerPolicy="strict-origin-when-cross-origin" />
+    </> : <SourceArtifact artifact={artifact} />}
+  </aside>
+}
+
+function SourceArtifact({ artifact }: { artifact: Extract<Artifact, { content: string }> }) {
   const [source, setSource] = useState(false)
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<RunResult | null>(null)
@@ -32,8 +44,7 @@ export default function ArtifactPanel({ artifact, onClose }: { artifact: Artifac
     }
   }
 
-  return <aside className="artifact-panel" aria-label="Artifact">
-    <header><h2>{artifact.title}</h2><button className="config-button" onClick={onClose}>Close</button></header>
+  return <>
     <div className="artifact-controls">
       {html ? <>
         <button className="config-button" aria-pressed={!source} onClick={() => setSource(false)}>Preview</button>
@@ -55,5 +66,5 @@ export default function ArtifactPanel({ artifact, onClose }: { artifact: Artifac
         {result.error && <pre className="chat-alert">{result.error}</pre>}
       </>}
     </section>}
-  </aside>
+  </>
 }
