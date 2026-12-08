@@ -5,6 +5,7 @@ import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
+import { spokenText } from '../chat/tts'
 import { messageText } from '../chat/types'
 import type { MessageNode } from '../chat/messageTree'
 
@@ -57,6 +58,8 @@ const MessageContent = memo(function MessageContent({ message, artifacts, onArti
 })
 
 interface Props extends ArtifactActions {
+  onRead?: (message: MessageNode) => void
+  playing: boolean
   message: MessageNode
   siblings: string[]
   onEdit: (message: MessageNode, content: string) => void
@@ -64,7 +67,7 @@ interface Props extends ArtifactActions {
   onSwitch: (id: string) => void
 }
 
-export default function MessageBubble({ message, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact }: Props) {
+export default function MessageBubble({ message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const timestamp = new Date(message.created_time)
   const user = message.type === 'user'
@@ -102,6 +105,9 @@ export default function MessageBubble({ message, siblings, onEdit, onFork, onSwi
           <span>{position + 1} / {siblings.length}</span>
           <button aria-label="Next branch" disabled={position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
         </div>}
+        {onRead && spokenText(message) && <button className="edit-message" onClick={() => onRead(message)}>
+          {playing ? 'Stop reading' : 'Read aloud'}
+        </button>}
         {user && <button className="edit-message" onClick={() => setDraft(messageText(message))}><Icon name="pen" size={12} />Edit</button>}
         <button className="edit-message" onClick={() => onFork(message)}>
           <Icon name="fork" size={13} />{user ? 'New reply' : 'Branch from here'}

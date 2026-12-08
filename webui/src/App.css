@@ -107,6 +107,9 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .composer textarea { width: 100%; border: 0; outline: 0; resize: none; min-height: 62px; background: transparent; color: var(--ink); font-size: 16px; line-height: 1.55; padding: 0 4px 6px; }
 .composer textarea:focus-visible { outline: 0; }
 .composer textarea::placeholder { color: var(--muted); }
+.hold-to-talk { width: 100%; min-height: 52px; margin-bottom: 10px; padding: 8px 12px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; background: var(--tint); color: var(--ink); font-weight: 600; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.hold-to-talk[data-phase="recording"] { background: var(--accent); color: var(--on-accent); }
+.hold-to-talk small { font-weight: 400; }
 .composer-tools { display: flex; align-items: center; gap: 12px; }
 .attach { border: 1px solid var(--line); border-radius: 9px; }
 .model-label { color: var(--muted); display: inline-flex; gap: 6px; align-items: center; font-size: 11px; letter-spacing: .01em; }
@@ -170,11 +173,14 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .config-fields { display: grid; gap: 14px; min-width: 0; }
 .config-fields > label { display: grid; gap: 5px; }
 .config-fields :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--canvas); color: var(--ink); }
+.config-fields > .voice-option { display: flex; align-items: center; gap: 8px; color: var(--ink); cursor: pointer; }
+.voice-option input { accent-color: var(--accent); width: 16px; height: 16px; }
 .config-fields select:focus-visible { outline: 2px solid var(--accent); }
 .config-fields textarea { resize: vertical; font-family: ui-monospace, monospace; }
 .config-button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--sub); font-size: 13px; }
 .config-button:hover:enabled { background: var(--hover); }
 .config-fields :disabled { opacity: .65; }
+.settings-save { margin-top: 16px; }
 .config-message { margin-top: 12px; }
 .save-spinner { width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: save-spin .65s linear infinite; }
 @keyframes save-spin { to { transform: rotate(1turn); } }

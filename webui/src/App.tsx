@@ -6,7 +6,8 @@ import ChatHistorySideBar from './components/ChatHistorySideBar'
 import AppTopNavBar from './components/AppTopNavBar'
 import { useChat } from './chat/useChat'
 
-import { useSetting } from './chat/settings'
+import { useReplyAudio } from './chat/useReplyAudio'
+import { replyTts, useSetting } from './chat/settings'
 import { useMcpStatus } from './chat/mcp'
 
 type Destination = { mode: 'saved'; id?: string } | { mode: 'temporary' }
@@ -21,9 +22,10 @@ export default function App() {
   const drawer = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
   const destination = useRef<Destination>({ mode: 'saved' })
-  const chat = useChat()
-  const mcp = useMcpStatus()
   const model = useSetting('model')
+  const audio = useReplyAudio(settings ? undefined : replyTts(model.record?.value))
+  const chat = useChat(audio)
+  const mcp = useMcpStatus()
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -110,7 +112,7 @@ export default function App() {
             This tab holds one chat with no autosave. Export it manually before leaving or reloading.</p>
           <button className="config-button" onClick={chat.exportChat} disabled={!chat.hasContent}>Export chat</button>
         </aside>}
-        {settings ? <SettingsView mcp={mcp} model={model} /> : <ChatView key={chat.id} chat={chat} model={model.record?.value.id || 'Choose a model in Settings'} />}
+        {settings ? <SettingsView mcp={mcp} model={model} /> : <ChatView key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
     </div>
   )

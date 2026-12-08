@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readModel, readMcp, saveSetting, validateMcp } from '../src/chat/settings.ts'
+import { composerAsr, speechPreferences, replyTts, validateModel, readModel, readMcp, readAsr, validateAsr, saveSetting, validateMcp } from '../src/chat/settings.ts'
 
 test('browser settings persist per origin and work in memory when persistent storage is blocked', t => {
   const values = new Map()
@@ -20,7 +20,11 @@ test('browser settings persist per origin and work in memory when persistent sto
   }
   const forbidden = t.mock.method(globalThis, 'fetch', () => { throw new Error('Settings must never use a network API') })
   const model = { api: 'openai-completions', id: 'custom', apiKey: 'test-only', baseUrl: 'https://model.example/v1' }
-  assert.equal(readModel().baseUrl, '')
+  assert.equal(readModel().provider, 'deepseek-official')
+  assert.equal(readModel().id, 'deepseek-flash')
+  values.set('meow-model-port', '9071')
+  assert.equal(readModel().baseUrl, 'http://localhost:9071/v1')
+  values.delete('meow-model-port')
   const first = saveSetting('model', model, null)
   assert.deepEqual(readModel(), model)
   assert.equal(first.temporary, false)
@@ -30,9 +34,36 @@ test('browser settings persist per origin and work in memory when persistent sto
   assert.deepEqual(readMcp(), list)
   assert.throws(() => validateMcp({ mcpServers: { local: { command: 'node' } } }), /stdio/)
   assert.throws(() => validateMcp({ mcpServers: { local: { url: 'file:///tmp/example' } } }), /HTTP/)
+  assert.equal(readAsr().endpoint, '')
+  const voice = saveSetting('asr', { endpoint: 'https://asr.example/v1', model: '', apiKey: 'test' }, null)
+  assert.deepEqual(readAsr(), { endpoint: 'https://asr.example/v1/audio/transcriptions', model: 'whisper-1', apiKey: 'test' })
+  const custom = { endpoint: 'https://asr.example/custom?lang=zh', model: 'custom', apiKey: '' }
+  assert.deepEqual(validateAsr(custom), custom)
+  assert.throws(() => validateAsr({ ...custom, endpoint: 'file:///asr' }), /HTTP/)
+  saveSetting('asr', { ...voice.value, endpoint: '' }, voice.revision)
+  assert.deepEqual(readAsr(), { endpoint: '', model: 'whisper-1', apiKey: '' })
   blocked = true
   const changed = { ...model, id: 'tab-only' }
   assert.equal(saveSetting('model', changed, first.revision).temporary, true)
   assert.deepEqual(readModel(), changed)
   assert.equal(forbidden.mock.callCount(), 0)
+})
+
+test('DeepSeek Official pins its endpoints and resolves voice from the saved model key', () => {
+  const custom = { endpoint: 'https://asr.example/transcribe', model: 'custom', apiKey: 'custom-key' }
+  const speech = { ...speechPreferences(undefined, custom), input: 'shared', output: 'shared', autoRead: true }
+  const input = { provider: 'deepseek-official', api: 'openai-completions', id: 'deepseek-flash',
+    baseUrl: 'https://old-provider.example', apiKey: ' official-key ', speech }
+  const model = { ...validateModel(input), speech }
+  assert.equal(model.baseUrl, 'https://api.deepseek.com')
+  assert.deepEqual(composerAsr(model), { endpoint: 'https://api.deepseek.com/v1/tools/asr', model: '', apiKey: 'official-key' })
+  assert.equal(replyTts(model).apiKey, 'official-key')
+  assert.equal(replyTts(model).autoRead, true)
+  assert.equal(composerAsr({ ...model, apiKey: 'rotated' }).apiKey, 'rotated')
+  assert.equal(composerAsr({ ...model, speech: { ...speech, input: 'off' } }), undefined)
+  assert.equal(composerAsr({ ...model, speech: { ...speech, input: 'separate' } }), custom)
+  assert.equal(composerAsr({ ...model, provider: undefined }), undefined)
+  assert.equal(replyTts({ ...model, provider: undefined }), undefined)
+  assert.deepEqual(composerAsr(undefined, custom), custom)
+  assert.throws(() => validateModel({ ...input, apiKey: ' ' }), /DeepSeek API key/)
 })

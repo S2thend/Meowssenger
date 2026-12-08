@@ -14,10 +14,9 @@ export default function SettingsView({ mcp, model }: { mcp: ReturnType<typeof us
       <button aria-current={tab === 'model' ? 'page' : undefined} onClick={() => setTab('model')}>Model API</button>
       <button aria-current={tab === 'mcp' ? 'page' : undefined} onClick={() => setTab('mcp')}>MCP servers</button>
     </nav>
-    <section className="settings-card" hidden={tab !== 'model'}>
-      <h2>Model API</h2>
+    <div hidden={tab !== 'model'}>
       {model.record && <ModelSettingsForm setting={model} />}
-    </section>
+    </div>
     <section className="settings-card" hidden={tab !== 'mcp'}>
       <h2>MCP servers</h2>
       {servers.record && <McpSettingsForm setting={servers} mcp={mcp} />}

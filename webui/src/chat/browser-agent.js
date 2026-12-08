@@ -23,7 +23,7 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
       if (event.type === 'message_end' && ['error','aborted'].includes(event.message.stopReason)) {
         throw new Error(event.message.errorMessage || 'Model request failed')
       }
-      if (event.type === 'message_end') yield { type: 'message', message: recordMessage(event.message, model) }
+      if (event.type === 'message_end') yield { type: 'message', message: recordMessage(event.message, model), naturalEnd: event.message.naturalEnd === true }
     }
   } finally { await connection.close() }
 }

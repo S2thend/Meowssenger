@@ -146,6 +146,7 @@ export function modelStream(model, context, options) {
         if (call.raw) call.block.arguments = JSON.parse(call.raw)
       }
       message.stopReason = calls.size ? 'toolUse' : ['length','max_tokens'].includes(reason) ? 'length' : 'stop'
+      message.naturalEnd = !calls.size && (['stop', 'end_turn', 'stop_sequence'].includes(reason) || (!reason && finished))
       stream.push({ type: 'done', message })
     } catch (cause) {
       message.stopReason = options.signal.aborted ? 'aborted' : 'error'

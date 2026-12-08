@@ -2,8 +2,14 @@
 
 Run `npm ci` and `npm run dev` for development. `npm run build` creates the static site in `web-dist/`. Serve those files over HTTP or HTTPS. The page includes Pi's agent loop, the model transports and the MCP client.
 
-In **Settings → Model API**, select OpenAI-compatible Chat Completions or Anthropic Messages. Enter the model ID, API base URL and optional key. **Test model** sends a short prompt directly from the browser. **Save model** applies the settings to subsequent chat turns.
+In **Settings → Model API**, select OpenAI-compatible Chat Completions, Anthropic Messages or **DeepSeek Official**. New installations default to DeepSeek Official. The official preset supplies the endpoint and an editable `deepseek-flash` model ID. Enter the model key once. **Test model** sends a short prompt.
+
+Scroll down to **Voice input** and **Read aloud**. Each has its own connection setting. Choose **Off**, reuse the official DeepSeek model key, or configure a separate endpoint and key. **Save settings** applies the whole page. Switching a connection off preserves its separate credentials.
+
+Voice input requires HTTPS or localhost and microphone permission. Hold to record, release to transcribe, or slide up to cancel. DeepSeek accepts up to two minutes per hold. For other transcription providers, enter an OpenAI-compatible endpoint and model ID.
+
+Read aloud uses the DeepSeek full-text TTS API. Choose Stella or Tide and click **Read aloud** on an assistant reply. Enable **Automatically read completed replies aloud** for hands-free playback of new completed answers. Click **Stop reading** to interrupt playback.
 
 In **Settings → MCP servers**, add a Streamable HTTP or SSE endpoint, or paste a compatible `mcpServers` object in **Edit JSON**. Apply edits, then test or save the list. The built-in MCP clock runs in the page. A stdio-only server needs to offer a browser-accessible HTTP endpoint before it can be used here. Cross-origin endpoints must allow the page's origin and headers through CORS. For session-based Streamable HTTP, expose the `Mcp-Session-Id` response header.
 
-Model settings, API keys and MCP configuration are stored in this site's localStorage. If the browser refuses persistent storage, the settings remain usable for the current tab. Clearing site data clears saved settings. Chat history and attachments use IndexedDB.
+Model and voice settings, API keys and MCP configuration are stored in this site's localStorage. If the browser refuses persistent storage, the settings remain usable for the current tab. Clearing site data clears saved settings. Chat history and attachments use IndexedDB.

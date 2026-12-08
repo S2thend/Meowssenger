@@ -5,7 +5,9 @@ import { checkHistoryStorage, deleteHistory, listHistory, loadHistory, saveBranc
 import { emptyTree, updateBranch, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
 import { errorMessage, newChatId, messageText, textParts, type AttachmentPart, type HistoryItem } from './types'
 
-export function useChat() {
+type ReplyAudio = Pick<ReturnType<typeof import('./useReplyAudio').useReplyAudio>, 'onReplyStart' | 'stop'>
+
+export function useChat(audio: ReplyAudio) {
   const [id, setId] = useState(newChatId)
   const [tree, setTree] = useState(emptyTree)
   const current = useRef(tree)
@@ -55,6 +57,7 @@ export function useChat() {
   }, [refresh])
 
   function stop() {
+    audio.stop()
     active.current?.abort()
     active.current = null
     setUploadProgress(null)
@@ -68,6 +71,8 @@ export function useChat() {
   }
 
   async function generate(prompt: MessageNode, savePrompt = false, onAccepted?: () => void) {
+    const readCompleted = audio.onReplyStart()
+    let completed: MessageNode | undefined
     const run = new AbortController()
     active.current = run
     setBusy(true)
@@ -90,6 +95,7 @@ export function useChat() {
         run.signal.throwIfAborted()
         answer = event.type === 'message' ? { ...answer, ...event.message }
           : { ...answer, parts: textParts(messageText(answer) + event.text) }
+        if (event.type === 'message') completed = event.naturalEnd ? answer : undefined
         if (!answer.parts.length) continue
 
         const saved = await writeBranch(answer.id, answer, true, run.signal)
@@ -98,6 +104,7 @@ export function useChat() {
         setForkPoint(null)
         if (event.type === 'message') answer = newNode(answer.id, 'bot', '')
       }
+      if (completed && !run.signal.aborted) void readCompleted?.(completed)
     } catch (cause) {
       if (!run.signal.aborted) setError(errorMessage(cause))
     } finally {

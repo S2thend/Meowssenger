@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import type { useReplyAudio } from '../chat/useReplyAudio'
+import type { Setting } from '../chat/settings'
 import type { useChat } from '../chat/useChat'
 import ChatComposer from '../components/ChatComposer'
 import ChatWelcome, { PromptSuggestions } from '../components/ChatWelcome'
@@ -8,7 +10,7 @@ import { readArtifacts } from '../chat/artifacts'
 const ArtifactPanel = lazy(() => import('../components/ArtifactPanel'))
 const MessageBubble = lazy(() => import('../components/MessageBubble'))
 
-export default function ChatView({ chat, model }: { chat: ReturnType<typeof useChat>; model: string }) {
+export default function ChatView({ chat, model, audio }: { audio: ReturnType<typeof useReplyAudio>; chat: ReturnType<typeof useChat>; model: Setting<'model'> }) {
   const [draft, setDraft] = useState('')
   const artifacts = useMemo(() => readArtifacts(chat.messages), [chat.messages])
   const [choice, setChoice] = useState<{ latest: string; id: string | null } | null>(null)
@@ -38,7 +40,7 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
           {chat.loading && <p role="status">Loading conversation…</p>}
           <Suspense fallback={<p role="status">Loading messages…</p>}>
             {chat.messages.map((message) => (
-              <MessageBubble key={message.id} message={message} siblings={chat.siblings.get(message.parentId) ?? []}
+              <MessageBubble key={message.id} message={message} onRead={audio.enabled && !chat.busy ? audio.read : undefined} playing={audio.playing === message.id} siblings={chat.siblings.get(message.parentId) ?? []}
                 artifacts={artifacts} onArtifact={selectArtifact}
                 onEdit={chat.edit} onSwitch={chat.switchBranch} onFork={node => {
                   chat.fork(node)
@@ -57,6 +59,7 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
           Your next message will start a branch here.
           <button onClick={chat.cancelFork}>Cancel</button>
         </div>}
+        {audio.error && <p role="alert" className="chat-alert">{audio.error}</p>}
         {chat.error && <p role="alert" className="chat-alert">{chat.error}</p>}
         <ChatComposer model={model} temporary={chat.temporary} progress={chat.uploadProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
           onSend={(files, accepted) => {

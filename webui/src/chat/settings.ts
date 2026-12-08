@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 
+import { isDeepSeekAsr } from './deepseek-asr.ts'
+
+export const deepSeekBaseUrl = 'https://api.deepseek.com'
+export const deepSeekModelId = 'deepseek-flash'
+
 export interface ModelSettings {
+  provider?: 'deepseek-official'
+  speech?: SpeechSettings
   api: 'openai-completions' | 'anthropic-messages'
   baseUrl: string
   id: string
@@ -13,7 +20,8 @@ export interface ServerConfig {
   enabled?: boolean
 }
 export interface McpSettings { mcpServers: Record<string, ServerConfig> }
-type Sections = { model: ModelSettings; mcp: McpSettings }
+export interface AsrSettings { endpoint: string; model: string; apiKey: string }
+type Sections = { model: ModelSettings; mcp: McpSettings; asr: AsrSettings }
 type Section = keyof Sections
 const key = (section: Section) => 'meow-settings-v1-' + section
 
@@ -26,6 +34,7 @@ function stored(name: string) {
 function initialModel(): ModelSettings {
   const oldId = stored('meow-model-id')
   const oldPort = stored('meow-model-port')
+  if (!oldId && !oldPort) return { provider: 'deepseek-official', api: 'openai-completions', baseUrl: deepSeekBaseUrl, id: deepSeekModelId, apiKey: '' }
   return { api: 'openai-completions', id: oldId || (oldPort ? 'Qwen3-0.6B-ONNX' : ''), apiKey: '',
     baseUrl: oldPort || oldId ? 'http://localhost:' + (oldPort || '9070') + '/v1' : '' }
 }
@@ -36,6 +45,10 @@ export function readModel(): ModelSettings {
 export function readMcp(): McpSettings {
   const raw = stored(key('mcp'))
   return raw ? JSON.parse(raw) : { mcpServers: { clock: { type: 'clock' } } }
+}
+export function readAsr(): AsrSettings {
+  const raw = stored(key('asr'))
+  return raw ? JSON.parse(raw) : { endpoint: '', model: 'whisper-1', apiKey: '' }
 }
 function webUrl(raw: string | undefined, label: string) {
   let url: URL
@@ -49,7 +62,45 @@ function webUrl(raw: string | undefined, label: string) {
   }
   return url
 }
-export function validateModel(input: ModelSettings): ModelSettings {
+export type SpeechMode = 'off' | 'shared' | 'separate'
+export interface SpeechSettings {
+  input: SpeechMode
+  output: SpeechMode
+  asr: AsrSettings
+  tts: { endpoint: string; apiKey: string }
+  voice: 'stella' | 'tide'
+  autoRead: boolean
+}
+export function speechPreferences(model: ModelSettings | undefined, legacy?: AsrSettings): SpeechSettings {
+  return model?.speech ?? {
+    input: legacy?.endpoint ? 'separate' : 'off', output: 'off',
+    asr: legacy?.endpoint ? legacy : { endpoint: deepSeekBaseUrl + '/v1/tools/asr', apiKey: '', model: 'whisper-1' },
+    tts: { endpoint: deepSeekBaseUrl + '/v1/tools/tts', apiKey: '' }, voice: 'stella', autoRead: false,
+  }
+}
+export function composerAsr(model: ModelSettings | undefined, legacy?: AsrSettings): AsrSettings | undefined {
+  const speech = speechPreferences(model, legacy)
+  if (speech.input === 'separate') return speech.asr
+  if (speech.input === 'shared' && model?.provider === 'deepseek-official' && model.apiKey) {
+    return { endpoint: deepSeekBaseUrl + '/v1/tools/asr', model: '', apiKey: model.apiKey }
+  }
+}
+export function replyTts(model?: ModelSettings) {
+  const speech = model?.speech
+  if (!speech || speech.output === 'off') return
+  const connection = speech.output === 'separate' ? speech.tts : model.provider === 'deepseek-official' && model.apiKey
+    ? { endpoint: deepSeekBaseUrl + '/v1/tools/tts', apiKey: model.apiKey } : undefined
+  if (connection) return { ...connection, voice: speech.voice, autoRead: speech.autoRead }
+}
+export function validateModel(input: ModelSettings, requireOfficialKey = true): ModelSettings {
+  if (input.provider === 'deepseek-official') {
+    const apiKey = input.apiKey.trim()
+    if (requireOfficialKey && !apiKey) throw new Error('Enter your DeepSeek API key.')
+    const id = input.id.trim()
+    if (!id) throw new Error('Enter a DeepSeek model ID.')
+    return { provider: input.provider, api: 'openai-completions', baseUrl: deepSeekBaseUrl,
+      id, apiKey }
+  }
   if (!['openai-completions','anthropic-messages'].includes(input.api) || !input.id?.trim() || !input.baseUrl?.trim()) {
     throw new Error('Set the model ID and API base URL in Settings → Model API.')
   }
@@ -60,6 +111,37 @@ export function validateModel(input: ModelSettings): ModelSettings {
   if (url.pathname.endsWith(suffix)) url.pathname = url.pathname.slice(0, -suffix.length)
   if (input.api === 'anthropic-messages' && url.hostname === 'api.anthropic.com' && url.pathname === '/v1') url.pathname = '/'
   return { api: input.api, id: input.id.trim(), apiKey: input.apiKey.trim(), baseUrl: url.href.replace(/\/+$/, '') }
+}
+export function validateAsr(input: AsrSettings): AsrSettings {
+  const endpoint = input.endpoint.trim()
+  const model = input.model.trim() || 'whisper-1'
+  if (!endpoint) return { endpoint: '', model, apiKey: '' }
+  const url = webUrl(endpoint, 'transcription endpoint')
+  if (url.hostname === 'api.deepseek.com' && isDeepSeekAsr(url.href)) {
+    if (!input.apiKey.trim()) throw new Error('Enter your DeepSeek API key to enable voice input.')
+    url.pathname = '/v1/tools/asr'
+  } else if (url.pathname === '/') url.pathname = '/v1/audio/transcriptions'
+  else if (url.pathname.replace(/\/$/, '').endsWith('/v1')) url.pathname = url.pathname.replace(/\/$/, '') + '/audio/transcriptions'
+  return { endpoint: url.href, model, apiKey: input.apiKey.trim() }
+}
+function validateModelPreferences(input: ModelSettings): ModelSettings {
+  const speech = input.speech
+  // Standalone voice settings can also be saved before choosing a chat model.
+  const needsModelKey = !speech || speech.input === 'shared' || speech.output === 'shared'
+  const model = speech && !input.provider && !input.id && !input.baseUrl && !input.apiKey
+    ? { api: input.api, baseUrl: '', id: '', apiKey: '' } : validateModel(input, needsModelKey)
+  if (!speech) return model
+  let { asr, tts } = speech
+  if (speech.input === 'separate') {
+    if (!asr.endpoint.trim()) throw new Error('Enter a transcription endpoint.')
+    asr = validateAsr(asr)
+  }
+  if (speech.output === 'separate') {
+    const url = webUrl(tts.endpoint.trim(), 'speech synthesis endpoint')
+    if (url.hostname === 'api.deepseek.com' && !tts.apiKey.trim()) throw new Error('Enter the DeepSeek TTS API key.')
+    tts = { endpoint: url.href, apiKey: tts.apiKey.trim() }
+  }
+  return { ...model, speech: { ...speech, asr, tts } }
 }
 export function validateMcp(input: McpSettings): McpSettings {
   if (!input?.mcpServers || typeof input.mcpServers !== 'object' || Array.isArray(input.mcpServers)) {
@@ -79,12 +161,16 @@ export function validateMcp(input: McpSettings): McpSettings {
 }
 
 function load<S extends Section>(section: S) {
-  const value = (section === 'model' ? readModel() : readMcp()) as Sections[S]
+  const readers = { model: readModel, asr: readAsr, mcp: readMcp }
+  const value = readers[section]() as Sections[S]
   return { value, revision: stored(key(section)) }
 }
 export function saveSetting<S extends Section>(section: S, input: Sections[S], expectedRevision: string | null) {
   if (stored(key(section)) !== expectedRevision) throw new Error('Settings changed in another tab. Reload before saving.')
-  const value = (section === 'model' ? validateModel(input as ModelSettings) : validateMcp(input as McpSettings)) as Sections[S]
+  const validators: { [K in Section]: (v: Sections[K]) => Sections[K] } = {
+    model: validateModelPreferences, mcp: validateMcp, asr: validateAsr,
+  }
+  const value = validators[section](input)
   const name = key(section)
   const serialized = JSON.stringify(value)
   try {

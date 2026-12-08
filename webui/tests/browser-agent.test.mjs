@@ -31,6 +31,7 @@ test('the browser Pi loop executes the MCP clock and streams a follow-up directl
     return stream([openai({ content: 'Time ' }), openai({ content: 'checked.' }, 'stop'), '[DONE]'])
   })
   const events = await Array.fromAsync(runAgent(prompt, settings, clock, new AbortController().signal))
+  assert.deepEqual(events.filter(event => event.type === 'message').map(event => event.naturalEnd), [false, false, true])
   const history = events.filter(event => event.type === 'message').map(event => event.message)
   assert.deepEqual(history.map(node => node.type), ['bot', 'tool', 'bot'])
   assert.equal(history[0].parts[0].payload.tool_call_id, 'c1')
@@ -237,4 +238,13 @@ test('a failed PDF upload is reported with its filename and a retry uses the con
   await assert.rejects(run(), /paper.pdf.*HTTP 400.*Could not parse/)
   await run()
   assert.equal(uploads, 2)
+})
+
+test('truncated or filtered answers do not trigger automatic reading', async t => {
+  let reason
+  t.mock.method(globalThis, 'fetch', async () => stream([openai({ content: 'partial' }, reason), '[DONE]']))
+  for (reason of ['length', 'content_filter']) {
+    const events = await Array.fromAsync(runAgent(prompt, settings, { mcpServers: {} }, new AbortController().signal))
+    assert.equal(events.at(-1).naturalEnd, false)
+  }
 })
