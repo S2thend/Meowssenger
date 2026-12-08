@@ -50,7 +50,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 }
 .workspace-shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 .workspace-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
-.desktop-sidebar { flex: 0 0 clamp(226px, 19vw, 272px); }
+.desktop-sidebar { flex: 0 0 clamp(226px, 19vw, 272px); min-width: 0; }
 .sidebar { height: 100%; background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 0 19px; }
 .brand-row { display: flex; align-items: center; gap: 9px; height: 83px; flex: 0 0 auto; }
 .brand-mark, .small-cat { display: inline-grid; place-items: center; border-radius: 10px; background: var(--accent); color: var(--on-accent); }
@@ -88,6 +88,9 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .workspace-link:hover { color: var(--ink); }
 .slash { opacity: .55; }
 .current-page { font-weight: 550; }
+.topbar-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.language-picker { max-width: 8.5rem; font-size: 13px; color: var(--sub); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; }
+:lang(zh-CN).wordmark { letter-spacing: .02em; font-size: 24px; }
 .theme-switch { border: 1px solid var(--line); border-radius: 50%; }
 .menu-button { display: none; }
 .menu-button.visible { display: inline-grid; }
@@ -221,7 +224,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .fork-notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 9px; color: var(--sub); font-size: 13px; }
 .fork-notice button { text-decoration: underline; }
 
-.chat-workspace { display: flex; flex: 1; min-width: 0; min-height: 0; position: relative; }
+.chat-workspace { container: chat / inline-size; display: flex; flex: 1; min-width: 0; min-height: 0; position: relative; }
 .artifact-panel { flex: 0 1 48%; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow: auto; border-left: 1px solid var(--line); background: var(--paper); }
 .artifact-panel header, .artifact-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .artifact-panel header h2 { flex: 1; overflow-wrap: anywhere; font: 26px/1.15 var(--serif); }
@@ -231,7 +234,10 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .artifact-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.55 ui-monospace, monospace; }
 .artifact-source, .artifact-output { padding: 12px; background: var(--rail); border-radius: 8px; }
 .artifact-output h3 { font-size: 13px; font-weight: 600; }
-@media (max-width: 900px) {
+@container chat (min-width: 761px) {
+  .chat-view:has(+ .artifact-panel) { --gutter: clamp(18px, 2cqw, 36px); }
+}
+@container chat (max-width: 760px) {
   .artifact-panel { position: absolute; inset: 0; z-index: 1; }
 }
 

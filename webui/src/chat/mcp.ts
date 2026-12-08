@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/useI18n'
 import { useEffect, useState } from 'react'
 import { readMcp, validateMcp, type McpSettings } from './settings'
 import type { McpServerStatus } from './mcp-client.js'
@@ -10,6 +11,7 @@ export async function discoverMcp(value: McpSettings, signal: AbortSignal) {
   try { return connection.servers } finally { await connection.close() }
 }
 export function useMcpStatus() {
+  const { t } = useI18n()
   const [servers, setServers] = useState<McpServerStatus[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -35,6 +37,7 @@ export function useMcpStatus() {
     return () => window.removeEventListener('storage', changed)
   }, [])
   const available = servers.filter(server => !server.error).length
-  const label = loading ? 'Checking…' : error ? 'Unavailable' : servers.length ? available + ' of ' + servers.length + ' available' : 'Not configured'
+  const label = loading ? t('Checking…') : error ? t('Unavailable') : servers.length
+    ? t('{available} of {total} available', { available, total: servers.length }) : t('Not configured')
   return { servers, error, loading, label, refresh: () => setRevision(r => r + 1) }
 }

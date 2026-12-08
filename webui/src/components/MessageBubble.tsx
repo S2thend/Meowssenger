@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/useI18n'
 import { memo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
@@ -17,13 +18,15 @@ interface ArtifactActions {
 }
 
 function Reasoning({ text }: { text: string }) {
+  const { t } = useI18n()
   return text && <details className="reasoning">
-    <summary className="cursor-pointer">Reasoning</summary>
+    <summary className="cursor-pointer">{t('Reasoning')}</summary>
     <div className="mt-1 border-l-2 pl-2 italic">{text}</div>
   </details>
 }
 
 const MessageContent = memo(function MessageContent({ message, artifacts, onArtifact }: { message: MessageNode } & ArtifactActions) {
+  const { t } = useI18n()
   return message.parts.map((part, index) => {
     if (part.type === 'attachment') return <span key={part.payload.id} className="file-chip">
       <AttachmentThumbnail file={part.payload} /><span>{part.payload.name}</span>
@@ -38,11 +41,11 @@ const MessageContent = memo(function MessageContent({ message, artifacts, onArti
           ['create_artifact', 'update_artifact'].includes(part.payload.tool_name)) {
         const artifact = artifacts.get(part.payload.content[0]?.text)
         if (artifact) return <button key={index} className="config-button" onClick={() => onArtifact(artifact.id)}>
-          Open artifact · {artifact.title}
+          {t('Open artifact · {title}', { title: artifact.title })}
         </button>
       }
       const call = part.type === 'tool_call'
-      const label = call ? 'Call' : part.payload.is_error ? 'Error' : 'Result'
+      const label = call ? t('Call') : part.payload.is_error ? t('Error') : t('Result')
       const body = call ? JSON.stringify(part.payload.arguments, null, 2) : part.payload.content.map(block => block.text).join('\n')
       return <details key={index} className="tool-record">
         <summary>{label} · {part.payload.tool_name}</summary>
@@ -68,6 +71,7 @@ interface Props extends ArtifactActions {
 }
 
 export default function MessageBubble({ message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact }: Props) {
+  const { t, locale } = useI18n()
   const [draft, setDraft] = useState<string | null>(null)
   const timestamp = new Date(message.created_time)
   const user = message.type === 'user'
@@ -85,32 +89,32 @@ export default function MessageBubble({ message, onRead, playing, siblings, onEd
     <article className={user ? 'message user' : 'message assistant'}>
       <header className="message-byline">
         {message.type === 'bot' && <span className="small-cat"><Icon name="cat" size={17} /></span>}
-        <strong>{user ? 'You' : message.type === 'tool' ? 'Tool' : 'Meowssenger'}</strong>
-        {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>}
+        <strong>{user ? t('You') : message.type === 'tool' ? t('Tool') : t('Meowssenger')}</strong>
+        {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>}
       </header>
       <div className="message-body">
         {draft === null ? <MessageContent message={message} artifacts={artifacts} onArtifact={onArtifact} /> : (
           <>
-            <textarea autoFocus aria-label="Edit message" rows={3} value={draft} onChange={event => setDraft(event.target.value)} />
+            <textarea autoFocus aria-label={t('Edit message')} rows={3} value={draft} onChange={event => setDraft(event.target.value)} />
             <div className="edit-actions">
-              <button onClick={() => setDraft(null)}>Cancel</button>
-              <button disabled={!canSave} className="primary" onClick={save}>Save</button>
+              <button onClick={() => setDraft(null)}>{t('Cancel')}</button>
+              <button disabled={!canSave} className="primary" onClick={save}>{t('Save')}</button>
             </div>
           </>
         )}
       </div>
       {draft === null && <div className="message-actions">
-        {siblings.length > 1 && position >= 0 && <div className="branch-switch" role="group" aria-label="Message versions">
-          <button aria-label="Previous branch" disabled={position === 0} onClick={() => onSwitch(siblings[position - 1])}>‹</button>
+        {siblings.length > 1 && position >= 0 && <div className="branch-switch" role="group" aria-label={t('Message versions')}>
+          <button aria-label={t('Previous branch')} disabled={position === 0} onClick={() => onSwitch(siblings[position - 1])}>‹</button>
           <span>{position + 1} / {siblings.length}</span>
-          <button aria-label="Next branch" disabled={position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
+          <button aria-label={t('Next branch')} disabled={position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
         </div>}
         {onRead && spokenText(message) && <button className="edit-message" onClick={() => onRead(message)}>
-          {playing ? 'Stop reading' : 'Read aloud'}
+          {playing ? t('Stop reading') : t('Read aloud')}
         </button>}
-        {user && <button className="edit-message" onClick={() => setDraft(messageText(message))}><Icon name="pen" size={12} />Edit</button>}
+        {user && <button className="edit-message" onClick={() => setDraft(messageText(message))}><Icon name="pen" size={12} />{t('Edit')}</button>}
         <button className="edit-message" onClick={() => onFork(message)}>
-          <Icon name="fork" size={13} />{user ? 'New reply' : 'Branch from here'}
+          <Icon name="fork" size={13} />{user ? t('New reply') : t('Branch from here')}
         </button>
       </div>}
     </article>

@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/useI18n'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { useReplyAudio } from '../chat/useReplyAudio'
 import type { Setting } from '../chat/settings'
@@ -11,6 +12,7 @@ const ArtifactPanel = lazy(() => import('../components/ArtifactPanel'))
 const MessageBubble = lazy(() => import('../components/MessageBubble'))
 
 export default function ChatView({ chat, model, audio }: { audio: ReturnType<typeof useReplyAudio>; chat: ReturnType<typeof useChat>; model: Setting<'model'> }) {
+  const { t, feedback } = useI18n()
   const [draft, setDraft] = useState('')
   const artifacts = useMemo(() => readArtifacts(chat.messages), [chat.messages])
   const [choice, setChoice] = useState<{ latest: string; id: string | null } | null>(null)
@@ -30,15 +32,15 @@ export default function ChatView({ chat, model, audio }: { audio: ReturnType<typ
   }, [chat.messages])
 
   return (
-    <div className="chat-workspace"><main className={'chat-view ' + (welcome ? 'empty-chat' : 'active-chat')} aria-label="Conversation">
+    <div className="chat-workspace"><main className={'chat-view ' + (welcome ? 'empty-chat' : 'active-chat')} aria-label={t('Conversation')}>
       {welcome && <ChatWelcome />}
       {!welcome && <div className="message-scroll" ref={list} onScroll={event => {
         const element = event.currentTarget
         follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
       }}>
         <div className="transcript">
-          {chat.loading && <p role="status">Loading conversation…</p>}
-          <Suspense fallback={<p role="status">Loading messages…</p>}>
+          {chat.loading && <p role="status">{t('Loading conversation…')}</p>}
+          <Suspense fallback={<p role="status">{t('Loading messages…')}</p>}>
             {chat.messages.map((message) => (
               <MessageBubble key={message.id} message={message} onRead={audio.enabled && !chat.busy ? audio.read : undefined} playing={audio.playing === message.id} siblings={chat.siblings.get(message.parentId) ?? []}
                 artifacts={artifacts} onArtifact={selectArtifact}
@@ -48,19 +50,15 @@ export default function ChatView({ chat, model, audio }: { audio: ReturnType<typ
                 }} />
             ))}
           </Suspense>
-          {chat.busy && !chat.uploadProgress && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">Thinking…</p>}
+          {chat.busy && !chat.uploadProgress && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">{t('Thinking…')}</p>}
         </div>
       </div>}
       <div className="composer-zone">
-        {chat.busy && !chat.temporary && <p className="run-notice" role="status">
-          The agent runs in this tab. Switching chats, closing this tab, or reloading it stops the current reply immediately. Saved messages stay in your history.
-        </p>}
-        {chat.forkPoint && <div className="fork-notice" role="status">
-          Your next message will start a branch here.
-          <button onClick={chat.cancelFork}>Cancel</button>
+        {chat.busy && !chat.temporary && <p className="run-notice" role="status">{t('The agent runs in this tab. Switching chats, closing this tab, or reloading it stops the current reply immediately. Saved messages stay in your history.')} </p>}
+        {chat.forkPoint && <div className="fork-notice" role="status">{t('Your next message will start a branch here.')} <button onClick={chat.cancelFork}>{t('Cancel')}</button>
         </div>}
-        {audio.error && <p role="alert" className="chat-alert">{audio.error}</p>}
-        {chat.error && <p role="alert" className="chat-alert">{chat.error}</p>}
+        {audio.error && <p role="alert" className="chat-alert">{feedback(audio.error)}</p>}
+        {chat.error && <p role="alert" className="chat-alert">{feedback(chat.error)}</p>}
         <ChatComposer model={model} temporary={chat.temporary} progress={chat.uploadProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
           onSend={(files, accepted) => {
             follow.current = true
@@ -69,7 +67,7 @@ export default function ChatView({ chat, model, audio }: { audio: ReturnType<typ
       </div>
       {welcome && <PromptSuggestions onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}
     </main>
-      {selected && <Suspense fallback={<p role="status">Loading artifact…</p>}>
+      {selected && <Suspense fallback={<p role="status">{t('Loading artifact…')}</p>}>
         <ArtifactPanel key={selected.revision} artifact={selected} onClose={() => selectArtifact(null)} />
       </Suspense>}
     </div>

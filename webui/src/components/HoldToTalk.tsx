@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/useI18n'
 import { useEffect, useRef, useState } from 'react'
 import { deepSeekRecordingSeconds, isDeepSeekAsr } from '../chat/deepseek-asr'
 import type { AsrSettings } from '../chat/settings'
@@ -18,6 +19,7 @@ export default function HoldToTalk({ settings, onTranscript }: {
   settings: AsrSettings
   onTranscript: (text: string) => void
 }) {
+  const { t, feedback } = useI18n()
   const active = useRef<Press | null>(null)
   const [phase, setPhase] = useState<'idle' | 'permission' | 'recording' | 'limit' | 'transcribing'>('idle')
   const [slideCancel, setSlideCancel] = useState(false)
@@ -99,12 +101,12 @@ export default function HoldToTalk({ settings, onTranscript }: {
     press.finish()
   }
 
-  const label = phase === 'permission' ? 'Waiting for microphone…'
-    : phase === 'limit' ? (slideCancel ? 'Release to cancel' : '2-minute limit reached · Release to transcribe')
-    : phase === 'recording' ? (slideCancel ? 'Release to cancel' : 'Release to transcribe')
-    : phase === 'transcribing' ? 'Transcribing…' : 'Hold to talk'
+  const label = phase === 'permission' ? t('Waiting for microphone…')
+    : phase === 'limit' ? (slideCancel ? t('Release to cancel') : t('2-minute limit reached · Release to transcribe'))
+    : phase === 'recording' ? (slideCancel ? t('Release to cancel') : t('Release to transcribe'))
+    : phase === 'transcribing' ? t('Transcribing…') : t('Hold to talk')
   return <>
-    {error && <p role="alert" className="chat-alert">{error}</p>}
+    {error && <p role="alert" className="chat-alert">{feedback(error)}</p>}
     <button type="button" autoFocus className="hold-to-talk" data-phase={phase}
       onContextMenu={event => event.preventDefault()}
       onPointerDown={event => {
@@ -132,7 +134,7 @@ export default function HoldToTalk({ settings, onTranscript }: {
       }}
       onBlur={() => { if (active.current && !active.current.released) cancel() }}>
       <Icon name="microphone" /><span aria-live="polite">{label}</span>
-      {phase === 'recording' && !slideCancel && <small>{typeof active.current?.input === 'number' ? 'Slide up to cancel' : 'Esc to cancel'}</small>}
+      {phase === 'recording' && !slideCancel && <small>{typeof active.current?.input === 'number' ? t('Slide up to cancel') : t('Esc to cancel')}</small>}
     </button>
   </>
 }

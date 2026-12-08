@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/useI18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { testModel } from '../chat/completions'
 import { deepSeekBaseUrl, deepSeekModelId, speechPreferences, useSetting, type ModelSettings, type Setting } from '../chat/settings'
@@ -5,6 +6,7 @@ import SpeechSettingsFields from './SpeechSettingsFields'
 import { errorMessage } from '../chat/types'
 
 export default function ModelSettingsForm({ setting }: { setting: Setting<'model'> }) {
+  const { t, feedback } = useI18n()
   const asr = useSetting('asr')
   const [value, setValue] = useState<ModelSettings>(() => ({ ...setting.record!.value, speech: speechPreferences(setting.record!.value, asr.record?.value) }))
   const official = value.provider === 'deepseek-official'
@@ -50,9 +52,9 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
   return <form noValidate onSubmit={submit}>
     <fieldset disabled={pending !== null}>
       <section className="settings-card" aria-labelledby="model-heading">
-        <h2 id="model-heading">Model API</h2>
+        <h2 id="model-heading">{t('Model API')}</h2>
         <fieldset className="config-fields" disabled={pending !== null}>
-          <label>API provider
+          <label>{t('API provider')}
             <select value={value.provider ?? value.api} onChange={e => {
               const selection = e.target.value
               if (selection === 'deepseek-official') {
@@ -67,33 +69,32 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
                   baseUrl: api === 'anthropic-messages' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1' })
               }
             }}>
-              <option value="openai-completions">OpenAI-compatible · Chat Completions</option>
-              <option value="deepseek-official">DeepSeek Official</option>
+              <option value="openai-completions">{t('OpenAI-compatible · Chat Completions')}</option>
+              <option value="deepseek-official">{t('DeepSeek Official')}</option>
               <option value="anthropic-messages">Anthropic · Messages</option>
             </select>
           </label>
-          {!official && <label>API base URL
-            <input type="url" required value={value.baseUrl} onChange={e => update({ baseUrl: e.target.value, ...(value.apiKey && value.apiKey === setting.record?.value.apiKey && value.baseUrl === setting.record.value.baseUrl ? { apiKey: '' } : {}) })}
+          {!official && <label>{t('API base URL')} <input type="url" required value={value.baseUrl} onChange={e => update({ baseUrl: e.target.value, ...(value.apiKey && value.apiKey === setting.record?.value.apiKey && value.baseUrl === setting.record.value.baseUrl ? { apiKey: '' } : {}) })}
               placeholder={value.api === 'anthropic-messages' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1'} />
           </label>}
-          <label>Model ID
-            <input required value={value.id} onChange={e => update({ id: e.target.value })} placeholder="Model ID from your provider" />
+          <label>{t('Model ID')}
+            <input required value={value.id} onChange={e => update({ id: e.target.value })} placeholder={t('Model ID from your provider')} />
           </label>
-          <label>API key
+          <label>{t('API key')}
             <input required={official} type="password" autoComplete="new-password" spellCheck={false} value={value.apiKey}
-              onFocus={e => e.target.select()} onChange={e => update({ apiKey: e.target.value })} placeholder={official ? 'DeepSeek API key' : 'Optional for local servers'} />
+              onFocus={e => e.target.select()} onChange={e => update({ apiKey: e.target.value })} placeholder={official ? t('DeepSeek API key') : t('Optional for local servers')} />
           </label>
-          <p>Saved in this browser. Requests go directly to the API provider.</p>
+          <p>{t('Saved in this browser. Requests go directly to the API provider.')}</p>
         </fieldset>
       </section>
       <SpeechSettingsFields value={value.speech!} official={official} onChange={speech => update({ speech })} />
       <div className="config-actions settings-save">
         <button className="primary" type="submit" value="save" aria-busy={pending === 'save'}>
-          {pending === 'save' ? 'Saving…' : 'Save settings'}
+          {pending === 'save' ? t('Saving…') : t('Save settings')}
         </button>
-        <button className="config-button" type="submit" value="test">Test model</button>
+        <button className="config-button" type="submit" value="test">{t('Test model')}</button>
       </div>
     </fieldset>
-    {message && <p className="config-message" role="status">{message}</p>}
+    {message && <p className="config-message" role="status">{feedback(message)}</p>}
   </form>
 }

@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n/useI18n'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentLoadingTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
@@ -6,6 +7,7 @@ import type { AttachmentPart } from '../chat/types'
 import Icon from './Icon'
 
 function PdfThumbnail({ data }: { data: string }) {
+  const { t } = useI18n()
   const container = useRef<HTMLSpanElement>(null)
   const [preview, setPreview] = useState('')
   useEffect(() => {
@@ -56,7 +58,7 @@ function PdfThumbnail({ data }: { data: string }) {
     }
   }, [data])
   return <span className="attachment-thumbnail pdf-thumbnail" ref={container}>
-    {preview ? <img alt="PDF first page" src={preview} /> : 'PDF'}
+    {preview ? <img alt={t('PDF first page')} src={preview} /> : 'PDF'}
   </span>
 }
 

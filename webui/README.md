@@ -2,6 +2,8 @@
 
 Run `npm ci` and `npm run dev` for development. `npm run build` creates the static site in `web-dist/`. Serve those files over HTTP or HTTPS. The page includes Pi's agent loop, the model transports and the MCP client.
 
+The interface follows the browser language. Use the language selector in the top bar to choose English or 简体中文. The Chinese product name is 喵呜传书. This preference is stored in the browser.
+
 In **Settings → Model API**, select OpenAI-compatible Chat Completions, Anthropic Messages or **DeepSeek Official**. New installations default to DeepSeek Official. The official preset supplies the endpoint and an editable `deepseek-flash` model ID. Enter the model key once. **Test model** sends a short prompt.
 
 Scroll down to **Voice input** and **Read aloud**. Each has its own connection setting. Choose **Off**, reuse the official DeepSeek model key, or configure a separate endpoint and key. **Save settings** applies the whole page. Switching a connection off preserves its separate credentials.

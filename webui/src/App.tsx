@@ -1,3 +1,4 @@
+import { useI18n } from './i18n/useI18n'
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import SettingsView from './views/SettingsView'
@@ -14,6 +15,7 @@ import { useMcpStatus } from './chat/mcp'
 type Destination = { mode: 'saved'; id?: string } | { mode: 'temporary' }
 
 export default function App() {
+  const { t } = useI18n()
   const [dark, setDark] = useState(() => {
     try { return localStorage.getItem('meow-theme') === 'dark' } catch { return false }
   })
@@ -83,42 +85,42 @@ export default function App() {
     onRemove: setChatToDelete,
     onSettings: () => { setSettings(true); closeDrawer() },
   }
-  const title = settings ? 'Settings' : chat.temporary ? 'Temporary chat' : chat.history.find(item => item.id === chat.id)?.name || 'New chat'
+  const title = settings ? t('Settings') : chat.temporary ? t('Temporary chat') : chat.history.find(item => item.id === chat.id)?.name || t('New chat')
 
   return (
     <div className="workspace-shell">
       {!collapsed && <div className="desktop-sidebar"><ChatHistorySideBar {...sidebar} onCollapse={() => setCollapsed(true)} /></div>}
-      <dialog ref={drawer} className="mobile-drawer" aria-label="Workspace navigation" onClose={() => setDrawerOpen(false)}
+      <dialog ref={drawer} className="mobile-drawer" aria-label={t('Workspace navigation')} onClose={() => setDrawerOpen(false)}
         onClick={event => { if (event.target === event.currentTarget) closeDrawer() }}>
         {drawerOpen && <ChatHistorySideBar {...sidebar} onCollapse={closeDrawer} />}
       </dialog>
       <dialog ref={deleteDialog} className="leave-dialog" aria-labelledby="delete-title" aria-describedby="delete-name delete-description"
         onClose={() => setChatToDelete(null)}>
-        <h2 id="delete-title">Delete chat?</h2>
+        <h2 id="delete-title">{t('Delete chat?')}</h2>
         <p className="delete-chat-name" id="delete-name">{chatToDelete?.name}</p>
-        <p id="delete-description">This permanently deletes the conversation and all its branches from this browser.</p>
+        <p id="delete-description">{t('This permanently deletes the conversation and all its branches from this browser.')}</p>
         <div className="leave-actions">
-          <button autoFocus onClick={() => deleteDialog.current?.close()}>Cancel</button>
+          <button autoFocus onClick={() => deleteDialog.current?.close()}>{t('Cancel')}</button>
           <button className="delete-confirm" onClick={() => {
             deleteDialog.current?.close()
             if (chatToDelete) void chat.remove(chatToDelete.id)
-          }}>Delete chat</button>
+          }}>{t('Delete chat')}</button>
         </div>
       </dialog>
       <dialog ref={leaveDialog} className="leave-dialog" aria-labelledby="leave-title" aria-describedby="leave-description">
-        <h2 id="leave-title">{chat.temporary ? 'Leave temporary chat?' : chat.busy ? 'Stop this reply and switch chats?' : 'Switch chats?'}</h2>
+        <h2 id="leave-title">{chat.temporary ? t('Leave temporary chat?') : chat.busy ? t('Stop this reply and switch chats?') : t('Switch chats?')}</h2>
         <p id="leave-description">{chat.temporary
-          ? 'Leaving clears this temporary chat. Export it first to keep a copy.'
+          ? t('Leaving clears this temporary chat. Export it first to keep a copy.')
           : chat.busy
-          ? 'The agent runs in this tab. Switching now will stop the current reply immediately. Saved messages stay in your history.'
-          : 'The reply has ended. Your messages are saved in this chat.'}</p>
+          ? t('The agent runs in this tab. Switching now will stop the current reply immediately. Saved messages stay in your history.')
+          : t('The reply has ended. Your messages are saved in this chat.')}</p>
         <div className="leave-actions">
-          {chat.temporary && chat.hasContent && <button onClick={chat.exportChat}>Export chat</button>}
-          <button autoFocus onClick={() => leaveDialog.current?.close()}>Stay here</button>
+          {chat.temporary && chat.hasContent && <button onClick={chat.exportChat}>{t('Export chat')}</button>}
+          <button autoFocus onClick={() => leaveDialog.current?.close()}>{t('Stay here')}</button>
           <button className="primary" onClick={() => {
             leaveDialog.current?.close()
             openChat(destination.current)
-          }}>{chat.temporary ? 'Leave chat' : chat.busy ? 'Stop and switch' : 'Switch chats'}</button>
+          }}>{chat.temporary ? t('Leave chat') : chat.busy ? t('Stop and switch') : t('Switch chats')}</button>
         </div>
       </dialog>
       <div className="workspace-main">
@@ -127,10 +129,9 @@ export default function App() {
             if (window.matchMedia('(max-width: 760px)').matches) setDrawerOpen(true)
             else setCollapsed(false)
           }} />
-        {chat.temporary && <aside className="temporary-notice" aria-label="Temporary chat">
-          <p role="status"><strong>{chat.availability === 'unavailable' ? 'Chat storage unavailable. ' : 'Temporary chat. '}</strong>
-            This tab holds one chat with no autosave. Export it manually before leaving or reloading.</p>
-          <button className="config-button" onClick={chat.exportChat} disabled={!chat.hasContent}>Export chat</button>
+        {chat.temporary && <aside className="temporary-notice" aria-label={t('Temporary chat')}>
+          <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
+          <button className="config-button" onClick={chat.exportChat} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
         {settings ? <SettingsView mcp={mcp} model={model} /> : <ChatView key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
