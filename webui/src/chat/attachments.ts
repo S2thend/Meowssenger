@@ -11,6 +11,13 @@ const mediaTypes: Record<string, string> = {
   webp: 'image/webp', pdf: 'application/pdf',
 }
 
+export function decodeAttachmentData(data: string) {
+  const binary = atob(data)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  return bytes
+}
+
 function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()

@@ -194,6 +194,8 @@ test('DeepSeek Flash parses a historical PDF once and reuses its file ID in subs
       const form = init.body
       assert.equal(form.get('purpose'), 'rich_layout_recognition')
       assert.ok([...form.keys()].indexOf('purpose') < [...form.keys()].indexOf('file'))
+      assert.equal(form.has('expires_after[seconds]'), false)
+      assert.equal(form.has('expires_after[anchor]'), false)
       assert.equal(form.get('file').name, 'notes.pdf')
       assert.equal(await form.get('file').text(), '%PDF-1.7\nnotes')
       return Response.json({ id: 'file-api-parsed' })
@@ -205,7 +207,7 @@ test('DeepSeek Flash parses a historical PDF once and reuses its file ID in subs
     return stream([openai({ content: 'Read it' }, 'stop'), '[DONE]'])
   })
   for (const path of [history, structuredClone([...history, assistant, ...prompt])]) {
-    await Array.fromAsync(runAgent(path, model, { mcpServers: {} }, new AbortController().signal))
+    await Array.fromAsync(runAgent(path, model, { mcpServers: {} }, new AbortController().signal, undefined, true))
   }
   assert.deepEqual(paths, ['/files', '/v1/chat/completions', '/v1/chat/completions'])
   assert.equal(file.payload.data, btoa('%PDF-1.7\nnotes'))
@@ -220,6 +222,7 @@ test('a failed PDF upload is reported with its filename and a retry uses the con
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     assert.equal(new URL(url).origin, new URL(settings.baseUrl).origin)
     if (url === settings.baseUrl + '/files') {
+      assert.equal(init.body.get('expires_after[seconds]'), '86400')
       if (++uploads === 1) return Response.json({ error: { message: 'Could not parse document' } }, { status: 400 })
       return Response.json({ id: 'file-api-retried' })
     }

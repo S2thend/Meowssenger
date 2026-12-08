@@ -131,7 +131,7 @@ export function deleteHistory(id: string) {
   return transact('chatHistory', 'readwrite', store => store.delete(id))
 }
 
-interface FileReference { fileId: string; expiresAt: number }
+interface FileReference { fileId: string; expiresAt: number | null }
 
 export function readFileReference(key: string) {
   return transact<FileReference | undefined>('files', 'readonly', store => store.get(key))

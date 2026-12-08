@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
+import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
 import { messageText } from '../chat/types'
 import type { MessageNode } from '../chat/messageTree'
@@ -17,7 +18,7 @@ function Reasoning({ text }: { text: string }) {
 const MessageContent = memo(function MessageContent({ message }: { message: MessageNode }) {
   return message.parts.map((part, index) => {
     if (part.type === 'attachment') return <span key={part.payload.id} className="file-chip">
-      <Icon name="attach" size={14} /><span>{part.payload.name}</span>
+      <AttachmentThumbnail file={part.payload} /><span>{part.payload.name}</span>
     </span>
     if (part.type === 'metadata') {
       const block = part.payload

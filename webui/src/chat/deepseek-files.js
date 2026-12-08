@@ -1,26 +1,32 @@
-import { isDeepSeekFlash } from './attachments.ts'
+import { decodeAttachmentData, isDeepSeekFlash } from './attachments.ts'
+import { uploadWithProgress } from './pdf-upload.ts'
 import { browserFetch, checkResponse } from './events.js'
 import { readFileReference, writeFileReference } from './storage.ts'
 
 const lifetimeSeconds = 24 * 60 * 60
 const memory = new Map()
 
-async function uploadPdf(url, headers, file, signal) {
-  const bytes = Uint8Array.from(atob(file.data), character => character.charCodeAt(0))
+async function uploadPdf(url, headers, file, signal, temporary, report) {
+  const bytes = decodeAttachmentData(file.data)
   const form = new FormData()
   form.append('purpose', 'rich_layout_recognition')
-  form.append('expires_after[anchor]', 'created_at')
-  form.append('expires_after[seconds]', String(lifetimeSeconds))
+  if (temporary) {
+    form.append('expires_after[anchor]', 'created_at')
+    form.append('expires_after[seconds]', String(lifetimeSeconds))
+  }
   form.append('file', new Blob([bytes], { type: 'application/pdf' }), file.name)
-  const response = await browserFetch(url, { method: 'POST', headers, body: form, signal })
+  const response = report
+    ? await uploadWithProgress(url, headers, form, file.name, signal, report)
+    : await browserFetch(url, { method: 'POST', headers, body: form, signal })
   await checkResponse(response)
   const result = await response.json()
   if (typeof result.id !== 'string' || !result.id.trim()) throw new Error('The Files API returned no file ID.')
-  const expiresAt = typeof result.expires_at === 'number' ? result.expires_at * 1000 : Date.now() + lifetimeSeconds * 1000
+  const expiresAt = typeof result.expires_at === 'number' ? result.expires_at * 1000 : (temporary ? Date.now() + lifetimeSeconds * 1000 : null)
   return { fileId: result.id, expiresAt }
 }
 
-export async function deepSeekPdfReferences(history, model, signal, persist) {
+export async function deepSeekPdfReferences(history, model, signal, persist, report) {
+  const temporary = !persist
   const official = new URL(model.baseUrl).hostname === 'api.deepseek.com'
   if (!isDeepSeekFlash(model.id)) return
   const files = history.filter(message => message.type === 'user').flatMap(message =>
@@ -46,16 +52,16 @@ export async function deepSeekPdfReferences(history, model, signal, persist) {
   } else persist = false
 
   for (const [key, ref] of memory) {
-    if (ref.expiresAt <= Date.now()) memory.delete(key)
+    if (ref.expiresAt !== null && ref.expiresAt <= Date.now()) memory.delete(key)
   }
   async function resolveFile(file, key) {
     signal.throwIfAborted()
     let ref = memory.get(key)
     if (!ref && persist) ref = await readFileReference(key).catch(() => undefined)
-    if (!ref || ref.expiresAt <= Date.now()) {
+    if (!ref || (ref.expiresAt !== null && ref.expiresAt <= Date.now())) {
       try {
         signal.throwIfAborted()
-        ref = await uploadPdf(url, headers, file, signal)
+        ref = await uploadPdf(url, headers, file, signal, temporary, report)
       } catch (cause) {
         signal.throwIfAborted()
         throw new Error('Could not upload PDF "' + file.name + '" to the configured Files API: ' + cause.message)
@@ -68,7 +74,7 @@ export async function deepSeekPdfReferences(history, model, signal, persist) {
 
   const refs = new Map()
   for (const file of files) {
-    const key = JSON.stringify([url, account, file.id])
+    const key = JSON.stringify(temporary ? [url, account, file.id, 'temporary'] : [url, account, file.id])
     // Concurrent tabs can fork a conversation containing the same billable document.
     const resolve = () => resolveFile(file, key)
     const id = persist && globalThis.navigator?.locks

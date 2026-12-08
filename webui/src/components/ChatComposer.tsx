@@ -2,9 +2,13 @@ import { useRef, useState, type RefObject } from 'react'
 import { isDeepSeekFlash, readAttachment } from '../chat/attachments'
 import { errorMessage, type AttachmentPart } from '../chat/types'
 
+import type { PdfProgress } from '../chat/pdf-upload'
+import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
 
 interface Props {
+  temporary: boolean
+  progress: PdfProgress | null
   model: string
   textarea: RefObject<HTMLTextAreaElement | null>
   value: string
@@ -15,7 +19,7 @@ interface Props {
   onStop: () => void
 }
 
-export default function ChatComposer({ model, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
+export default function ChatComposer({ model, temporary, progress, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<AttachmentPart[]>([])
   const [reading, setReading] = useState(false)
@@ -50,11 +54,18 @@ export default function ChatComposer({ model, value, onChange, busy, loading, on
     }}>
       {error && <p role="alert" className="chat-alert">{error}</p>}
       {isDeepSeekFlash(model) && files.some(file => file.payload.mime === 'application/pdf') &&
-        <p className="run-notice">DeepSeek uploads and parses PDFs when you send. Parsing is billed per page.</p>}
+        <p className="run-notice">DeepSeek parses PDFs when you send and charges per page. {temporary ? 'Files expire after 24 hours.' : 'Uploaded files stay in your DeepSeek account until deleted.'}</p>}
+      {progress && <div className="pdf-transfer">
+        <span role="status">{progress.phase === 'parsing' ? 'Parsing' : 'Uploading'} {progress.filename}…</span>
+        {progress.phase === 'uploading' && <>
+          <span aria-hidden="true">{progress.percent !== undefined && progress.percent + '%'}</span>
+          <progress max={100} value={progress.percent} aria-label={'Uploading ' + progress.filename} />
+        </>}
+      </div>}
       {reading && <p role="status">Reading attachments…</p>}
       {files.length > 0 && <div className="attachments">{files.map(({ payload: file }) => (
         <span key={file.id} className="file-chip">
-          <Icon name="attach" size={14} /><span>{file.name}</span>
+          <AttachmentThumbnail file={file} /><span>{file.name}</span>
           <button type="button" aria-label={`Remove ${file.name}`} disabled={busy} onClick={() => setFiles(previous => previous.filter(item => item.payload.id !== file.id))}><Icon name="close" size={13} /></button>
         </span>
       ))}</div>}

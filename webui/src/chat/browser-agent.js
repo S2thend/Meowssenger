@@ -4,10 +4,11 @@ import { modelStream } from './model-stream.js'
 import { recordMessage, replayMessages } from './transcript.ts'
 import { connectMcp } from './mcp-client.js'
 
-export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false) {
+export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportPdfProgress) {
   const connection = await connectMcp(mcp, signal)
   try {
-    const pdfRefs = await deepSeekPdfReferences(history, model, signal, persistFileRefs)
+    const pdfRefs = await deepSeekPdfReferences(history, model, signal, persistFileRefs, reportPdfProgress)
+    reportPdfProgress?.(null)
     const messages = replayMessages(history, model, pdfRefs)
     let runs = 0
     const loop = agentLoopContinue({ messages, tools: connection.tools }, { model, convertToLlm: m => m }, signal,

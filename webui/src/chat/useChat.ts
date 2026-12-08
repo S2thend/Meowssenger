@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { PdfProgress } from './pdf-upload'
 import { streamReply } from './completions'
 import { checkHistoryStorage, deleteHistory, listHistory, loadHistory, saveBranch } from './storage'
 import { emptyTree, updateBranch, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
@@ -13,6 +14,7 @@ export function useChat() {
   const [temporary, setTemporary] = useState(false)
   const previousChat = useRef<string | undefined>(undefined)
   const [exportedTree, setExportedTree] = useState<MessageTree | null>(null)
+  const [pdfProgress, setPdfProgress] = useState<PdfProgress | null>(null)
   const [busy, setBusy] = useState(false)
   const [forkPoint, setForkPoint] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -55,6 +57,7 @@ export function useChat() {
   function stop() {
     active.current?.abort()
     active.current = null
+    setPdfProgress(null)
     setForkPoint(null)
     setBusy(false)
   }
@@ -80,7 +83,10 @@ export function useChat() {
       }
       const context = pathTo(indexNodes(current.current.nodes).byId, prompt.id)
       let answer = newNode(prompt.id, 'bot', '')
-      for await (const event of streamReply(context, run.signal, !temporary)) {
+      const report = (progress: PdfProgress | null) => {
+        if (active.current === run && !run.signal.aborted) setPdfProgress(progress)
+      }
+      for await (const event of streamReply(context, run.signal, !temporary, report)) {
         run.signal.throwIfAborted()
         answer = event.type === 'message' ? { ...answer, ...event.message }
           : { ...answer, parts: textParts(messageText(answer) + event.text) }
@@ -98,6 +104,7 @@ export function useChat() {
       run.abort()
       if (active.current === run) {
         active.current = null
+        setPdfProgress(null)
         setBusy(false)
         setForkPoint(null)
         if (!temporary) void refresh()
@@ -223,7 +230,7 @@ export function useChat() {
   }
 
   return {
-    id, messages, history, busy, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,
+    id, messages, history, busy, pdfProgress, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,
     availability, temporary, startTemporary, exportChat, hasContent: tree.nodes.length > 0,
     needsExport: temporary && tree.nodes.length > 0 && tree !== exportedTree,
     fork, forkPoint: busy ? null : forkPoint, cancelFork: () => setForkPoint(null), siblings: index.children, switchBranch,
