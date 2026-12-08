@@ -44,4 +44,10 @@ npm run dev
 
 在 `webui/` 目录中运行 `npm run build`，将生成的 `web-dist/` 目录部署到静态网站服务器即可。运行 `npm run preview` 可以在本地预览构建产物。开发命令和连接配置详见 [Web UI 说明](webui/README.md)。
 
+### GitHub Pages 在线试用
+
+线上地址为 [喵呜传书在线试用](https://s2thend.github.io/Meowssenger/)。推送到 `nightly` 的 Web UI 或部署配置变更会触发 [GitHub Pages 工作流](.github/workflows/pages.yml)。首次部署时，在仓库的 **Settings → Pages → Build and deployment** 中将 **Source** 设为 **GitHub Actions**。也可以手动发布。工作流进入默认分支后，打开 **Actions → Deploy web UI to GitHub Pages → Run workflow**，选择要发布的版本所在分支。部署成功后，工作流会显示试用链接。
+
+访客打开网页后，进入 **设置 → 模型 API** 填写自己的密钥即可聊天。模型密钥由访客的浏览器保存。使用独立模型服务或 MCP 服务时，服务端需要允许 Pages 站点的 HTTPS 来源跨域访问。
+
 项目许可见 [LICENSE](LICENSE)。浏览器端使用的 Pi 组件另有[来源及许可说明](webui/src/chat/pi/NOTICE.md)。
