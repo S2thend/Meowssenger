@@ -210,3 +210,10 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 
 .tool-record summary { cursor: pointer; overflow-wrap: anywhere; }
 .tool-record pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.temporary-link { margin-top: 6px; padding: 8px 10px; text-align: left; font-size: 14px; color: var(--sub); }
+.temporary-link:hover { background: var(--hover); border-radius: 7px; }
+.sidebar .side-footer { margin-top: auto; }
+.temporary-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px clamp(18px, 3vw, 48px); background: var(--tint); color: var(--ink); font-size: 13px; }
+.temporary-notice p { flex: 1 1 230px; }
+.temporary-notice button:disabled { opacity: .55; }

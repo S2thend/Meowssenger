@@ -6,6 +6,9 @@ interface Props {
   history: HistoryItem[]
   current: string
   settings: boolean
+  savedChatsAvailable: boolean
+  temporary: boolean
+  onTemporary: () => void
   onNew: () => void
   onSelect: (id: string) => void
   onRemove: (id: string) => void
@@ -13,7 +16,7 @@ interface Props {
   onCollapse: () => void
 }
 
-export default function ChatHistorySideBar({ mcpStatus, history, current, settings, onNew, onSelect, onRemove, onSettings, onCollapse }: Props) {
+export default function ChatHistorySideBar({ mcpStatus, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onSettings, onCollapse }: Props) {
   return (
     <aside className="sidebar" aria-label="Sidebar">
       <header className="brand-row">
@@ -21,8 +24,9 @@ export default function ChatHistorySideBar({ mcpStatus, history, current, settin
         <span className="wordmark">Meowssenger</span>
         <button className="icon-button sidebar-collapse" onClick={onCollapse} title="Hide sidebar" aria-label="Hide sidebar"><Icon name="panel" size={16} /></button>
       </header>
-      <button className="new-chat" onClick={onNew} title="New Chat"><Icon name="new" />New chat</button>
-      <section className="history-section" aria-label="Chat history">
+      {savedChatsAvailable && <button className="new-chat" onClick={onNew}><Icon name="new" />{temporary ? 'Back to saved chats' : 'New chat'}</button>}
+      {savedChatsAvailable && !temporary && <button className="temporary-link" onClick={onTemporary}>Temporary chat</button>}
+      {savedChatsAvailable && !temporary && <section className="history-section" aria-label="Chat history">
         <h2>Recent chats</h2>
         {history.length === 0 && <p className="history-empty"><Icon name="history" size={16} />No conversations yet</p>}
         <ul>{history.map(chat => (
@@ -35,7 +39,7 @@ export default function ChatHistorySideBar({ mcpStatus, history, current, settin
               onClick={() => onRemove(chat.id)}><Icon name="trash" size={15} /></button>
           </li>
         ))}</ul>
-      </section>
+      </section>}
       <footer className="side-footer">
         <button className={'settings-link' + (settings ? ' selected' : '')} onClick={onSettings}><Icon name="settings" />Settings</button>
         <div className="connection"><span className="connection-icon"><Icon name="plug" size={17} /></span>

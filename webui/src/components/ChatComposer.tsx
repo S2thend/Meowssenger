@@ -5,6 +5,7 @@ import { errorMessage, newChatId } from '../chat/types'
 import Icon from './Icon'
 
 interface Props {
+  temporary: boolean
   model: string
   textarea: RefObject<HTMLTextAreaElement | null>
   value: string
@@ -15,7 +16,7 @@ interface Props {
   onStop: () => void
 }
 
-export default function ChatComposer({ model, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
+export default function ChatComposer({ temporary, model, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState('')
@@ -62,7 +63,7 @@ export default function ChatComposer({ model, value, onChange, busy, loading, on
           event.currentTarget.value = ''
           void attach(selected)
         }} />
-        <button type="button" aria-label="Attach files" title="Attach files" className="icon-button attach" onClick={() => input.current?.click()}><Icon name="attach" /></button>
+        <button type="button" disabled={temporary || loading} aria-label="Attach files" title={temporary ? 'Attachments require saved chat storage' : 'Attach files'} className="icon-button attach" onClick={() => input.current?.click()}><Icon name="attach" /></button>
         <span className="model-label" title={model}><Icon name="chip" size={14} />{model}</span>
         <button className="send-button" title={busy ? 'Stop reply' : 'Send message'} aria-label={busy ? 'Stop' : 'Send'}
           disabled={loading || (!busy && !value.trim())}><Icon name={busy ? 'stop' : 'arrow'} size={19} /></button>

@@ -1,5 +1,5 @@
 import { messageText, type LegacyMessage, type Conversation, type HistoryItem } from './types.ts'
-import { emptyTree, fromLinearHistory, upgradeMessage, type MessageNode, type MessageTree } from './messageTree.ts'
+import { emptyTree, fromLinearHistory, updateBranch, upgradeMessage, type MessageNode, type MessageTree } from './messageTree.ts'
 
 type LegacyNode = LegacyMessage & Pick<MessageNode, 'id' | 'parentId'>
 type StoredTree = Omit<MessageTree, 'nodes'> & { nodes: (MessageNode | LegacyNode)[] }
@@ -50,6 +50,34 @@ async function transact<T>(name: string, mode: IDBTransactionMode, action: (stor
   })
 }
 
+// Exercise an actual transaction. Some environments expose indexedDB but deny writes.
+export async function checkHistoryStorage() {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const probe = async () => {
+    const db = await openDatabase()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('chatHistory', 'readwrite')
+      const store = tx.objectStore('chatHistory')
+      const id = '__meow_storage_probe__'
+      // A numeric probe key cannot collide with a chat's string key.
+      const key = -1
+      store.add({ id: key, marker: id })
+      const read = store.get(key)
+      read.onsuccess = () => {
+        if (read.result?.marker !== id) tx.abort()
+        else store.delete(key)
+      }
+      tx.oncomplete = () => resolve()
+      tx.onabort = () => reject(tx.error ?? new Error('Chat storage is unavailable'))
+    })
+  }
+  try {
+    await Promise.race([probe(), new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Chat storage did not respond')), 5000)
+    })])
+  } finally { clearTimeout(timer) }
+}
+
 export async function listHistory(): Promise<HistoryItem[]> {
   const chats = await transact<StoredChat[]>('chatHistory', 'readonly', store => store.getAll())
   return chats.map(chat => ({
@@ -91,15 +119,8 @@ export async function saveBranch(id: string, leafId: string, edge: MessageNode, 
         tx.abort()
         return
       }
-      if (writeNode) {
-        const index = tree.nodes.findIndex(node => node.id === edge.id)
-        if (index < 0) tree.nodes.push(edge)
-        else tree.nodes[index] = edge
-      }
-      saved = tree
-      if (edge.parentId) tree.preferred[edge.parentId] = edge.id
-      tree.leafId = leafId
-      store.put({ id, uid: previous?.uid ?? 'local_user', name: previous?.name || (tree.nodes[0] && messageText(tree.nodes[0])) || 'New Chat', tree })
+      saved = updateBranch(tree, leafId, edge, writeNode)
+      store.put({ id, uid: previous?.uid ?? 'local_user', name: previous?.name || (saved.nodes[0] && messageText(saved.nodes[0])) || 'New Chat', tree: saved })
     }
   })
 }

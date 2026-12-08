@@ -38,7 +38,7 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
         </div>
       </div>}
       <div className="composer-zone">
-        {chat.busy && <p className="run-notice" role="status">
+        {chat.busy && !chat.temporary && <p className="run-notice" role="status">
           The agent runs in this tab. Switching chats, closing this tab, or reloading it stops the current reply immediately. Saved messages stay in your history.
         </p>}
         {chat.forkPoint && <div className="fork-notice" role="status">
@@ -46,7 +46,7 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
           <button onClick={chat.cancelFork}>Cancel</button>
         </div>}
         {chat.error && <p role="alert" className="chat-alert">{chat.error}</p>}
-        <ChatComposer model={model} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
+        <ChatComposer temporary={chat.temporary} model={model} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
           onSend={() => { follow.current = true; chat.send(draft); setDraft('') }} />
       </div>
       {welcome && <PromptSuggestions onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}

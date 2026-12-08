@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { streamReply } from './completions'
-import { deleteHistory, listHistory, loadHistory, saveBranch } from './storage'
-import { emptyTree, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
+import { checkHistoryStorage, deleteHistory, listHistory, loadHistory, saveBranch } from './storage'
+import { emptyTree, updateBranch, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
 import { errorMessage, newChatId, messageText, textParts, type HistoryItem } from './types'
 
 export function useChat() {
@@ -9,6 +9,10 @@ export function useChat() {
   const [tree, setTree] = useState(emptyTree)
   const current = useRef(tree)
   const [history, setHistory] = useState<HistoryItem[]>([])
+  const [availability, setAvailability] = useState<'checking' | 'available' | 'unavailable'>('checking')
+  const [temporary, setTemporary] = useState(false)
+  const previousChat = useRef<string | undefined>(undefined)
+  const [exportedTree, setExportedTree] = useState<MessageTree | null>(null)
   const [busy, setBusy] = useState(false)
   const [forkPoint, setForkPoint] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -31,8 +35,21 @@ export function useChat() {
   }, [])
 
   useEffect(() => {
-    void refresh()
-    return () => active.current?.abort()
+    let mounted = true
+    async function initialize() {
+      try {
+        await checkHistoryStorage()
+        if (!mounted) return
+        setAvailability('available')
+        void refresh()
+      } catch {
+        if (!mounted) return
+        setAvailability('unavailable')
+        setTemporary(true)
+      }
+    }
+    void initialize()
+    return () => { mounted = false; active.current?.abort() }
   }, [refresh])
 
   function stop() {
@@ -40,6 +57,11 @@ export function useChat() {
     active.current = null
     setForkPoint(null)
     setBusy(false)
+  }
+
+  function writeBranch(leafId: string, node: MessageNode, writeNode: boolean, signal?: AbortSignal) {
+    if (temporary) return updateBranch(current.current, leafId, node, writeNode)
+    return saveBranch(id, leafId, node, writeNode, signal)
   }
 
   async function generate(prompt: MessageNode, savePrompt = false) {
@@ -50,10 +72,10 @@ export function useChat() {
     setForkPoint(prompt.id)
     try {
       if (savePrompt) {
-        const saved = await saveBranch(id, prompt.id, prompt, true, run.signal)
+        const saved = await writeBranch(prompt.id, prompt, true, run.signal)
         run.signal.throwIfAborted()
         display(saved)
-        void refresh()
+        if (!temporary) void refresh()
       }
       const context = pathTo(indexNodes(current.current.nodes).byId, prompt.id)
       let answer = newNode(prompt.id, 'bot', '')
@@ -63,7 +85,7 @@ export function useChat() {
           : { ...answer, parts: textParts(messageText(answer) + event.text) }
         if (!answer.parts.length) continue
 
-        const saved = await saveBranch(id, answer.id, answer, true, run.signal)
+        const saved = await writeBranch(answer.id, answer, true, run.signal)
         run.signal.throwIfAborted()
         display(saved)
         setForkPoint(null)
@@ -77,7 +99,7 @@ export function useChat() {
         active.current = null
         setBusy(false)
         setForkPoint(null)
-        void refresh()
+        if (!temporary) void refresh()
       }
     }
   }
@@ -89,7 +111,7 @@ export function useChat() {
   }
 
   function send(content: string) {
-    if (!content.trim() || active.current || loading) return
+    if (!content.trim() || active.current || loading || availability === 'checking') return
     submit(forkPoint ?? current.current.leafId, content)
   }
 
@@ -122,7 +144,7 @@ export function useChat() {
     setLoading(true)
     try {
       const branch = openBranch(latest, indexed, nodeId)
-      const saved = await saveBranch(id, branch.leafId ?? nodeId, node, false)
+      const saved = await writeBranch(branch.leafId ?? nodeId, node, false)
       if (generation === selection.current) display(saved)
     } catch (cause) {
       if (generation === selection.current) setError(errorMessage(cause))
@@ -132,7 +154,13 @@ export function useChat() {
   }
 
   async function select(chatId?: string) {
-    if (chatId === id && !loading) return
+    if (availability !== 'available' || (!temporary && chatId === id && !loading)) return
+    if (temporary) {
+      chatId ??= previousChat.current
+      setTemporary(false)
+      setExportedTree(null)
+      previousChat.current = undefined
+    }
     stop()
     const generation = ++selection.current
     setId(chatId ?? newChatId())
@@ -154,14 +182,47 @@ export function useChat() {
     }
   }
 
+  function startTemporary() {
+    if (availability !== 'available' || temporary) return
+    previousChat.current = id
+    ++selection.current
+    stop()
+    setId(newChatId())
+    display(emptyTree())
+    setTemporary(true)
+    setLoading(false)
+    setError('')
+  }
+
+  function exportChat() {
+    const snapshot = current.current
+    if (!snapshot.nodes.length) return
+    const data = JSON.stringify({ version: 1, id, tree: snapshot }, null, 2)
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'meowssenger-' + id + '.json'
+    document.body.appendChild(link)
+    try {
+      link.click()
+      setExportedTree(snapshot)
+    } finally {
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    }
+  }
+
   async function remove(chatId: string) {
+    if (temporary || availability !== 'available') return
     if (id === chatId) void select()
     try { await deleteHistory(chatId); await refresh() }
     catch (cause) { setError(errorMessage(cause)) }
   }
 
   return {
-    id, messages, history, busy, loading, error, send, edit, stop, select, remove,
+    id, messages, history, busy, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,
+    availability, temporary, startTemporary, exportChat, hasContent: tree.nodes.length > 0,
+    needsExport: temporary && tree.nodes.length > 0 && tree !== exportedTree,
     fork, forkPoint: busy ? null : forkPoint, cancelFork: () => setForkPoint(null), siblings: index.children, switchBranch,
   }
 }

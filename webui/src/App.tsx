@@ -9,6 +9,8 @@ import { useChat } from './chat/useChat'
 import { useSetting } from './chat/settings'
 import { useMcpStatus } from './chat/mcp'
 
+type Destination = { mode: 'saved'; id?: string } | { mode: 'temporary' }
+
 export default function App() {
   const [dark, setDark] = useState(() => {
     try { return localStorage.getItem('meow-theme') === 'dark' } catch { return false }
@@ -18,7 +20,7 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
-  const nextChatId = useRef<string | undefined>(undefined)
+  const destination = useRef<Destination>({ mode: 'saved' })
   const chat = useChat()
   const mcp = useMcpStatus()
   const model = useSetting('model')
@@ -38,37 +40,41 @@ export default function App() {
   }, [drawerOpen])
 
   useEffect(() => {
-    if (!chat.busy) return
+    if (!chat.busy && !chat.needsExport) return
     const warnOnLeave = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = true
     }
     window.addEventListener('beforeunload', warnOnLeave)
     return () => window.removeEventListener('beforeunload', warnOnLeave)
-  }, [chat.busy])
+  }, [chat.busy, chat.needsExport])
 
   function closeDrawer() { drawer.current?.close() }
-  function openChat(id?: string) {
-    void chat.select(id)
+  function openChat(target: Destination) {
+    if (target.mode === 'temporary') chat.startTemporary()
+    else void chat.select(target.id)
     setSettings(false)
     closeDrawer()
   }
-  function requestChat(id?: string) {
-    if (chat.busy && id !== chat.id) {
-      nextChatId.current = id
+  function requestChat(target: Destination) {
+    const sameChat = target.mode === 'saved' && target.id === chat.id
+    if ((chat.busy || chat.needsExport) && !sameChat) {
+      destination.current = target
       leaveDialog.current?.showModal()
       return
     }
-    openChat(id)
+    openChat(target)
   }
   const sidebar = {
     mcpStatus: mcp.label, history: chat.history, current: chat.id, settings,
-    onNew: () => requestChat(),
-    onSelect: requestChat,
+    savedChatsAvailable: chat.availability === 'available', temporary: chat.temporary,
+    onNew: () => requestChat({ mode: 'saved' }),
+    onTemporary: () => requestChat({ mode: 'temporary' }),
+    onSelect: (id: string) => requestChat({ mode: 'saved', id }),
     onRemove: chat.remove,
     onSettings: () => { setSettings(true); closeDrawer() },
   }
-  const title = settings ? 'Settings' : chat.history.find(item => item.id === chat.id)?.name || 'New chat'
+  const title = settings ? 'Settings' : chat.temporary ? 'Temporary chat' : chat.history.find(item => item.id === chat.id)?.name || 'New chat'
 
   return (
     <div className="workspace-shell">
@@ -78,16 +84,19 @@ export default function App() {
         {drawerOpen && <ChatHistorySideBar {...sidebar} onCollapse={closeDrawer} />}
       </dialog>
       <dialog ref={leaveDialog} className="leave-dialog" aria-labelledby="leave-title" aria-describedby="leave-description">
-        <h2 id="leave-title">{chat.busy ? 'Stop this reply and switch chats?' : 'Switch chats?'}</h2>
-        <p id="leave-description">{chat.busy
+        <h2 id="leave-title">{chat.temporary ? 'Leave temporary chat?' : chat.busy ? 'Stop this reply and switch chats?' : 'Switch chats?'}</h2>
+        <p id="leave-description">{chat.temporary
+          ? 'Leaving clears this temporary chat. Export it first to keep a copy.'
+          : chat.busy
           ? 'The agent runs in this tab. Switching now will stop the current reply immediately. Saved messages stay in your history.'
           : 'The reply has ended. Your messages are saved in this chat.'}</p>
         <div className="leave-actions">
+          {chat.temporary && chat.hasContent && <button onClick={chat.exportChat}>Export chat</button>}
           <button autoFocus onClick={() => leaveDialog.current?.close()}>Stay here</button>
           <button className="primary" onClick={() => {
             leaveDialog.current?.close()
-            openChat(nextChatId.current)
-          }}>{chat.busy ? 'Stop and switch' : 'Switch chats'}</button>
+            openChat(destination.current)
+          }}>{chat.temporary ? 'Leave chat' : chat.busy ? 'Stop and switch' : 'Switch chats'}</button>
         </div>
       </dialog>
       <div className="workspace-main">
@@ -96,6 +105,11 @@ export default function App() {
             if (window.matchMedia('(max-width: 760px)').matches) setDrawerOpen(true)
             else setCollapsed(false)
           }} />
+        {chat.temporary && <aside className="temporary-notice" aria-label="Temporary chat">
+          <p role="status"><strong>{chat.availability === 'unavailable' ? 'Chat storage unavailable. ' : 'Temporary chat. '}</strong>
+            This tab holds one chat with no autosave. Export it manually before leaving or reloading.</p>
+          <button className="config-button" onClick={chat.exportChat} disabled={!chat.hasContent}>Export chat</button>
+        </aside>}
         {settings ? <SettingsView mcp={mcp} model={model} /> : <ChatView key={chat.id} chat={chat} model={model.record?.value.id || 'Choose a model in Settings'} />}
       </div>
     </div>

@@ -32,12 +32,16 @@ export function newNode(parentId: string | null, type: Message['type'], content:
   return { id: newChatId(), parentId, type, parts: textParts(content), created_time: Date.now() }
 }
 
-export function appendNode(tree: MessageTree, node: MessageNode): MessageTree {
-  return {
-    nodes: [...tree.nodes, node],
-    leafId: node.id,
-    preferred: node.parentId ? { ...tree.preferred, [node.parentId]: node.id } : tree.preferred,
+export function updateBranch(tree: MessageTree, leafId: string, edge: MessageNode, writeNode: boolean): MessageTree {
+  let nodes = tree.nodes
+  if (writeNode) {
+    const index = nodes.findIndex(node => node.id === edge.id)
+    nodes = nodes.slice()
+    if (index < 0) nodes.push(edge)
+    else nodes[index] = edge
   }
+  const preferred = edge.parentId ? { ...tree.preferred, [edge.parentId]: edge.id } : tree.preferred
+  return { nodes, leafId, preferred }
 }
 
 export function indexNodes(nodes: MessageNode[]) {
