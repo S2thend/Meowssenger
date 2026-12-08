@@ -5,7 +5,7 @@ import ChatWelcome, { PromptSuggestions } from '../components/ChatWelcome'
 
 const MessageBubble = lazy(() => import('../components/MessageBubble'))
 
-export default function ChatView({ chat }: { chat: ReturnType<typeof useChat> }) {
+export default function ChatView({ chat, model }: { chat: ReturnType<typeof useChat>; model: string }) {
   const [draft, setDraft] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
@@ -30,7 +30,7 @@ export default function ChatView({ chat }: { chat: ReturnType<typeof useChat> })
               <MessageBubble key={message.id} message={message} siblings={chat.siblings.get(message.parentId) ?? []}
                 onEdit={chat.edit} onSwitch={chat.switchBranch} onFork={node => {
                   chat.fork(node)
-                  if (node.type === 'bot') requestAnimationFrame(() => textarea.current?.focus())
+                  if (node.type !== 'user') requestAnimationFrame(() => textarea.current?.focus())
                 }} />
             ))}
           </Suspense>
@@ -38,12 +38,15 @@ export default function ChatView({ chat }: { chat: ReturnType<typeof useChat> })
         </div>
       </div>}
       <div className="composer-zone">
+        {chat.busy && <p className="run-notice" role="status">
+          The agent runs in this tab. Switching chats, closing this tab, or reloading it stops the current reply immediately. Saved messages stay in your history.
+        </p>}
         {chat.forkPoint && <div className="fork-notice" role="status">
           Your next message will start a branch here.
           <button onClick={chat.cancelFork}>Cancel</button>
         </div>}
         {chat.error && <p role="alert" className="chat-alert">{chat.error}</p>}
-        <ChatComposer value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
+        <ChatComposer model={model} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
           onSend={() => { follow.current = true; chat.send(draft); setDraft('') }} />
       </div>
       {welcome && <PromptSuggestions onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}

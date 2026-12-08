@@ -1,15 +1,42 @@
-export interface Message {
+export interface LegacyMessage {
   type: 'user' | 'bot'
   content: string
   created_time: number
   edited?: boolean
 }
 
+type TextBlock = { type: 'text'; text: string }
+type ReasoningBlock =
+  | { type: 'thinking'; thinking: string; signature: string }
+  | { type: 'redacted_thinking'; data: string }
+  | { type: 'reasoning_content'; text: string }
+
+export type MessagePart =
+  | { type: 'text'; payload: { text: string } }
+  | { type: 'metadata'; source: string; payload: ReasoningBlock }
+  | { type: 'tool_call'; payload: { tool_call_id: string; tool_name: string; arguments: Record<string, unknown> } }
+  | { type: 'tool_output'; payload: { tool_call_id: string; tool_name: string; content: TextBlock[]; is_error: boolean } }
+
+export interface Message {
+  type: 'user' | 'bot' | 'tool'
+  parts: MessagePart[]
+  created_time: number
+  edited?: boolean
+}
+
+export function textParts(text: string): MessagePart[] {
+  return text ? [{ type: 'text', payload: { text } }] : []
+}
+
+export function messageText(message: Message) {
+  return message.parts.flatMap(part => part.type === 'text' ? [part.payload.text] : []).join('')
+}
+
 export interface Conversation {
   id: string
   uid: string
   name: string
-  messages: Message[]
+  messages: LegacyMessage[]
 }
 
 export interface HistoryItem {

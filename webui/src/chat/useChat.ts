@@ -1,30 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { streamReply } from './completions'
 import { deleteHistory, listHistory, loadHistory, saveBranch } from './storage'
-import { appendNode, emptyTree, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
-import { errorMessage, newChatId, type HistoryItem } from './types'
-
-interface Reply {
-  controller: AbortController
-  answer: MessageNode
-}
+import { emptyTree, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
+import { errorMessage, newChatId, messageText, textParts, type HistoryItem } from './types'
 
 export function useChat() {
   const [id, setId] = useState(newChatId)
   const [tree, setTree] = useState(emptyTree)
   const current = useRef(tree)
   const [history, setHistory] = useState<HistoryItem[]>([])
-  const [reply, setReply] = useState<MessageNode | null>(null)
+  const [busy, setBusy] = useState(false)
   const [forkPoint, setForkPoint] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const active = useRef<Reply | null>(null)
+  const active = useRef<AbortController | null>(null)
   const selection = useRef(0)
 
   const index = useMemo(() => indexNodes(tree.nodes), [tree.nodes])
-  const leaf = reply?.parentId ?? forkPoint ?? tree.leafId
-  const path = useMemo(() => pathTo(index.byId, leaf), [index, leaf])
-  const messages = useMemo(() => reply?.content ? [...path, reply] : path, [path, reply])
+  const leaf = forkPoint ?? tree.leafId
+  const messages = useMemo(() => pathTo(index.byId, leaf), [index, leaf])
 
   function display(next: MessageTree) {
     current.current = next
@@ -38,58 +32,60 @@ export function useChat() {
 
   useEffect(() => {
     void refresh()
-    return () => active.current?.controller.abort()
+    return () => active.current?.abort()
   }, [refresh])
 
-  function commit(next: MessageTree, edge: MessageNode, append: boolean) {
-    display(next)
-    if (next.leafId) {
-      void saveBranch(id, next.leafId, edge, append).then(refresh).catch(cause => {
-        setError(`Could not save conversation: ${errorMessage(cause)}`)
-      })
-    }
-  }
-
-  function finish(run: Reply) {
-    if (active.current !== run) return
-    active.current = null
-    if (run.answer.content) commit(appendNode(current.current, run.answer), run.answer, true)
-    setReply(null)
-  }
-
   function stop() {
-    const run = active.current
-    if (!run) return
-    run.controller.abort()
-    finish(run)
+    active.current?.abort()
+    active.current = null
+    setForkPoint(null)
+    setBusy(false)
   }
 
-  async function generate(prompt: MessageNode) {
-    const answer = newNode(prompt.id, 'bot', '')
-    const run = { answer, controller: new AbortController() }
+  async function generate(prompt: MessageNode, savePrompt = false) {
+    const run = new AbortController()
     active.current = run
-    setReply(answer)
+    setBusy(true)
     setError('')
-    const context = pathTo(indexNodes(current.current.nodes).byId, prompt.id)
+    setForkPoint(prompt.id)
     try {
-      for await (const text of streamReply(context, run.controller.signal)) {
-        if (active.current !== run) break
-        run.answer = { ...run.answer, content: run.answer.content + text }
-        setReply(run.answer)
+      if (savePrompt) {
+        const saved = await saveBranch(id, prompt.id, prompt, true, run.signal)
+        run.signal.throwIfAborted()
+        display(saved)
+        void refresh()
+      }
+      const context = pathTo(indexNodes(current.current.nodes).byId, prompt.id)
+      let answer = newNode(prompt.id, 'bot', '')
+      for await (const event of streamReply(context, run.signal)) {
+        run.signal.throwIfAborted()
+        answer = event.type === 'message' ? { ...answer, ...event.message }
+          : { ...answer, parts: textParts(messageText(answer) + event.text) }
+        if (!answer.parts.length) continue
+
+        const saved = await saveBranch(id, answer.id, answer, true, run.signal)
+        run.signal.throwIfAborted()
+        display(saved)
+        setForkPoint(null)
+        if (event.type === 'message') answer = newNode(answer.id, 'bot', '')
       }
     } catch (cause) {
-      if (!run.controller.signal.aborted) setError(errorMessage(cause))
+      if (!run.signal.aborted) setError(errorMessage(cause))
     } finally {
-      finish(run)
+      run.abort()
+      if (active.current === run) {
+        active.current = null
+        setBusy(false)
+        setForkPoint(null)
+        void refresh()
+      }
     }
   }
 
   function submit(parentId: string | null, content: string, edited = false) {
     const prompt = newNode(parentId, 'user', content)
     if (edited) prompt.edited = true
-    commit(appendNode(current.current, prompt), prompt, true)
-    setForkPoint(null)
-    void generate(prompt)
+    void generate(prompt, true)
   }
 
   function send(content: string) {
@@ -114,7 +110,7 @@ export function useChat() {
     }
   }
 
-  function switchBranch(nodeId: string) {
+  async function switchBranch(nodeId: string) {
     stop()
     const latest = current.current
     const indexed = indexNodes(latest.nodes)
@@ -122,7 +118,17 @@ export function useChat() {
     if (!node) return
     setForkPoint(null)
     setError('')
-    commit(openBranch(latest, indexed, nodeId), node, false)
+    const generation = ++selection.current
+    setLoading(true)
+    try {
+      const branch = openBranch(latest, indexed, nodeId)
+      const saved = await saveBranch(id, branch.leafId ?? nodeId, node, false)
+      if (generation === selection.current) display(saved)
+    } catch (cause) {
+      if (generation === selection.current) setError(errorMessage(cause))
+    } finally {
+      if (generation === selection.current) setLoading(false)
+    }
   }
 
   async function select(chatId?: string) {
@@ -155,7 +161,7 @@ export function useChat() {
   }
 
   return {
-    id, messages, history, busy: reply !== null, loading, error, send, edit, stop, select, remove,
-    fork, forkPoint, cancelFork: () => setForkPoint(null), siblings: index.children, switchBranch,
+    id, messages, history, busy, loading, error, send, edit, stop, select, remove,
+    fork, forkPoint: busy ? null : forkPoint, cancelFork: () => setForkPoint(null), siblings: index.children, switchBranch,
   }
 }

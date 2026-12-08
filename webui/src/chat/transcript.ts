@@ -1,0 +1,76 @@
+import { messageText, type Message, type MessagePart } from './types.ts'
+import type { ModelSettings } from './settings'
+
+type Text = { type: 'text'; text: string }
+type ToolCall = { type: 'toolCall'; id: string; name: string; arguments: Record<string, unknown> }
+type Reasoning = Extract<MessagePart, { type: 'metadata' }>['payload']
+type AssistantBlock = ToolCall | Text | Reasoning
+type Assistant = { role: 'assistant'; content: AssistantBlock[]; timestamp: number }
+type ToolResult = { role: 'toolResult'; toolCallId: string; toolName: string; content: Text[]; isError: boolean; timestamp: number }
+type User = { role: 'user'; content: string; timestamp: number }
+
+function source(model: ModelSettings) {
+  return JSON.stringify([model.api, model.baseUrl, model.id])
+}
+
+export function recordMessage(message: Assistant | ToolResult, model: ModelSettings): Message {
+  if (message.role === 'toolResult') {
+    return {
+      type: 'tool', created_time: message.timestamp,
+      parts: [{ type: 'tool_output', payload: {
+        tool_call_id: message.toolCallId, tool_name: message.toolName,
+        content: message.content, is_error: message.isError,
+      } }],
+    }
+  }
+  const parts = message.content.map((block): MessagePart => {
+    if (block.type === 'text') return { type: 'text', payload: { text: block.text } }
+    if (block.type === 'toolCall') return { type: 'tool_call', payload: {
+      tool_call_id: block.id, tool_name: block.name, arguments: block.arguments,
+    } }
+    return { type: 'metadata', source: source(model), payload: block }
+  })
+  return { type: 'bot', created_time: message.timestamp, parts }
+}
+
+// A fork can end between two tool results. Mark unanswered calls in the outgoing
+// protocol only, so resuming never executes a historic call or borrows a sibling's result.
+export function replayMessages(history: Message[], model: ModelSettings) {
+  const messages: (User | Assistant | ToolResult)[] = []
+  const pending = new Map<string, ToolCall>()
+  for (const node of history) {
+    const timestamp = node.created_time
+    if (node.type === 'tool') {
+      for (const part of node.parts) {
+        if (part.type !== 'tool_output') continue
+        const result = part.payload
+        if (!pending.delete(result.tool_call_id)) continue
+        messages.push({ role: 'toolResult', toolCallId: result.tool_call_id, toolName: result.tool_name,
+          content: result.content, isError: result.is_error, timestamp })
+      }
+      continue
+    }
+    for (const call of pending.values()) {
+      messages.push({ role: 'toolResult', toolCallId: call.id, toolName: call.name, isError: true, timestamp,
+        content: [{ type: 'text', text: 'No tool result is available on this conversation branch.' }] })
+    }
+    pending.clear()
+    if (node.type === 'user') {
+      messages.push({ role: 'user', content: messageText(node), timestamp })
+      continue
+    }
+    const content: AssistantBlock[] = []
+    for (const part of node.parts) {
+      if (part.type === 'text') content.push({ type: 'text', text: part.payload.text })
+      if (part.type === 'metadata' && part.source === source(model)) content.push(part.payload)
+      if (part.type === 'tool_call') {
+        const call: ToolCall = { type: 'toolCall', id: part.payload.tool_call_id,
+          name: part.payload.tool_name, arguments: part.payload.arguments }
+        content.push(call)
+        pending.set(call.id, call)
+      }
+    }
+    if (content.length) messages.push({ role: 'assistant', content, timestamp })
+  }
+  return messages
+}

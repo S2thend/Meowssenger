@@ -4,23 +4,37 @@ import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import Icon from './Icon'
+import { messageText } from '../chat/types'
 import type { MessageNode } from '../chat/messageTree'
 
-const MessageContent = memo(function MessageContent({ message }: { message: MessageNode }) {
-  const parts = message.type === 'bot'
-    ? message.content.split(/(<think>[\s\S]*?<\/think>)/g)
-    : [message.content]
+function Reasoning({ text }: { text: string }) {
+  return text && <details className="reasoning">
+    <summary className="cursor-pointer">Reasoning</summary>
+    <div className="mt-1 border-l-2 pl-2 italic">{text}</div>
+  </details>
+}
 
-  return parts.map((part, index) => {
-    if (message.type === 'bot' && part.startsWith('<think>') && part.endsWith('</think>')) {
-      return (
-        <details key={index} className="reasoning">
-          <summary className="cursor-pointer">Reasoning</summary>
-          <div className="mt-1 border-l-2 pl-2 italic">{part.slice(7, -8)}</div>
-        </details>
-      )
+const MessageContent = memo(function MessageContent({ message }: { message: MessageNode }) {
+  return message.parts.map((part, index) => {
+    if (part.type === 'metadata') {
+      const block = part.payload
+      if (block.type === 'redacted_thinking') return null
+      return <Reasoning key={index} text={block.type === 'thinking' ? block.thinking : block.text} />
     }
-    return <ReactMarkdown key={index} remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>{part}</ReactMarkdown>
+    if (part.type === 'tool_call' || part.type === 'tool_output') {
+      const call = part.type === 'tool_call'
+      const label = call ? 'Call' : part.payload.is_error ? 'Error' : 'Result'
+      const body = call ? JSON.stringify(part.payload.arguments, null, 2) : part.payload.content.map(block => block.text).join('\n')
+      return <details key={index} className="tool-record">
+        <summary>{label} · {part.payload.tool_name}</summary>
+        <pre>{body}</pre>
+      </details>
+    }
+    const text = part.payload.text
+    const segments = message.type === 'bot' ? text.split(/(<think>[\s\S]*?<\/think>)/g) : [text]
+    return segments.map((segment, i) => message.type === 'bot' && segment.startsWith('<think>') && segment.endsWith('</think>')
+      ? <Reasoning key={i} text={segment.slice(7, -8)} />
+      : <ReactMarkdown key={i} remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>{segment}</ReactMarkdown>)
   })
 })
 
@@ -48,8 +62,8 @@ export default function MessageBubble({ message, siblings, onEdit, onFork, onSwi
   return (
     <article className={user ? 'message user' : 'message assistant'}>
       <header className="message-byline">
-        {!user && <span className="small-cat"><Icon name="cat" size={17} /></span>}
-        <strong>{user ? 'You' : 'Meowssenger'}</strong>
+        {message.type === 'bot' && <span className="small-cat"><Icon name="cat" size={17} /></span>}
+        <strong>{user ? 'You' : message.type === 'tool' ? 'Tool' : 'Meowssenger'}</strong>
         {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>}
       </header>
       <div className="message-body">
@@ -69,7 +83,7 @@ export default function MessageBubble({ message, siblings, onEdit, onFork, onSwi
           <span>{position + 1} / {siblings.length}</span>
           <button aria-label="Next branch" disabled={position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
         </div>}
-        {user && <button className="edit-message" onClick={() => setDraft(message.content)}><Icon name="pen" size={12} />Edit</button>}
+        {user && <button className="edit-message" onClick={() => setDraft(messageText(message))}><Icon name="pen" size={12} />Edit</button>}
         <button className="edit-message" onClick={() => onFork(message)}>
           <Icon name="fork" size={13} />{user ? 'New reply' : 'Branch from here'}
         </button>

@@ -3,9 +3,9 @@ import { saveFile } from '../chat/storage'
 import { errorMessage, newChatId } from '../chat/types'
 
 import Icon from './Icon'
-import { CHAT_MODEL } from '../chat/completions'
 
 interface Props {
+  model: string
   textarea: RefObject<HTMLTextAreaElement | null>
   value: string
   onChange: (value: string) => void
@@ -15,7 +15,7 @@ interface Props {
   onStop: () => void
 }
 
-export default function ChatComposer({ value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
+export default function ChatComposer({ model, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<File[]>([])
   const [error, setError] = useState('')
@@ -63,7 +63,7 @@ export default function ChatComposer({ value, onChange, busy, loading, onSend, o
           void attach(selected)
         }} />
         <button type="button" aria-label="Attach files" title="Attach files" className="icon-button attach" onClick={() => input.current?.click()}><Icon name="attach" /></button>
-        <span className="model-label" title={CHAT_MODEL}><Icon name="chip" size={14} />{CHAT_MODEL}</span>
+        <span className="model-label" title={model}><Icon name="chip" size={14} />{model}</span>
         <button className="send-button" title={busy ? 'Stop reply' : 'Send message'} aria-label={busy ? 'Stop' : 'Send'}
           disabled={loading || (!busy && !value.trim())}><Icon name={busy ? 'stop' : 'arrow'} size={19} /></button>
       </div>

@@ -145,14 +145,41 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .edit-actions, .edit-message { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 5px; }
 .edit-actions button { font-size: 13px; padding: 5px 10px; }
 .thinking { color: var(--sub); font-size: 14px; }
+.run-notice { margin: 0 0 8px; color: var(--sub); font-size: 13px; line-height: 1.5; }
+.leave-dialog { margin: auto; width: min(26rem, calc(100% - 2rem)); padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow); }
+.leave-dialog::backdrop { background: rgb(18 23 18 / 45%); }
+.leave-dialog h2 { font: 26px/1.1 var(--serif); }
+.leave-dialog p { margin: 12px 0 20px; font-size: 14px; color: var(--sub); }
+.leave-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.leave-actions button { padding: 9px 14px; border-radius: 9px; }
 .chat-alert { margin-bottom: 8px; font-size: 14px; color: var(--alert); }
 .settings-page { overflow: auto; flex: 1; width: min(100%, 780px); margin-inline: auto; padding: clamp(32px, 8vh, 90px) clamp(20px, 4vw, 56px); }
 .settings-page h1 { font-size: 58px; }
 .settings-card { margin-top: 28px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
 .settings-card h2 { font-size: 17px; font-weight: 600; margin-bottom: 17px; }
 .settings-card label, .settings-card p { font-size: 13px; color: var(--sub); }
-.port-row { display: flex; gap: 10px; margin: 6px 0; }
-.port-row input { min-width: 0; flex: 1; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); }
+.settings-tabs, .config-actions, .server-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.settings-tabs { margin-top: 24px; border-bottom: 1px solid var(--line); }
+.settings-tabs button { padding: 8px 12px; color: var(--sub); border-bottom: 2px solid transparent; }
+.settings-tabs button[aria-current] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.config-fields { display: grid; gap: 14px; min-width: 0; }
+.config-fields > label { display: grid; gap: 5px; }
+.config-fields :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--canvas); color: var(--ink); }
+.config-fields select:focus-visible { outline: 2px solid var(--accent); }
+.config-fields textarea { resize: vertical; font-family: ui-monospace, monospace; }
+.config-button { padding: 7px 12px; border: 1px solid var(--line); border-radius: 7px; color: var(--sub); font-size: 13px; }
+.config-button:hover:enabled { background: var(--hover); }
+.config-fields :disabled { opacity: .65; }
+.config-message { margin-top: 12px; }
+.save-spinner { width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: save-spin .65s linear infinite; }
+@keyframes save-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .save-spinner { animation: none; } }
+.server-list { display: grid; gap: 8px; }
+.server-list li { padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
+.server-controls { font-size: 13px; color: var(--sub); }
+.server-controls label { display: inline-flex; align-items: center; gap: 4px; }
+.server-controls button:hover:enabled { text-decoration: underline; }
+.server-editor { border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); padding: 15px; }
 @media (max-width: 760px) {
   .desktop-sidebar { display: none; }
   .menu-button { display: inline-grid; }
@@ -180,3 +207,6 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .branch-switch button:disabled { opacity: .35; }
 .fork-notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 9px; color: var(--sub); font-size: 13px; }
 .fork-notice button { text-decoration: underline; }
+
+.tool-record summary { cursor: pointer; overflow-wrap: anywhere; }
+.tool-record pre { white-space: pre-wrap; overflow-wrap: anywhere; }

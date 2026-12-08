@@ -1,4 +1,4 @@
-import { newChatId, type Message } from './types'
+import { newChatId, textParts, type LegacyMessage, type Message } from './types.ts'
 
 export interface MessageNode extends Message {
   id: string
@@ -16,15 +16,20 @@ export function emptyTree(): MessageTree {
   return { nodes: [], leafId: null, preferred: {} }
 }
 
-export function fromLinearHistory(messages: Message[]): MessageTree {
+export function upgradeMessage<T extends LegacyMessage>(message: T) {
+  const { content, ...node } = message
+  return { ...node, parts: textParts(content) }
+}
+
+export function fromLinearHistory(messages: LegacyMessage[]): MessageTree {
   const nodes = messages.map((message, index) => ({
-    ...message, id: `legacy-${index}`, parentId: index ? `legacy-${index - 1}` : null,
+    ...upgradeMessage(message), id: `legacy-${index}`, parentId: index ? `legacy-${index - 1}` : null,
   }))
   return { nodes, leafId: nodes.at(-1)?.id ?? null, preferred: {} }
 }
 
 export function newNode(parentId: string | null, type: Message['type'], content: string): MessageNode {
-  return { id: newChatId(), parentId, type, content, created_time: Date.now() }
+  return { id: newChatId(), parentId, type, parts: textParts(content), created_time: Date.now() }
 }
 
 export function appendNode(tree: MessageTree, node: MessageNode): MessageTree {

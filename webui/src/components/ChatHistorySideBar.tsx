@@ -2,6 +2,7 @@ import type { HistoryItem } from '../chat/types'
 import Icon from './Icon'
 
 interface Props {
+  mcpStatus: string
   history: HistoryItem[]
   current: string
   settings: boolean
@@ -12,7 +13,7 @@ interface Props {
   onCollapse: () => void
 }
 
-export default function ChatHistorySideBar({ history, current, settings, onNew, onSelect, onRemove, onSettings, onCollapse }: Props) {
+export default function ChatHistorySideBar({ mcpStatus, history, current, settings, onNew, onSelect, onRemove, onSettings, onCollapse }: Props) {
   return (
     <aside className="sidebar" aria-label="Sidebar">
       <header className="brand-row">
@@ -38,7 +39,7 @@ export default function ChatHistorySideBar({ history, current, settings, onNew, 
       <footer className="side-footer">
         <button className={'settings-link' + (settings ? ' selected' : '')} onClick={onSettings}><Icon name="settings" />Settings</button>
         <div className="connection"><span className="connection-icon"><Icon name="plug" size={17} /></span>
-          <div><strong>MCP connection</strong><span><i />Not configured</span></div>
+          <div><strong>MCP connection</strong><span><i />{mcpStatus}</span></div>
         </div>
       </footer>
     </aside>

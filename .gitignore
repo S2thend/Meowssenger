@@ -3,3 +3,4 @@ out
 models
 .env
 web-dist
+.vite-cache

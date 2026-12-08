@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runAgent } from '../src/chat/browser-agent.js'
+import { connectMcp } from '../src/chat/mcp-client.js'
+
+const clock = { mcpServers: { clock: { type: 'clock' } } }
+const prompt = [{ type: 'user', parts: [{ type: 'text', payload: { text: 'Use the clock.' } }], created_time: 1 }]
+const settings = { api: 'openai-completions', id: 'test-model', baseUrl: 'https://model.example/v1', apiKey: 'fixture' }
+function stream(frames) {
+  return new Response(frames.map(frame => 'data: ' + (typeof frame === 'string' ? frame : JSON.stringify(frame)) + '\r\n\r\n').join(''),
+    { headers: { 'Content-Type': 'text/event-stream' } })
+}
+function openai(delta, reason) { return { choices: [{ index: 0, delta, finish_reason: reason }] } }
+
+test('the browser Pi loop executes the MCP clock and streams a follow-up directly from OpenAI', async t => {
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://model.example/v1/chat/completions')
+    assert.equal(options.headers.Authorization, 'Bearer fixture')
+    const { messages, tools, model } = JSON.parse(options.body)
+    assert.equal(model, 'test-model')
+    if (++requests === 1) {
+      const name = tools[0].function.name
+      assert.match(name, /current_time$/)
+      return stream([openai({ tool_calls: [{ index: 0, id: 'c1', function: { name, arguments: '{' } }] }),
+        openai({ tool_calls: [{ index: 0, function: { arguments: '}' } }] }, 'tool_calls'), '[DONE]'])
+    }
+    assert.equal(messages.at(-1).role, 'tool')
+    assert.equal(messages.at(-1).tool_call_id, 'c1')
+    assert.match(messages.at(-1).content, /\d{4}-\d\d-\d\dT/)
+    return stream([openai({ content: 'Time ' }), openai({ content: 'checked.' }, 'stop'), '[DONE]'])
+  })
+  const events = await Array.fromAsync(runAgent(prompt, settings, clock, new AbortController().signal))
+  const history = events.filter(event => event.type === 'message').map(event => event.message)
+  assert.deepEqual(history.map(node => node.type), ['bot', 'tool', 'bot'])
+  assert.equal(history[0].parts[0].payload.tool_call_id, 'c1')
+  assert.equal(history[1].parts[0].payload.tool_call_id, 'c1')
+  assert.equal(history[2].parts[0].payload.text, 'Time checked.')
+  assert.deepEqual(events.filter(e => e.type === 'text_delta').map(e => e.text), ['Time ', 'checked.'])
+  assert.equal(requests, 2)
+})
+
+test('the browser Pi loop sends Anthropic tool results and browser access headers', async t => {
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://anthropic.example/v1/messages')
+    assert.equal(options.headers['x-api-key'], 'fixture')
+    assert.equal(options.headers['anthropic-dangerous-direct-browser-access'], 'true')
+    const { messages, tools } = JSON.parse(options.body)
+    if (++requests === 1) return stream([
+      { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'opaque-fixture' } },
+      { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name: tools[0].name, id: 'c2', input: {} } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{}' } },
+      { type: 'message_delta', delta: { stop_reason: 'tool_use' } }, { type: 'message_stop' },
+    ])
+    const blocks = messages.find(message => message.role === 'assistant').content
+    assert.deepEqual(blocks[0], { type: 'thinking', thinking: '', signature: 'opaque-fixture' })
+    assert.equal(blocks[1].type, 'tool_use')
+    const result = messages.find(message => message.content[0]?.type === 'tool_result').content[0]
+    assert.equal(result.type, 'tool_result')
+    assert.equal(result.tool_use_id, 'c2')
+    return stream([{ type: 'content_block_delta', delta: { type: 'text_delta', text: 'OK' } }, { type: 'message_stop' }])
+  })
+  const anthropic = { ...settings, api: 'anthropic-messages', baseUrl: 'https://anthropic.example' }
+  const events = await Array.fromAsync(runAgent(prompt, anthropic, clock, new AbortController().signal))
+  const records = events.filter(e => e.type === 'message').map(e => e.message)
+  assert.deepEqual(records[0].parts.map(part => part.type), ['metadata', 'tool_call'])
+  assert.equal(records[1].type, 'tool')
+  assert.deepEqual(events.filter(e => e.type === 'text_delta').map(e => e.text), ['OK'])
+  // Simulate reopening the branch just after the result and adding a new user message.
+  await Array.fromAsync(runAgent([...prompt, ...structuredClone(records.slice(0, 2)), ...prompt], anthropic, clock, new AbortController().signal))
+  assert.equal(requests, 3)
+})
+
+test('Streamable HTTP uses the configured browser endpoint and closes its session', async t => {
+  const methods = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://mcp.example/mcp')
+    assert.equal(options.headers.get('Authorization'), 'Bearer mcp-test')
+    if (options.method === 'DELETE') { methods.push('DELETE'); return new Response(null, { status: 204 }) }
+    const { method, params, id } = JSON.parse(options.body)
+    methods.push(method)
+    if (method === 'initialize') return Response.json({ jsonrpc: '2.0', id, result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } },
+      { headers: { 'Mcp-Session-Id': 'session1' } })
+    assert.equal(options.headers.get('Mcp-Session-Id'), 'session1')
+    if (method === 'notifications/initialized') return new Response(null, { status: 202 })
+    if (method === 'tools/list') return stream([{ jsonrpc: '2.0', id, result: { tools: [{ name: 'echo', inputSchema: { type: 'object' } }] } }])
+    assert.equal(params.name, 'echo')
+    return Response.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'OK' }] } })
+  })
+  const signal = new AbortController().signal
+  const c = await connectMcp({ mcpServers: { example: { url: 'https://mcp.example/mcp', headers: { Authorization: 'Bearer mcp-test' } } } }, signal)
+  try {
+    assert.deepEqual(c.servers[0].tools, ['echo'])
+    assert.equal((await c.tools[0].execute('id', {}, signal)).content[0].text, 'OK')
+  } finally { await c.close() }
+  assert.deepEqual(methods, ['initialize','notifications/initialized','tools/list','tools/call','DELETE'])
+})
+
+test('cancelled turns do not contact the model or MCP endpoint', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch')
+  await assert.rejects(Array.fromAsync(runAgent(prompt, settings, clock, AbortSignal.abort())), { name: 'AbortError' })
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('the browser SSE transport discovers tools on the configured origin', async t => {
+  const encoder = new TextEncoder()
+  let channel
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const address = new URL(url)
+    assert.equal(address.origin, 'https://sse.example')
+    assert.equal(new Headers(options.headers).get('Authorization'), 'Bearer sse-test')
+    if (address.pathname === '/sse') {
+      const body = new ReadableStream({ start(controller) {
+        channel = controller
+        controller.enqueue(encoder.encode('event: endpoint\ndata: /messages\n\n'))
+        options.signal.addEventListener('abort', () => controller.close(), { once: true })
+      } })
+      return new Response(body, { headers: { 'Content-Type': 'text/event-stream' } })
+    }
+    assert.equal(address.pathname, '/messages')
+    const msg = JSON.parse(options.body)
+    if (msg.id !== undefined) {
+      const result = msg.method === 'initialize'
+        ? { protocolVersion: msg.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' } }
+        : { tools: [{ name: 'hello', inputSchema: { type: 'object' } }] }
+      channel.enqueue(encoder.encode('event: message\ndata: ' + JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n\n'))
+    }
+    return new Response(null, { status: 202 })
+  })
+  const connection = await connectMcp({ mcpServers: { example: { type: 'sse', url: 'https://sse.example/sse', headers: { Authorization: 'Bearer sse-test' } } } }, AbortSignal.timeout(2500))
+  try { assert.deepEqual(connection.servers, [{ name: 'example', tools: ['hello'] }]) }
+  finally { await connection.close() }
+})
+
+test('a fork after result A includes A and never executes the outstanding historic B', async t => {
+  const modelCall = name => ({ type: 'tool_call', payload: { tool_call_id: name, tool_name: name, arguments: {} } })
+  const fork = [...prompt, { type: 'bot', created_time: 2, parts: [modelCall('A'), modelCall('B')] },
+    { type: 'tool', created_time: 3, parts: [{ type: 'tool_output', payload: { tool_call_id: 'A', tool_name: 'A',
+      content: [{ type: 'text', text: 'result A' }], is_error: false } }] }, ...prompt]
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const { messages } = JSON.parse(options.body)
+    assert.deepEqual(messages.map(m => m.role), ['user', 'assistant', 'tool', 'tool', 'user'])
+    assert.equal(messages[2].content, 'result A')
+    assert.equal(messages[3].tool_call_id, 'B')
+    assert.match(messages[3].content, /No tool result/)
+    return stream([openai({ content: 'Continued.' }, 'stop'), '[DONE]'])
+  })
+  await Array.fromAsync(runAgent(fork, settings, { mcpServers: {} }, new AbortController().signal))
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(fork.filter(node => node.type === 'tool').length, 1)
+})

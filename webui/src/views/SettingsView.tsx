@@ -1,39 +1,28 @@
-import { useState, type FormEvent } from 'react'
-import { errorMessage } from '../chat/types'
+import { useState } from 'react'
+import type { useMcpStatus } from '../chat/mcp'
+import { useSetting, type Setting } from '../chat/settings'
+import ModelSettingsForm from './ModelSettingsForm'
+import McpSettingsForm from './McpSettingsForm'
 
-export default function SettingsView() {
-  const [port, setPort] = useState('')
-  const [status, setStatus] = useState('')
-  const [saving, setSaving] = useState(false)
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setSaving(true)
-    setStatus('')
-    try {
-      const response = await fetch('/api/port', { method: 'PUT', body: port })
-      if (!response.ok) throw new Error(`Could not update port (HTTP ${response.status})`)
-      setStatus('Port updated')
-    } catch (cause) {
-      setStatus(errorMessage(cause))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <main className="settings-page">
-      <h1>Settings</h1>
-      <form onSubmit={submit} className="settings-card">
-        <h2>Connection</h2>
-        <label htmlFor="service-port">Service port</label>
-        <div className="port-row">
-          <input id="service-port" type="number" required min={1} max={65535} value={port}
-            onChange={event => setPort(event.target.value)} placeholder="Enter a port" />
-          <button disabled={saving} className="primary">{saving ? 'Saving…' : 'Save'}</button>
-        </div>
-        {status && <p role="status">{status}</p>}
-      </form>
-    </main>
-  )
+export default function SettingsView({ mcp, model }: { mcp: ReturnType<typeof useMcpStatus>; model: Setting<'model'> }) {
+  const servers = useSetting('mcp')
+  const [tab, setTab] = useState<'model' | 'mcp'>('model')
+  const current = tab === 'model' ? model : servers
+  return <main className="settings-page">
+    <h1>Settings</h1>
+    <nav className="settings-tabs" aria-label="Connection settings">
+      <button aria-current={tab === 'model' ? 'page' : undefined} onClick={() => setTab('model')}>Model API</button>
+      <button aria-current={tab === 'mcp' ? 'page' : undefined} onClick={() => setTab('mcp')}>MCP servers</button>
+    </nav>
+    <section className="settings-card" hidden={tab !== 'model'}>
+      <h2>Model API</h2>
+      {model.record && <ModelSettingsForm setting={model} />}
+    </section>
+    <section className="settings-card" hidden={tab !== 'mcp'}>
+      <h2>MCP servers</h2>
+      {servers.record && <McpSettingsForm setting={servers} mcp={mcp} />}
+    </section>
+    {!current.record && !current.error && <p role="status">Loading settings…</p>}
+    {current.error && <p role="alert">{current.error} <button className="config-button" onClick={current.reload}>Retry</button></p>}
+  </main>
 }

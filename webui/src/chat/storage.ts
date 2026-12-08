@@ -1,10 +1,13 @@
-import type { Conversation, HistoryItem } from './types'
-import { emptyTree, fromLinearHistory, type MessageNode, type MessageTree } from './messageTree'
+import { messageText, type LegacyMessage, type Conversation, type HistoryItem } from './types.ts'
+import { emptyTree, fromLinearHistory, upgradeMessage, type MessageNode, type MessageTree } from './messageTree.ts'
 
-type StoredChat = Conversation | (Omit<Conversation, 'messages'> & { tree: MessageTree })
+type LegacyNode = LegacyMessage & Pick<MessageNode, 'id' | 'parentId'>
+type StoredTree = Omit<MessageTree, 'nodes'> & { nodes: (MessageNode | LegacyNode)[] }
+type StoredChat = Conversation | (Omit<Conversation, 'messages'> & { tree: StoredTree })
 
 function readTree(chat: StoredChat): MessageTree {
-  return 'tree' in chat ? chat.tree : fromLinearHistory(chat.messages)
+  if (!('tree' in chat)) return fromLinearHistory(chat.messages)
+  return { ...chat.tree, nodes: chat.tree.nodes.map(node => 'parts' in node ? node : upgradeMessage(node)) }
 }
 
 let connection: Promise<IDBDatabase> | undefined
@@ -61,27 +64,42 @@ export async function loadHistory(id: string) {
   return chat ? readTree(chat) : emptyTree()
 }
 
-// Merge the new immutable node and the selected edge atomically. Two tabs can
+// Merge the new or streaming node and the selected edge atomically. Two tabs can
 // fork the same conversation without replacing each other's descendants.
-export async function saveBranch(id: string, leafId: string, edge: MessageNode, append: boolean) {
+export async function saveBranch(id: string, leafId: string, edge: MessageNode, writeNode: boolean, signal?: AbortSignal) {
   const db = await openDatabase()
-  return new Promise<void>((resolve, reject) => {
+  signal?.throwIfAborted()
+  return new Promise<MessageTree>((resolve, reject) => {
+    let saved: MessageTree
     const tx = db.transaction('chatHistory', 'readwrite')
-    tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error ?? new Error('Could not save branch'))
+    const abort = () => tx.abort()
+    signal?.addEventListener('abort', abort, { once: true })
+    tx.oncomplete = () => {
+      signal?.removeEventListener('abort', abort)
+      resolve(saved)
+    }
+    tx.onabort = () => {
+      signal?.removeEventListener('abort', abort)
+      reject(signal?.reason ?? tx.error ?? new Error('Could not save branch'))
+    }
     const store = tx.objectStore('chatHistory')
     const request: IDBRequest<StoredChat | undefined> = store.get(id)
     request.onsuccess = () => {
       const previous = request.result
       const tree = previous ? readTree(previous) : emptyTree()
-      if (!previous && (edge.parentId !== null || !append)) {
+      if ((edge.parentId && !tree.nodes.some(node => node.id === edge.parentId)) || (!writeNode && !previous)) {
         tx.abort()
         return
       }
-      if (append && !tree.nodes.some(node => node.id === edge.id)) tree.nodes.push(edge)
+      if (writeNode) {
+        const index = tree.nodes.findIndex(node => node.id === edge.id)
+        if (index < 0) tree.nodes.push(edge)
+        else tree.nodes[index] = edge
+      }
+      saved = tree
       if (edge.parentId) tree.preferred[edge.parentId] = edge.id
       tree.leafId = leafId
-      store.put({ id, uid: previous?.uid ?? 'local_user', name: previous?.name || tree.nodes[0]?.content || 'New Chat', tree })
+      store.put({ id, uid: previous?.uid ?? 'local_user', name: previous?.name || (tree.nodes[0] && messageText(tree.nodes[0])) || 'New Chat', tree })
     }
   })
 }
