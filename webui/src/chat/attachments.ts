@@ -43,17 +43,18 @@ async function readText(file: File) {
     }
     return text
   } catch { /* A binary file may not decode as Unicode text. */ }
-  throw new Error('Unsupported file. Choose a text file, PDF, PNG, JPEG, GIF, or WebP image.')
+  throw new Error('Unsupported file. Choose a text file, PDF, PNG, JPEG, GIF, WebP, or SVG image.')
 }
 
 export async function readAttachment(file: File): Promise<AttachmentPart> {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
   const mime = file.type && file.type !== 'application/octet-stream' ? file.type : mediaTypes[extension]
-  const binary = Object.values(mediaTypes).includes(mime)
-  if (binary && !file.size) throw new Error('This file is empty.')
+  const svg = mime === 'image/svg+xml' || extension === 'svg'
+  const binary = !svg && Object.values(mediaTypes).includes(mime)
+  if ((binary || svg) && !file.size) throw new Error('This file is empty.')
   const data = binary ? await readBase64(file) : await readText(file)
   return { type: 'attachment', payload: {
-    id: newChatId(), name: file.name, mime: binary ? mime : 'text/plain', data,
+    id: newChatId(), name: file.name, mime: svg ? 'image/svg+xml' : binary ? mime : 'text/plain', data,
   } }
 }
 
@@ -72,7 +73,7 @@ export function userContent(message: Message, api: ModelSettings['api'], pdfRefs
     if (part.type === 'text') blocks.push({ type: 'text', text: part.payload.text })
     if (part.type !== 'attachment') continue
     const { name, mime, data } = part.payload
-    if (mime === 'text/plain') {
+    if (mime === 'text/plain' || mime === 'image/svg+xml') {
       blocks.push({ type: 'text', text: 'File: ' + name + '\n' + data })
       continue
     }

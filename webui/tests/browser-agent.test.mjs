@@ -159,11 +159,15 @@ test('selected attachments reach both model protocols on later turns of the same
   const binary = (name, mime, data) => ({ type: 'attachment', payload: { id: name, name, mime, data } })
   const image = binary('photo.png', 'image/png', 'aW1hZ2U=')
   const pdf = binary('report.pdf', 'application/pdf', 'JVBERi0=')
-  const user = { ...prompt[0], parts: [text, image, pdf] }
+  const svgSource = '<svg xmlns="http://www.w3.org/2000/svg"><title>示例</title></svg>'
+  const svg = await readAttachment(new File([svgSource], 'diagram.SVG'))
+  assert.equal(svg.payload.mime, 'image/svg+xml')
+  const user = { ...prompt[0], parts: [text, image, pdf, svg] }
   const history = [user, { type: 'bot', parts: [{ type: 'text', payload: { text: 'OK' } }], created_time: 2 }, ...prompt]
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const body = JSON.parse(options.body)
     const blocks = body.messages[0].content
+    assert.deepEqual(blocks[5], { type: 'text', text: 'File: diagram.SVG\n' + svgSource })
     assert.match(blocks[0].text, /notes\.md\n附件正文 ✓/)
     assert.equal(body.messages[2].content, 'Use the clock.')
     if (body.model === 'claude') {

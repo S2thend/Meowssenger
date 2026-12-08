@@ -62,6 +62,11 @@ function PdfThumbnail({ data }: { data: string }) {
 
 export default memo(function AttachmentThumbnail({ file }: { file: AttachmentPart['payload'] }) {
   if (file.mime === 'application/pdf') return <PdfThumbnail data={file.data} />
+  // Older conversations stored SVG source as a plain-text attachment.
+  if (file.mime === 'image/svg+xml' || (file.mime === 'text/plain' && /\.svg$/i.test(file.name))) {
+    return <img className="attachment-thumbnail" alt="" loading="lazy"
+      src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(file.data)} />
+  }
   if (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.mime)) {
     return <img className="attachment-thumbnail" alt="" loading="lazy" src={'data:' + file.mime + ';base64,' + file.data} />
   }
