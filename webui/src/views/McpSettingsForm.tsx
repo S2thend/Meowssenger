@@ -1,6 +1,6 @@
 import { useI18n } from '../i18n/useI18n'
-import { useState } from 'react'
-import type { McpSettings, ServerConfig, Setting } from '../chat/settings'
+import { useEffect, useRef, useState } from 'react'
+import { validateMcp, type McpSettings, type ServerConfig, type Setting } from '../chat/settings'
 import type { useMcpStatus } from '../chat/mcp'
 import { errorMessage } from '../chat/types'
 
@@ -49,16 +49,31 @@ export default function McpSettingsForm({ setting, mcp }: { setting: Setting<'mc
   const [editor, setEditor] = useState<string | null>(null)
   const [raw, setRaw] = useState<string | null>(null)
   const [message, setMessage] = useState('')
+  const [removal, setRemoval] = useState<{ names: string[]; next: McpSettings; revision: string | null } | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (removal) dialog.current?.showModal()
+  }, [removal])
   const editing = editor !== null || raw !== null
   const record = editing ? snapshot : setting.record!
   const draft = record.value
-  function save(next: McpSettings) {
-    const saved = setting.save(next, record.revision)
+  function save(next: McpSettings, revision = record.revision) {
+    const saved = setting.save(next, revision)
     setMessage(saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.' : 'MCP servers saved.')
     mcp.refresh()
   }
   function changeServer(next: McpSettings) {
     try { save(next) } catch (cause) { setMessage(errorMessage(cause)) }
+  }
+  function saveServerList(next: McpSettings) {
+    validateMcp(next)
+    const names = Object.keys(draft.mcpServers).filter(name => !Object.prototype.hasOwnProperty.call(next.mcpServers, name))
+    if (names.length) {
+      setRemoval({ names, next, revision: record.revision })
+      return
+    }
+    save(next)
+    setRaw(null)
   }
   function beginEdit() {
     setSnapshot(setting.record!)
@@ -76,7 +91,9 @@ export default function McpSettingsForm({ setting, mcp }: { setting: Setting<'mc
             onChange={e => changeServer({ mcpServers: { ...draft.mcpServers, [name]: { ...cfg, enabled: e.target.checked } } })} /> {t('Enabled')}</label>
           <button type="button" disabled={editing} onClick={() => { beginEdit(); setEditor(name) }}>{t('Edit')}</button>
           <button type="button" disabled={editing} onClick={() => {
-            const remaining = { ...draft.mcpServers }; delete remaining[name]; changeServer({ mcpServers: remaining })
+            const remaining = { ...draft.mcpServers }
+            delete remaining[name]
+            try { saveServerList({ mcpServers: remaining }) } catch (cause) { setMessage(errorMessage(cause)) }
           }}>{t('Remove')}</button>
         </div>
       </li>
@@ -103,13 +120,27 @@ export default function McpSettingsForm({ setting, mcp }: { setting: Setting<'mc
               Object.entries(next.mcpServers).some(([key,v]) => !key.trim() || !v || typeof v !== 'object' || Array.isArray(v))) {
             throw new Error('Enter a mcpServers object containing named server configurations')
           }
-          save({ mcpServers: next.mcpServers }); setRaw(null)
+          saveServerList({ mcpServers: next.mcpServers })
         } catch (cause) { setMessage(errorMessage(cause)) }
       }}>{t('Save')}</button><button className="config-button" onClick={() => setRaw(null)}>{t('Cancel')}</button></div>
     </div>}
     <div className="config-actions">
       <button className="config-button" disabled={editing || mcp.loading} onClick={() => { setMessage(''); mcp.refresh() }}>{t('Test connections')}</button>
     </div>
+    <dialog ref={dialog} className="leave-dialog" aria-labelledby="remove-mcp-title" aria-describedby="remove-mcp-description remove-mcp-names"
+      onClose={() => setRemoval(null)}>
+      <h2 id="remove-mcp-title">{t('Remove MCP services?')}</h2>
+      <p id="remove-mcp-description">{t('This removes the listed services and their saved connection settings from this browser.')}</p>
+      <ul id="remove-mcp-names" className="removal-list">{removal?.names.map(name => <li key={name}>{name}</li>)}</ul>
+      <div className="leave-actions">
+        <button type="button" autoFocus onClick={() => dialog.current?.close()}>{t('Cancel')}</button>
+        <button type="button" className="delete-confirm" onClick={() => {
+          dialog.current?.close()
+          if (!removal) return
+          try { save(removal.next, removal.revision); setRaw(null) } catch (cause) { setMessage(errorMessage(cause)) }
+        }}>{t('Remove')}</button>
+      </div>
+    </dialog>
     {(message || mcp.error) && <p role="status">{feedback(message || mcp.error)}</p>}
   </fieldset>
 }

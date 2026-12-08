@@ -133,6 +133,8 @@ export const zhCN = {
   "Untested": "尚未测试",
   "Enable {name}": "启用 {name}",
   "Enabled": "已启用",
+  "Remove MCP services?": "移除 MCP 服务？",
+  "This removes the listed services and their saved connection settings from this browser.": "将从此浏览器移除以下服务及其已保存的连接配置。",
   "Remove": "移除",
   "No MCP servers configured.": "尚未配置 MCP 服务。",
   "Add server": "添加服务",
