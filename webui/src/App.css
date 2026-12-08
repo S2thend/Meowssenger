@@ -213,6 +213,20 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .fork-notice { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 9px; color: var(--sub); font-size: 13px; }
 .fork-notice button { text-decoration: underline; }
 
+.chat-workspace { display: flex; flex: 1; min-width: 0; min-height: 0; position: relative; }
+.artifact-panel { flex: 0 1 48%; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow: auto; border-left: 1px solid var(--line); background: var(--paper); }
+.artifact-panel header, .artifact-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.artifact-panel header h2 { flex: 1; overflow-wrap: anywhere; font: 26px/1.15 var(--serif); }
+.artifact-controls { font-size: 13px; color: var(--sub); }
+.artifact-controls [aria-pressed=true] { background: var(--tint); color: var(--ink); }
+.artifact-panel iframe { flex: 1; width: 100%; min-height: 190px; border: 1px solid var(--line); border-radius: 8px; background: white; color-scheme: light; }
+.artifact-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.55 ui-monospace, monospace; }
+.artifact-source, .artifact-output { padding: 12px; background: var(--rail); border-radius: 8px; }
+.artifact-output h3 { font-size: 13px; font-weight: 600; }
+@media (max-width: 900px) {
+  .artifact-panel { position: absolute; inset: 0; z-index: 1; }
+}
+
 .tool-record summary { cursor: pointer; overflow-wrap: anywhere; }
 .tool-record pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 

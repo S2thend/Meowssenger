@@ -8,6 +8,13 @@ import Icon from './Icon'
 import { messageText } from '../chat/types'
 import type { MessageNode } from '../chat/messageTree'
 
+import type { Artifact } from '../chat/artifacts'
+
+interface ArtifactActions {
+  artifacts: Map<string, Artifact>
+  onArtifact: (id: string) => void
+}
+
 function Reasoning({ text }: { text: string }) {
   return text && <details className="reasoning">
     <summary className="cursor-pointer">Reasoning</summary>
@@ -15,7 +22,7 @@ function Reasoning({ text }: { text: string }) {
   </details>
 }
 
-const MessageContent = memo(function MessageContent({ message }: { message: MessageNode }) {
+const MessageContent = memo(function MessageContent({ message, artifacts, onArtifact }: { message: MessageNode } & ArtifactActions) {
   return message.parts.map((part, index) => {
     if (part.type === 'attachment') return <span key={part.payload.id} className="file-chip">
       <AttachmentThumbnail file={part.payload} /><span>{part.payload.name}</span>
@@ -26,6 +33,13 @@ const MessageContent = memo(function MessageContent({ message }: { message: Mess
       return <Reasoning key={index} text={block.type === 'thinking' ? block.thinking : block.text} />
     }
     if (part.type === 'tool_call' || part.type === 'tool_output') {
+      if (part.type === 'tool_output' && !part.payload.is_error &&
+          ['create_artifact', 'update_artifact'].includes(part.payload.tool_name)) {
+        const artifact = artifacts.get(part.payload.content[0]?.text)
+        if (artifact) return <button key={index} className="config-button" onClick={() => onArtifact(artifact.id)}>
+          Open artifact · {artifact.title}
+        </button>
+      }
       const call = part.type === 'tool_call'
       const label = call ? 'Call' : part.payload.is_error ? 'Error' : 'Result'
       const body = call ? JSON.stringify(part.payload.arguments, null, 2) : part.payload.content.map(block => block.text).join('\n')
@@ -42,7 +56,7 @@ const MessageContent = memo(function MessageContent({ message }: { message: Mess
   })
 })
 
-interface Props {
+interface Props extends ArtifactActions {
   message: MessageNode
   siblings: string[]
   onEdit: (message: MessageNode, content: string) => void
@@ -50,7 +64,7 @@ interface Props {
   onSwitch: (id: string) => void
 }
 
-export default function MessageBubble({ message, siblings, onEdit, onFork, onSwitch }: Props) {
+export default function MessageBubble({ message, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const timestamp = new Date(message.created_time)
   const user = message.type === 'user'
@@ -72,7 +86,7 @@ export default function MessageBubble({ message, siblings, onEdit, onFork, onSwi
         {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>}
       </header>
       <div className="message-body">
-        {draft === null ? <MessageContent message={message} /> : (
+        {draft === null ? <MessageContent message={message} artifacts={artifacts} onArtifact={onArtifact} /> : (
           <>
             <textarea autoFocus aria-label="Edit message" rows={3} value={draft} onChange={event => setDraft(event.target.value)} />
             <div className="edit-actions">

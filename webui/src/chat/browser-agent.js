@@ -2,6 +2,7 @@ import { agentLoopContinue } from './pi/agent-loop.js'
 import { deepSeekPdfReferences } from './deepseek-files.js'
 import { modelStream } from './model-stream.js'
 import { recordMessage, replayMessages } from './transcript.ts'
+import { artifactTools } from './artifacts.ts'
 import { connectMcp } from './mcp-client.js'
 
 export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportUploadProgress) {
@@ -14,7 +15,8 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
     const imageLabel = images.length > 1 ? images.length + ' images' : images[0]?.payload.name
     const messages = replayMessages(history, model, pdfRefs)
     let runs = 0
-    const loop = agentLoopContinue({ messages, tools: connection.tools }, { model, convertToLlm: m => m }, signal,
+    const tools = maxTokens ? connection.tools : [...connection.tools, ...artifactTools(history)]
+    const loop = agentLoopContinue({ messages, tools }, { model, convertToLlm: m => m }, signal,
       (target, context, options) => modelStream(target, context, { ...options, maxTokens, imageLabel, reportUploadProgress, overLimit: ++runs > 16 }))
     for await (const event of loop) {
       if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') yield { type: 'text_delta', text: event.assistantMessageEvent.delta }

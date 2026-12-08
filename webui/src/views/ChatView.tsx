@@ -1,12 +1,23 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { useChat } from '../chat/useChat'
 import ChatComposer from '../components/ChatComposer'
 import ChatWelcome, { PromptSuggestions } from '../components/ChatWelcome'
 
+import { readArtifacts } from '../chat/artifacts'
+
+const ArtifactPanel = lazy(() => import('../components/ArtifactPanel'))
 const MessageBubble = lazy(() => import('../components/MessageBubble'))
 
 export default function ChatView({ chat, model }: { chat: ReturnType<typeof useChat>; model: string }) {
   const [draft, setDraft] = useState('')
+  const artifacts = useMemo(() => readArtifacts(chat.messages), [chat.messages])
+  const [choice, setChoice] = useState<{ latest: string; id: string | null } | null>(null)
+  const latest = Array.from(artifacts.values()).at(-1)
+  const selected = latest && choice?.latest === latest.revision
+    ? artifacts.get(choice.id ?? '') : latest
+  function selectArtifact(id: string | null) {
+    if (latest) setChoice({ latest: latest.revision, id })
+  }
   const list = useRef<HTMLDivElement>(null)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const follow = useRef(true)
@@ -17,7 +28,7 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
   }, [chat.messages])
 
   return (
-    <main className={'chat-view ' + (welcome ? 'empty-chat' : 'active-chat')} aria-label="Conversation">
+    <div className="chat-workspace"><main className={'chat-view ' + (welcome ? 'empty-chat' : 'active-chat')} aria-label="Conversation">
       {welcome && <ChatWelcome />}
       {!welcome && <div className="message-scroll" ref={list} onScroll={event => {
         const element = event.currentTarget
@@ -28,6 +39,7 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
           <Suspense fallback={<p role="status">Loading messages…</p>}>
             {chat.messages.map((message) => (
               <MessageBubble key={message.id} message={message} siblings={chat.siblings.get(message.parentId) ?? []}
+                artifacts={artifacts} onArtifact={selectArtifact}
                 onEdit={chat.edit} onSwitch={chat.switchBranch} onFork={node => {
                   chat.fork(node)
                   if (node.type !== 'user') requestAnimationFrame(() => textarea.current?.focus())
@@ -54,5 +66,9 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
       </div>
       {welcome && <PromptSuggestions onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}
     </main>
+      {selected && <Suspense fallback={<p role="status">Loading artifact…</p>}>
+        <ArtifactPanel key={selected.revision} artifact={selected} onClose={() => selectArtifact(null)} />
+      </Suspense>}
+    </div>
   )
 }
