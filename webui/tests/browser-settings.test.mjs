@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { composerAsr, speechPreferences, replyTts, validateModel, readModel, readMcp, readAsr, validateAsr, saveSetting, validateMcp } from '../src/chat/settings.ts'
+import { composerAsr, speechPreferences, replyTts, validateModel, readModel, readMcp, readOtherTools, readAsr, validateAsr, saveSetting, validateMcp } from '../src/chat/settings.ts'
 
 test('browser settings persist per origin and work in memory when persistent storage is blocked', t => {
   const values = new Map()
@@ -29,6 +29,10 @@ test('browser settings persist per origin and work in memory when persistent sto
   assert.deepEqual(readModel(), model)
   assert.equal(first.temporary, false)
   assert.throws(() => saveSetting('model', model, null), /another tab/)
+  assert.deepEqual(readOtherTools(), { amap: { enabled: false, apiKey: '' } })
+  assert.throws(() => saveSetting('tools', { amap: { enabled: true, apiKey: ' ' } }, null), /Amap Web Service/)
+  saveSetting('tools', { amap: { enabled: true, apiKey: ' test-only ' } }, null)
+  assert.deepEqual(readOtherTools(), { amap: { enabled: true, apiKey: 'test-only' } })
   const list = { mcpServers: { example: { url: 'https://example.com/mcp', enabled: false } } }
   saveSetting('mcp', list, null)
   assert.deepEqual(readMcp(), list)

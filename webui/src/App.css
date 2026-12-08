@@ -169,6 +169,8 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .settings-page { overflow: auto; flex: 1; width: min(100%, 780px); margin-inline: auto; padding: clamp(32px, 8vh, 90px) clamp(20px, 4vw, 56px); }
 .settings-page h1 { font-size: 58px; }
 .settings-card { margin-top: 28px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+.cors-notice { border-inline-start: 3px solid var(--rust); background: color-mix(in srgb, var(--rust) 8%, var(--paper)); padding: 10px 14px; margin-bottom: 16px; overflow-wrap: anywhere; }
+.cors-notice strong { display: block; color: var(--rust); font-size: 13px; margin-bottom: 4px; }
 .settings-card h2 { font-size: 17px; font-weight: 600; margin-bottom: 17px; }
 .settings-card label, .settings-card p { font-size: 13px; color: var(--sub); }
 .settings-tabs, .config-actions, .server-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

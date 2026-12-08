@@ -4,24 +4,35 @@ import type { useMcpStatus } from '../chat/mcp'
 import { useSetting, type Setting } from '../chat/settings'
 import ModelSettingsForm from './ModelSettingsForm'
 import McpSettingsForm from './McpSettingsForm'
+import OtherToolsSettingsForm from './OtherToolsSettingsForm'
 
 export default function SettingsView({ mcp, model }: { mcp: ReturnType<typeof useMcpStatus>; model: Setting<'model'> }) {
   const { t, feedback } = useI18n()
   const servers = useSetting('mcp')
-  const [tab, setTab] = useState<'model' | 'mcp'>('model')
-  const current = tab === 'model' ? model : servers
+  const tools = useSetting('tools')
+  const [tab, setTab] = useState<'model' | 'mcp' | 'tools'>('model')
+  const current = { model, mcp: servers, tools }[tab]
   return <main className="settings-page">
     <h1>{t('Settings')}</h1>
     <nav className="settings-tabs" aria-label={t('Connection settings')}>
       <button aria-current={tab === 'model' ? 'page' : undefined} onClick={() => setTab('model')}>{t('Model API')}</button>
       <button aria-current={tab === 'mcp' ? 'page' : undefined} onClick={() => setTab('mcp')}>{t('MCP servers')}</button>
+      <button aria-current={tab === 'tools' ? 'page' : undefined} onClick={() => setTab('tools')}>{t('Other tools')}</button>
     </nav>
     <div hidden={tab !== 'model'}>
       {model.record && <ModelSettingsForm setting={model} />}
     </div>
     <section className="settings-card" hidden={tab !== 'mcp'}>
       <h2>{t('MCP servers')}</h2>
+      {import.meta.env.VITE_SHOW_MCP_CORS_WARNING !== 'false' && <aside role="note" className="cors-notice">
+        <strong>{t('Cross-origin access (CORS)')}</strong>
+        <p>{t('Remote MCP servers must allow requests from {origin}. If the server rejects the browser’s OPTIONS preflight, the connection stops before the tool can run.', { origin: window.location.origin })}</p>
+      </aside>}
       {servers.record && <McpSettingsForm setting={servers} mcp={mcp} />}
+    </section>
+    <section className="settings-card" hidden={tab !== 'tools'}>
+      <h2>{t('Amap route planner')}</h2>
+      {tools.record && <OtherToolsSettingsForm setting={tools} />}
     </section>
     {!current.record && !current.error && <p role="status">{t('Loading settings…')}</p>}
     {current.error && <p role="alert">{feedback(current.error)} <button className="config-button" onClick={current.reload}>{t('Retry')}</button></p>}

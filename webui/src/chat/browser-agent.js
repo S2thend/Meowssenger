@@ -3,6 +3,8 @@ import { deepSeekPdfReferences } from './deepseek-files.js'
 import { modelStream } from './model-stream.js'
 import { recordMessage, replayMessages } from './transcript.ts'
 import { artifactTools } from './artifacts.ts'
+import { amapTools } from './amap-tools.js'
+import { readOtherTools } from './settings.ts'
 import { connectMcp } from './mcp-client.js'
 
 export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportUploadProgress) {
@@ -15,7 +17,7 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
     const imageLabel = images.length > 1 ? images.length + ' images' : images[0]?.payload.name
     const messages = replayMessages(history, model, pdfRefs)
     let runs = 0
-    const tools = maxTokens ? connection.tools : [...connection.tools, ...artifactTools(history)]
+    const tools = maxTokens ? connection.tools : [...connection.tools, ...artifactTools(history), ...amapTools(readOtherTools().amap)]
     const loop = agentLoopContinue({ messages, tools }, { model, convertToLlm: m => m }, signal,
       (target, context, options) => modelStream(target, context, { ...options, maxTokens, imageLabel, reportUploadProgress, overLimit: ++runs > 16 }))
     for await (const event of loop) {

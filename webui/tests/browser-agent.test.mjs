@@ -279,3 +279,49 @@ test('an invalid Amap key and a mismatched RPC response have distinct errors', a
     finally { await c.close() }
   }
 })
+
+test('an enabled Amap tool compares modes directly and keeps the key out of the model exchange', async t => {
+  const key = 'secret-amap-fixture'
+  const storage = { getItem: name => name === 'meow-settings-v1-tools' ? JSON.stringify({ amap: { enabled: true, apiKey: key } }) : null }
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const endpoint = new URL(url)
+    if (endpoint.hostname === 'restapi.amap.com') {
+      assert.equal(endpoint.searchParams.get('key'), key)
+      if (endpoint.pathname.endsWith('/geo')) {
+        const origin = endpoint.searchParams.get('address') === '北京站'
+        return Response.json({ status: '1', geocodes: [{ location: origin ? '116.427,39.902' : '116.322,39.893', citycode: '010' }] })
+      }
+      if (endpoint.pathname.endsWith('/integrated')) {
+        assert.equal(endpoint.searchParams.get('strategy'), '2')
+        assert.equal(endpoint.searchParams.get('city2'), '010')
+        return Response.json({ status: '1', route: { transits: [{ cost: { duration: '1200' }, segments: [
+          { bus: { buslines: [{ name: '地铁2号线', departure_stop: { name: '北京站' }, arrival_stop: { name: '宣武门' } }] } },
+        ] }] } })
+      }
+      if (endpoint.pathname.endsWith('/bicycling')) {
+        return Response.json({ status: '1', route: { paths: [{ duration: '1500' }] } })
+      }
+      assert.ok(endpoint.pathname.endsWith('/driving'))
+      return Response.json({ status: '0', info: 'ROUTE_UNAVAILABLE', infocode: 'fixture' })
+    }
+    assert.ok(!options.body.includes(key))
+    const { messages, tools } = JSON.parse(options.body)
+    const tool = tools.find(item => item.function.name === 'plan_route')
+    assert.ok(tool)
+    if (messages.at(-1).role === 'tool') {
+      const result = JSON.parse(messages.at(-1).content)
+      assert.equal(result.routes[0].options[0].durationSeconds, '1200')
+      assert.equal(result.routes[0].options[0].legs[0].lines[0].alight, '宣武门')
+      assert.match(result.routes[1].error, /ROUTE_UNAVAILABLE/)
+      assert.equal(result.routes[2].options[0].durationSeconds, '1500')
+      return stream([openai({ content: 'Done' }, 'stop'), '[DONE]'])
+    }
+    const args = { origin: '北京站', destination: '北京西站', modes: ['transit','driving','cycling'], transit_preference: 'fewest_transfers' }
+    return stream([openai({ tool_calls: [{ index: 0, id: 'route', function: { name: 'plan_route', arguments: JSON.stringify(args) } }] }, 'tool_calls'), '[DONE]'])
+  })
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
+  t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor); else delete globalThis.localStorage })
+  const events = await Array.fromAsync(runAgent(prompt, settings, { mcpServers: {} }, new AbortController().signal))
+  assert.equal(events.at(-1).naturalEnd, true)
+})
