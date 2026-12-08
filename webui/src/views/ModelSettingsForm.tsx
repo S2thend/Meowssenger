@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n/useI18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { testModel } from '../chat/completions'
-import { deepSeekBaseUrl, deepSeekModelId, speechPreferences, useSetting, type ModelSettings, type Setting } from '../chat/settings'
+import { defaultMaxRoundsPerReply, deepSeekBaseUrl, deepSeekModelId, speechPreferences, useSetting, type ModelSettings, type Setting } from '../chat/settings'
 import SpeechSettingsFields from './SpeechSettingsFields'
 import { errorMessage } from '../chat/types'
 
@@ -84,6 +84,12 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
             <input required={official} type="password" autoComplete="new-password" spellCheck={false} value={value.apiKey}
               onFocus={e => e.target.select()} onChange={e => update({ apiKey: e.target.value })} placeholder={official ? t('DeepSeek API key') : t('Optional for local servers')} />
           </label>
+          <label>{t('Maximum rounds per reply')}
+            <input type="number" min="1" step="1" required aria-describedby="round-limit-hint"
+              value={Number.isNaN(value.maxRoundsPerReply) ? '' : value.maxRoundsPerReply ?? defaultMaxRoundsPerReply}
+              onChange={e => update({ maxRoundsPerReply: e.target.valueAsNumber })} />
+          </label>
+          <p id="round-limit-hint">{t('Each model request counts as one round, including follow-ups after tools run.')}</p>
           <p>{t('Saved in this browser. Requests go directly to the API provider.')}</p>
         </fieldset>
       </section>

@@ -27,13 +27,17 @@ test('browser settings persist per origin and work in memory when persistent sto
   assert.equal(readModel().baseUrl, 'http://localhost:9071/v1')
   values.delete('meow-model-port')
   const first = saveSetting('model', model, null)
-  assert.deepEqual(readModel(), model)
+  assert.deepEqual(readModel(), { ...model, maxRoundsPerReply: 160 })
   assert.equal(first.temporary, false)
   assert.throws(() => saveSetting('model', model, null), /another tab/)
-  assert.deepEqual(readOtherTools(), { amap: { enabled: false, apiKey: '' } })
+  assert.equal(validateModel({ ...model, maxRoundsPerReply: 250 }).maxRoundsPerReply, 250)
+  for (const invalid of [0, -1, 1.5, NaN, Infinity]) {
+    assert.throws(() => saveSetting('model', { ...model, maxRoundsPerReply: invalid }, first.revision), /positive whole number/)
+  }
+  assert.deepEqual(readOtherTools(), { location: { enabled: false }, amap: { enabled: false, apiKey: '' } })
   assert.throws(() => saveSetting('tools', { amap: { enabled: true, apiKey: ' ' } }, null), /Amap Web Service/)
   saveSetting('tools', { amap: { enabled: true, apiKey: ' test-only ' } }, null)
-  assert.deepEqual(readOtherTools(), { amap: { enabled: true, apiKey: 'test-only' } })
+  assert.deepEqual(readOtherTools(), { location: { enabled: false }, amap: { enabled: true, apiKey: 'test-only' } })
   const list = { mcpServers: { example: { url: 'https://example.com/mcp', enabled: false } } }
   saveSetting('mcp', list, null)
   assert.deepEqual(readMcp(), list)
@@ -48,7 +52,7 @@ test('browser settings persist per origin and work in memory when persistent sto
   saveSetting('asr', { ...voice.value, endpoint: '' }, voice.revision)
   assert.deepEqual(readAsr(), { endpoint: '', model: 'whisper-1', apiKey: '' })
   blocked = true
-  const changed = { ...model, id: 'tab-only' }
+  const changed = { ...model, id: 'tab-only', maxRoundsPerReply: 12 }
   assert.equal(saveSetting('model', changed, first.revision).temporary, true)
   assert.deepEqual(readModel(), changed)
   assert.equal(forbidden.mock.callCount(), 0)
@@ -60,6 +64,7 @@ test('DeepSeek Official pins its endpoints and resolves voice from the saved mod
   const input = { provider: 'deepseek-official', api: 'openai-completions', id: 'deepseek-flash',
     baseUrl: 'https://old-provider.example', apiKey: ' official-key ', speech }
   const model = { ...validateModel(input), speech }
+  assert.equal(validateModel({ ...input, maxRoundsPerReply: 4 }).maxRoundsPerReply, 4)
   assert.equal(model.baseUrl, 'https://api.deepseek.com')
   assert.deepEqual(composerAsr(model), { endpoint: 'https://api.deepseek.com/v1/tools/asr', model: '', apiKey: 'official-key' })
   assert.equal(replyTts(model).apiKey, 'official-key')
@@ -76,7 +81,7 @@ test('DeepSeek Official pins its endpoints and resolves voice from the saved mod
 
 test('plugin registration preserves saved configs and only exposes configured, enabled tools', async () => {
   const existing = { amap: { apiKey: 'example', enabled: true }, other: { enabled: false, host: 'example' } }
-  assert.deepEqual(withPluginDefaults(existing), existing)
+  assert.deepEqual(withPluginDefaults(existing), { ...existing, location: { enabled: false } })
   assert.deepEqual(validatePluginSettings(existing).other, existing.other)
   assert.ok(plugins.some(plugin => plugin.id === 'amap' && plugin.fields.some(field => field.name === 'apiKey')))
   assert.deepEqual((await pluginTools(existing)).map(tool => tool.name), ['plan_route'])

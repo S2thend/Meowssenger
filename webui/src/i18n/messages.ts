@@ -21,6 +21,7 @@ export function translate(locale: Locale, key: MessageKey, values?: Record<strin
 // Transport and validation errors also serve non-UI callers. Match only the
 // application's own message formats and preserve details returned by providers.
 const diagnosticKeys = [
+  'The model exceeded {limit} tool rounds for this reply.',
   'The browser could not reach {origin}. Check the endpoint, HTTPS and its CORS settings.',
   'The browser could not reach {origin}. Check the endpoint and its CORS settings.',
   'Enter a valid {field}', '{field} must be an HTTP(S) URL without embedded credentials or a fragment',

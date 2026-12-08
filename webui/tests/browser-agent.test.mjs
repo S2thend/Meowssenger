@@ -325,3 +325,24 @@ test('an enabled Amap tool compares modes directly and keeps the key out of the 
   const events = await Array.fromAsync(runAgent(prompt, settings, { mcpServers: {} }, new AbortController().signal))
   assert.equal(events.at(-1).naturalEnd, true)
 })
+
+test('a reply can use all configured rounds and a looping reply stops before the next request', async t => {
+  let requests, finish, limit
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    requests++
+    if (finish && requests === limit) return stream([openai({ content: 'Done' }, 'stop'), '[DONE]'])
+    const name = JSON.parse(options.body).tools[0].function.name
+    return stream([openai({ tool_calls: [{ index: 0, id: 'c' + requests, function: { name, arguments: '{}' } }] }, 'tool_calls'), '[DONE]'])
+  })
+  for (const configured of [undefined, 3]) {
+    limit = configured ?? 160
+    for (finish of [true, false]) {
+      requests = 0
+      const model = { ...settings, maxRoundsPerReply: configured }
+      const run = Array.fromAsync(runAgent(prompt, model, clock, new AbortController().signal))
+      if (finish) assert.equal((await run).at(-1).naturalEnd, true)
+      else await assert.rejects(run, { message: 'The model exceeded ' + limit + ' tool rounds for this reply.' })
+      assert.equal(requests, limit)
+    }
+  }
+})

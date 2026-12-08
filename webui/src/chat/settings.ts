@@ -7,7 +7,15 @@ import { isDeepSeekAsr } from './deepseek-asr.ts'
 export const deepSeekBaseUrl = 'https://api.deepseek.com'
 export const deepSeekModelId = 'deepseek-flash'
 
+export const defaultMaxRoundsPerReply = 160
+
+export function getMaxRoundsPerReply(value = defaultMaxRoundsPerReply) {
+  if (!Number.isSafeInteger(value) || value < 1) throw new Error('Enter a positive whole number for the round limit.')
+  return value
+}
+
 export interface ModelSettings {
+  maxRoundsPerReply?: number
   provider?: 'deepseek-official'
   speech?: SpeechSettings
   api: 'openai-completions' | 'anthropic-messages'
@@ -99,12 +107,13 @@ export function replyTts(model?: ModelSettings) {
   if (connection) return { ...connection, voice: speech.voice, autoRead: speech.autoRead }
 }
 export function validateModel(input: ModelSettings, requireOfficialKey = true): ModelSettings {
+  const maxRoundsPerReply = getMaxRoundsPerReply(input.maxRoundsPerReply)
   if (input.provider === 'deepseek-official') {
     const apiKey = input.apiKey.trim()
     if (requireOfficialKey && !apiKey) throw new Error('Enter your DeepSeek API key.')
     const id = input.id.trim()
     if (!id) throw new Error('Enter a DeepSeek model ID.')
-    return { provider: input.provider, api: 'openai-completions', baseUrl: deepSeekBaseUrl,
+    return { maxRoundsPerReply, provider: input.provider, api: 'openai-completions', baseUrl: deepSeekBaseUrl,
       id, apiKey }
   }
   if (!['openai-completions','anthropic-messages'].includes(input.api) || !input.id?.trim() || !input.baseUrl?.trim()) {
@@ -116,7 +125,7 @@ export function validateModel(input: ModelSettings, requireOfficialKey = true): 
   url.pathname = url.pathname.replace(/\/+$/, '')
   if (url.pathname.endsWith(suffix)) url.pathname = url.pathname.slice(0, -suffix.length)
   if (input.api === 'anthropic-messages' && url.hostname === 'api.anthropic.com' && url.pathname === '/v1') url.pathname = '/'
-  return { api: input.api, id: input.id.trim(), apiKey: input.apiKey.trim(), baseUrl: url.href.replace(/\/+$/, '') }
+  return { maxRoundsPerReply, api: input.api, id: input.id.trim(), apiKey: input.apiKey.trim(), baseUrl: url.href.replace(/\/+$/, '') }
 }
 export function validateAsr(input: AsrSettings): AsrSettings {
   const endpoint = input.endpoint.trim()
@@ -135,7 +144,7 @@ function validateModelPreferences(input: ModelSettings): ModelSettings {
   // Standalone voice settings can also be saved before choosing a chat model.
   const needsModelKey = !speech || speech.input === 'shared' || speech.output === 'shared'
   const model = speech && !input.provider && !input.id && !input.baseUrl && !input.apiKey
-    ? { api: input.api, baseUrl: '', id: '', apiKey: '' } : validateModel(input, needsModelKey)
+    ? { maxRoundsPerReply: getMaxRoundsPerReply(input.maxRoundsPerReply), api: input.api, baseUrl: '', id: '', apiKey: '' } : validateModel(input, needsModelKey)
   if (!speech) return model
   let { asr, tts } = speech
   if (speech.input === 'separate') {

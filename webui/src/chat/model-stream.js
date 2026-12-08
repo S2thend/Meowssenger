@@ -59,7 +59,7 @@ export function modelStream(model, context, options) {
   async function read() {
     try {
       options.signal.throwIfAborted()
-      if (options.overLimit) throw new Error('The model exceeded 16 tool rounds for this reply.')
+      if (options.roundLimitReached) throw new Error('The model exceeded ' + options.roundLimitReached + ' tool rounds for this reply.')
       const req = providerRequest(model, context, options.maxTokens)
       const body = JSON.stringify(req.body)
       const response = options.imageLabel && options.reportUploadProgress

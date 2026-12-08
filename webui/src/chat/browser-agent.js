@@ -4,10 +4,11 @@ import { modelStream } from './model-stream.js'
 import { recordMessage, replayMessages } from './transcript.ts'
 import { artifactTools } from './artifacts.ts'
 import { pluginTools } from '../plugins/index.ts'
-import { readOtherTools } from './settings.ts'
+import { getMaxRoundsPerReply, readOtherTools } from './settings.ts'
 import { connectMcp } from './mcp-client.js'
 
 export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportUploadProgress) {
+  const maxRoundsPerReply = getMaxRoundsPerReply(model.maxRoundsPerReply)
   const connection = await connectMcp(mcp, signal)
   try {
     const pdfRefs = await deepSeekPdfReferences(history, model, signal, persistFileRefs, reportUploadProgress)
@@ -19,7 +20,7 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
     let runs = 0
     const tools = maxTokens ? connection.tools : [...connection.tools, ...artifactTools(history), ...await pluginTools(readOtherTools())]
     const loop = agentLoopContinue({ messages, tools }, { model, convertToLlm: m => m }, signal,
-      (target, context, options) => modelStream(target, context, { ...options, maxTokens, imageLabel, reportUploadProgress, overLimit: ++runs > 16 }))
+      (target, context, options) => modelStream(target, context, { ...options, maxTokens, imageLabel, reportUploadProgress, roundLimitReached: ++runs > maxRoundsPerReply ? maxRoundsPerReply : undefined }))
     for await (const event of loop) {
       if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') yield { type: 'text_delta', text: event.assistantMessageEvent.delta }
       if (event.type === 'message_end' && ['error','aborted'].includes(event.message.stopReason)) {

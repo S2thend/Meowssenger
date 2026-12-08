@@ -1,7 +1,8 @@
 import { amap } from './amap/index.ts'
+import { locationPlugin } from './location/index.ts'
 import type { PluginSettings, ToolPlugin } from './types'
 
-export const plugins: readonly ToolPlugin[] = [amap]
+export const plugins: readonly ToolPlugin[] = [amap, locationPlugin]
 
 export function withPluginDefaults(stored: PluginSettings): PluginSettings {
   const settings = { ...stored }
