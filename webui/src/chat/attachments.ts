@@ -1,0 +1,77 @@
+import { messageText, newChatId, type AttachmentPart, type Message } from './types.ts'
+import type { ModelSettings } from './settings'
+
+const mediaTypes: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', pdf: 'application/pdf',
+}
+
+function readBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(reader.error)
+    reader.onload = () => {
+      const url = String(reader.result)
+      resolve(url.slice(url.indexOf(',') + 1))
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+async function readText(file: File) {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  let encoding = 'utf-8'
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) encoding = 'utf-16le'
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) encoding = 'utf-16be'
+  try {
+    const text = new TextDecoder(encoding, { fatal: true }).decode(bytes)
+    for (const character of text) {
+      const code = character.charCodeAt(0)
+      if (code < 9 || (code > 13 && code < 32)) throw new Error()
+    }
+    return text
+  } catch { /* A binary file may not decode as Unicode text. */ }
+  throw new Error('Unsupported file. Choose a text file, PDF, PNG, JPEG, GIF, or WebP image.')
+}
+
+export async function readAttachment(file: File): Promise<AttachmentPart> {
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+  const mime = file.type && file.type !== 'application/octet-stream' ? file.type : mediaTypes[extension]
+  const binary = Object.values(mediaTypes).includes(mime)
+  if (binary && !file.size) throw new Error('This file is empty.')
+  const data = binary ? await readBase64(file) : await readText(file)
+  return { type: 'attachment', payload: {
+    id: newChatId(), name: file.name, mime: binary ? mime : 'text/plain', data,
+  } }
+}
+
+type UserBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+  | { type: 'file'; file: { filename: string; file_data: string } }
+  | { type: 'image' | 'document'; source: { type: 'base64'; media_type: string; data: string } }
+
+export function userContent(message: Message, api: ModelSettings['api']): string | UserBlock[] {
+  if (!message.parts.some(part => part.type === 'attachment')) return messageText(message)
+  const blocks: UserBlock[] = []
+  for (const part of message.parts) {
+    if (part.type === 'text') blocks.push({ type: 'text', text: part.payload.text })
+    if (part.type !== 'attachment') continue
+    const { name, mime, data } = part.payload
+    if (mime === 'text/plain') {
+      blocks.push({ type: 'text', text: 'File: ' + name + '\n' + data })
+      continue
+    }
+    const pdf = mime === 'application/pdf'
+    blocks.push({ type: 'text', text: 'File: ' + name })
+    if (api === 'anthropic-messages') {
+      blocks.push({ type: pdf ? 'document' : 'image', source: { type: 'base64', media_type: mime, data } })
+    } else {
+      const url = 'data:' + mime + ';base64,' + data
+      blocks.push(pdf ? { type: 'file', file: { filename: name, file_data: url } }
+        : { type: 'image_url', image_url: { url } })
+    }
+  }
+  if (blocks.every(block => block.type === 'text')) return blocks.map(block => block.text).join('\n\n')
+  return blocks
+}

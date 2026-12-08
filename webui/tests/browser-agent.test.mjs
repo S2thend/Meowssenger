@@ -151,3 +151,31 @@ test('a fork after result A includes A and never executes the outstanding histor
   assert.equal(fetch.mock.callCount(), 1)
   assert.equal(fork.filter(node => node.type === 'tool').length, 1)
 })
+
+test('selected attachments reach both model protocols on later turns of the same branch', async t => {
+  const { readAttachment } = await import('../src/chat/attachments.ts')
+  const text = await readAttachment(new File(['附件正文 ✓'], 'notes.md'))
+  await assert.rejects(readAttachment(new File([new Uint8Array([80, 75, 3, 4])], 'archive.zip')), /Unsupported file/)
+  const binary = (name, mime, data) => ({ type: 'attachment', payload: { id: name, name, mime, data } })
+  const image = binary('photo.png', 'image/png', 'aW1hZ2U=')
+  const pdf = binary('report.pdf', 'application/pdf', 'JVBERi0=')
+  const user = { ...prompt[0], parts: [text, image, pdf] }
+  const history = [user, { type: 'bot', parts: [{ type: 'text', payload: { text: 'OK' } }], created_time: 2 }, ...prompt]
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const body = JSON.parse(options.body)
+    const blocks = body.messages[0].content
+    assert.match(blocks[0].text, /notes\.md\n附件正文 ✓/)
+    assert.equal(body.messages[2].content, 'Use the clock.')
+    if (body.model === 'claude') {
+      assert.deepEqual(blocks[2], { type: 'image', source: { type: 'base64', media_type: 'image/png', data: image.payload.data } })
+      assert.deepEqual(blocks[4], { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf.payload.data } })
+      return stream([{ type: 'message_stop' }])
+    }
+    assert.deepEqual(blocks[2], { type: 'image_url', image_url: { url: 'data:image/png;base64,aW1hZ2U=' } })
+    assert.deepEqual(blocks[4], { type: 'file', file: { filename: 'report.pdf', file_data: 'data:application/pdf;base64,JVBERi0=' } })
+    return stream([openai({ content: 'OK' }, 'stop'), '[DONE]'])
+  })
+  for (const model of [settings, { ...settings, id: 'claude', api: 'anthropic-messages' }]) {
+    await Array.fromAsync(runAgent(history, model, { mcpServers: {} }, new AbortController().signal))
+  }
+})

@@ -16,6 +16,9 @@ function Reasoning({ text }: { text: string }) {
 
 const MessageContent = memo(function MessageContent({ message }: { message: MessageNode }) {
   return message.parts.map((part, index) => {
+    if (part.type === 'attachment') return <span key={part.payload.id} className="file-chip">
+      <Icon name="attach" size={14} /><span>{part.payload.name}</span>
+    </span>
     if (part.type === 'metadata') {
       const block = part.payload
       if (block.type === 'redacted_thinking') return null
@@ -53,8 +56,9 @@ export default function MessageBubble({ message, siblings, onEdit, onFork, onSwi
 
   const position = siblings.indexOf(message.id)
 
+  const canSave = draft !== null && (Boolean(draft.trim()) || message.parts.some(part => part.type === 'attachment'))
   function save() {
-    if (!draft?.trim()) return
+    if (draft === null || !canSave) return
     onEdit(message, draft)
     setDraft(null)
   }
@@ -72,7 +76,7 @@ export default function MessageBubble({ message, siblings, onEdit, onFork, onSwi
             <textarea autoFocus aria-label="Edit message" rows={3} value={draft} onChange={event => setDraft(event.target.value)} />
             <div className="edit-actions">
               <button onClick={() => setDraft(null)}>Cancel</button>
-              <button disabled={!draft.trim()} className="primary" onClick={save}>Save</button>
+              <button disabled={!canSave} className="primary" onClick={save}>Save</button>
             </div>
           </>
         )}

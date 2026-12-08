@@ -11,7 +11,13 @@ type ReasoningBlock =
   | { type: 'redacted_thinking'; data: string }
   | { type: 'reasoning_content'; text: string }
 
+export type AttachmentPart = {
+  type: 'attachment'
+  payload: { id: string; name: string; mime: string; data: string }
+}
+
 export type MessagePart =
+  | AttachmentPart
   | { type: 'text'; payload: { text: string } }
   | { type: 'metadata'; source: string; payload: ReasoningBlock }
   | { type: 'tool_call'; payload: { tool_call_id: string; tool_name: string; arguments: Record<string, unknown> } }

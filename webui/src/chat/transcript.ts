@@ -1,4 +1,5 @@
-import { messageText, type Message, type MessagePart } from './types.ts'
+import { userContent } from './attachments.ts'
+import type { Message, MessagePart } from './types.ts'
 import type { ModelSettings } from './settings'
 
 type Text = { type: 'text'; text: string }
@@ -7,7 +8,7 @@ type Reasoning = Extract<MessagePart, { type: 'metadata' }>['payload']
 type AssistantBlock = ToolCall | Text | Reasoning
 type Assistant = { role: 'assistant'; content: AssistantBlock[]; timestamp: number }
 type ToolResult = { role: 'toolResult'; toolCallId: string; toolName: string; content: Text[]; isError: boolean; timestamp: number }
-type User = { role: 'user'; content: string; timestamp: number }
+type User = { role: 'user'; content: ReturnType<typeof userContent>; timestamp: number }
 
 function source(model: ModelSettings) {
   return JSON.stringify([model.api, model.baseUrl, model.id])
@@ -56,7 +57,7 @@ export function replayMessages(history: Message[], model: ModelSettings) {
     }
     pending.clear()
     if (node.type === 'user') {
-      messages.push({ role: 'user', content: messageText(node), timestamp })
+      messages.push({ role: 'user', content: userContent(node, model.api), timestamp })
       continue
     }
     const content: AssistantBlock[] = []

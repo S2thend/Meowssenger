@@ -120,17 +120,13 @@ export async function saveBranch(id: string, leafId: string, edge: MessageNode, 
         return
       }
       saved = updateBranch(tree, leafId, edge, writeNode)
-      store.put({ id, uid: previous?.uid ?? 'local_user', name: previous?.name || (saved.nodes[0] && messageText(saved.nodes[0])) || 'New Chat', tree: saved })
+      const first = saved.nodes[0]
+      const name = previous?.name || messageText(first) || first.parts.find(part => part.type === 'attachment')?.payload.name || 'New Chat'
+      store.put({ id, uid: previous?.uid ?? 'local_user', name, tree: saved })
     }
   })
 }
 
 export function deleteHistory(id: string) {
   return transact('chatHistory', 'readwrite', store => store.delete(id))
-}
-
-export function saveFile(id: string, file: File) {
-  return transact('files', 'readwrite', store => store.add({
-    id, name: file.name, type: file.type, lastModified: file.lastModified, handle: file,
-  }))
 }

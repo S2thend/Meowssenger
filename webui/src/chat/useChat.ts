@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { streamReply } from './completions'
 import { checkHistoryStorage, deleteHistory, listHistory, loadHistory, saveBranch } from './storage'
 import { emptyTree, updateBranch, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
-import { errorMessage, newChatId, messageText, textParts, type HistoryItem } from './types'
+import { errorMessage, newChatId, messageText, textParts, type AttachmentPart, type HistoryItem } from './types'
 
 export function useChat() {
   const [id, setId] = useState(newChatId)
@@ -64,7 +64,7 @@ export function useChat() {
     return saveBranch(id, leafId, node, writeNode, signal)
   }
 
-  async function generate(prompt: MessageNode, savePrompt = false) {
+  async function generate(prompt: MessageNode, savePrompt = false, onAccepted?: () => void) {
     const run = new AbortController()
     active.current = run
     setBusy(true)
@@ -75,6 +75,7 @@ export function useChat() {
         const saved = await writeBranch(prompt.id, prompt, true, run.signal)
         run.signal.throwIfAborted()
         display(saved)
+        onAccepted?.()
         if (!temporary) void refresh()
       }
       const context = pathTo(indexNodes(current.current.nodes).byId, prompt.id)
@@ -104,21 +105,23 @@ export function useChat() {
     }
   }
 
-  function submit(parentId: string | null, content: string, edited = false) {
+  function submit(parentId: string | null, content: string, files: AttachmentPart[], edited: boolean, onAccepted?: () => void) {
     const prompt = newNode(parentId, 'user', content)
+    prompt.parts.push(...files)
     if (edited) prompt.edited = true
-    void generate(prompt, true)
+    void generate(prompt, true, onAccepted)
   }
 
-  function send(content: string) {
-    if (!content.trim() || active.current || loading || availability === 'checking') return
-    submit(forkPoint ?? current.current.leafId, content)
+  function send(content: string, files: AttachmentPart[], onAccepted: () => void) {
+    if ((!content.trim() && !files.length) || active.current || loading || availability === 'checking') return
+    submit(forkPoint ?? current.current.leafId, content, files, false, onAccepted)
   }
 
   function edit(message: MessageNode, content: string) {
-    if (!content.trim() || message.type !== 'user') return
+    const files = message.parts.filter(part => part.type === 'attachment')
+    if ((!content.trim() && !files.length) || message.type !== 'user') return
     stop()
-    submit(message.parentId, content, true)
+    submit(message.parentId, content, files, true)
   }
 
   function fork(message: MessageNode) {

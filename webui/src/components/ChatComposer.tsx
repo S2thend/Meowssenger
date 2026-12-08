@@ -1,51 +1,59 @@
 import { useRef, useState, type RefObject } from 'react'
-import { saveFile } from '../chat/storage'
-import { errorMessage, newChatId } from '../chat/types'
+import { readAttachment } from '../chat/attachments'
+import { errorMessage, type AttachmentPart } from '../chat/types'
 
 import Icon from './Icon'
 
 interface Props {
-  temporary: boolean
   model: string
   textarea: RefObject<HTMLTextAreaElement | null>
   value: string
   onChange: (value: string) => void
   busy: boolean
   loading: boolean
-  onSend: () => void
+  onSend: (files: AttachmentPart[], accepted: () => void) => void
   onStop: () => void
 }
 
-export default function ChatComposer({ temporary, model, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
+export default function ChatComposer({ model, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
   const input = useRef<HTMLInputElement>(null)
-  const [files, setFiles] = useState<File[]>([])
+  const [files, setFiles] = useState<AttachmentPart[]>([])
+  const [reading, setReading] = useState(false)
   const [error, setError] = useState('')
 
+  const canSend = !loading && !reading && (Boolean(value.trim()) || files.length > 0)
+
   async function attach(selected: File[]) {
-    const added = selected.filter(file => !files.some(previous => previous.name === file.name))
-    setFiles(previous => [...previous, ...added])
+    if (!selected.length) return
+    setReading(true)
     setError('')
-    for (const file of added) {
-      try {
-        await saveFile(newChatId(), file)
-      } catch (cause) {
-        setFiles(previous => previous.filter(item => item !== file))
-        setError(`Could not save ${file.name}: ${errorMessage(cause)}`)
+    try {
+      const added: AttachmentPart[] = []
+      const errors: string[] = []
+      for (const file of selected) {
+        try { added.push(await readAttachment(file)) }
+        catch (cause) { errors.push(file.name + ': ' + errorMessage(cause)) }
       }
-    }
+      setFiles(previous => [...previous, ...added])
+      setError(errors.join(' '))
+    } finally { setReading(false) }
   }
 
   return (
     <form className="composer" onSubmit={event => {
       event.preventDefault()
       if (busy) onStop()
-      else if (!loading && value.trim()) onSend()
+      else if (canSend) onSend(files, () => {
+        setFiles([])
+        setError('')
+      })
     }}>
       {error && <p role="alert" className="chat-alert">{error}</p>}
-      {files.length > 0 && <div className="attachments">{files.map(file => (
-        <span key={file.name} className="file-chip">
+      {reading && <p role="status">Reading attachments…</p>}
+      {files.length > 0 && <div className="attachments">{files.map(({ payload: file }) => (
+        <span key={file.id} className="file-chip">
           <Icon name="attach" size={14} /><span>{file.name}</span>
-          <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles(files.filter(item => item !== file))}><Icon name="close" size={13} /></button>
+          <button type="button" aria-label={`Remove ${file.name}`} disabled={busy} onClick={() => setFiles(previous => previous.filter(item => item.payload.id !== file.id))}><Icon name="close" size={13} /></button>
         </span>
       ))}</div>}
       <textarea ref={textarea} aria-label="Message" rows={2} value={value}
@@ -63,10 +71,10 @@ export default function ChatComposer({ temporary, model, value, onChange, busy, 
           event.currentTarget.value = ''
           void attach(selected)
         }} />
-        <button type="button" disabled={temporary || loading} aria-label="Attach files" title={temporary ? 'Attachments require saved chat storage' : 'Attach files'} className="icon-button attach" onClick={() => input.current?.click()}><Icon name="attach" /></button>
+        <button type="button" disabled={busy || loading || reading} aria-label="Attach files" title="Attach text, images, or PDFs" className="icon-button attach" onClick={() => input.current?.click()}><Icon name="attach" /></button>
         <span className="model-label" title={model}><Icon name="chip" size={14} />{model}</span>
         <button className="send-button" title={busy ? 'Stop reply' : 'Send message'} aria-label={busy ? 'Stop' : 'Send'}
-          disabled={loading || (!busy && !value.trim())}><Icon name={busy ? 'stop' : 'arrow'} size={19} /></button>
+          disabled={!busy && !canSend}><Icon name={busy ? 'stop' : 'arrow'} size={19} /></button>
       </div>
     </form>
   )

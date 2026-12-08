@@ -46,8 +46,11 @@ export default function ChatView({ chat, model }: { chat: ReturnType<typeof useC
           <button onClick={chat.cancelFork}>Cancel</button>
         </div>}
         {chat.error && <p role="alert" className="chat-alert">{chat.error}</p>}
-        <ChatComposer temporary={chat.temporary} model={model} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
-          onSend={() => { follow.current = true; chat.send(draft); setDraft('') }} />
+        <ChatComposer model={model} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
+          onSend={(files, accepted) => {
+            follow.current = true
+            chat.send(draft, files, () => { setDraft(''); accepted() })
+          }} />
       </div>
       {welcome && <PromptSuggestions onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}
     </main>
