@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { errorMessage } from './types'
+import { streamSpeech, streamingVoiceUrl } from './streaming-tts'
+import { errorMessage, messageText } from './types'
 import type { MessageNode } from './messageTree'
 import { speechChunks, spokenText, synthesize, type TtsConnection } from './tts'
 
@@ -38,19 +39,50 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
       setError(errorMessage(cause))
       return
     }
-    return async (message: MessageNode) => {
+    const ensureReady = async () => {
+      if (ctx.state !== 'running' && !await Promise.race([
+        ready, new Promise<boolean>(resolve => window.setTimeout(() => resolve(false), 1500)),
+      ])) throw new Error('Audio playback is paused by the browser. Click Read aloud to play this reply.')
+    }
+    const settings = connection
+    const url = streamingVoiceUrl(settings)
+    let useHttp = !url
+    let finalMessage: MessageNode | undefined
+    let stream: ReturnType<typeof streamSpeech> | undefined
+    function update(message: MessageNode, complete = false) {
+      if (!url || useHttp || signal.aborted || message.type !== 'bot') return
+      if (!stream) {
+        if (!messageText(message).trim()) return
+        setPlaying(message.id)
+        stream = streamSpeech(url, settings.apiKey, ctx, signal, (error, playedAudio) => {
+          if (active.current !== controller) return
+          setPlaying(null)
+          if (error && !playedAudio && /^https?:/i.test(settings.endpoint)) {
+            useHttp = true
+            if (finalMessage) void readFull(finalMessage)
+          } else if (error) {
+            setError(error.message)
+            controller.abort()
+          }
+        })
+        const started = stream
+        void ensureReady().catch(cause => {
+          if (signal.aborted || stream !== started) return
+          setError(errorMessage(cause))
+          controller.abort()
+        })
+      }
+      stream.update(messageText(message), complete)
+    }
+    async function readFull(message: MessageNode) {
       const text = spokenText(message)
       if (!text || signal.aborted) return
       setPlaying(message.id)
       try {
-        if (ctx.state !== 'running' && !await Promise.race([
-          ready, new Promise<boolean>(resolve => window.setTimeout(() => resolve(false), 1500)),
-        ])) {
-          throw new Error('Audio playback is paused by the browser. Click Read aloud to play this reply.')
-        }
+        await ensureReady()
         for (const chunk of speechChunks(text)) {
           signal.throwIfAborted()
-          const bytes = await synthesize(chunk, connection, signal)
+          const bytes = await synthesize(chunk, settings, signal)
           signal.throwIfAborted()
           const audio = await ctx.decodeAudioData(bytes)
           signal.throwIfAborted()
@@ -76,6 +108,16 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
         if (active.current === controller) { active.current = null; setPlaying(null) }
       }
     }
+    return {
+      update,
+      finish(message: MessageNode) {
+        finalMessage = message
+        if (useHttp) void readFull(message)
+        else update(message, true)
+      },
+      discard() { stream?.cancel(); stream = undefined; finalMessage = undefined },
+      cancel() { controller.abort() },
+    }
   }
 
   function onReplyStart() {
@@ -84,7 +126,7 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
   }
   function read(message: MessageNode) {
     if (playing === message.id) stop()
-    else void prepare()?.(message)
+    else prepare()?.finish(message)
   }
   return { enabled: !!connection, playing, error, stop, read, onReplyStart }
 }

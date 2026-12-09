@@ -8,9 +8,9 @@ In **Settings → Model API**, select OpenAI-compatible Chat Completions, Anthro
 
 Scroll down to **Voice input** and **Read aloud**. Each has its own connection setting. Choose **Off**, reuse the official DeepSeek model key, or configure a separate endpoint and key. **Save settings** applies the whole page. Switching a connection off preserves its separate credentials.
 
-Voice input requires HTTPS or localhost and microphone permission. Hold to record, release to transcribe, or slide up to cancel. DeepSeek accepts up to two minutes per hold. For other transcription providers, enter an OpenAI-compatible endpoint and model ID.
+Voice input requires HTTPS or localhost and microphone permission. Hold to record, release to transcribe, or slide up to cancel. DeepSeek accepts up to two minutes per hold. The browser uploads native Ogg Opus when available. Other browsers capture 16 kHz mono PCM during recording or convert to WAV on release. For other transcription providers, enter an OpenAI-compatible endpoint and model ID.
 
-Read aloud uses the DeepSeek full-text TTS API. Choose Stella or Tide and click **Read aloud** on an assistant reply. Enable **Automatically read completed replies aloud** for hands-free playback of new completed answers. Click **Stop reading** to interrupt playback.
+DeepSeek Official streams reply text over WebSocket and plays incoming PCM frames as the model writes. A separate DeepSeek-compatible WebSocket endpoint also supports streaming. Custom HTTP TTS endpoints receive completed replies. Choose Stella or Tide and click **Read aloud** on an assistant reply. Enable **Automatically read replies aloud** for hands-free playback of new answers. Click **Stop reading** to interrupt playback.
 
 In **Settings → MCP servers**, add a Streamable HTTP or SSE endpoint, or paste a compatible `mcpServers` object in **Edit JSON**. Apply edits, then test or save the list. The built-in MCP clock runs in the page. A stdio-only server needs to offer a browser-accessible HTTP endpoint before it can be used here. Cross-origin endpoints must allow the page's origin and headers through CORS. For session-based Streamable HTTP, expose the `Mcp-Session-Id` response header.
 

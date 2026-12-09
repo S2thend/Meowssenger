@@ -42,7 +42,7 @@ export default function ChatView({ chat, model, audio }: { audio: ReturnType<typ
           {chat.loading && <p role="status">{t('Loading conversation…')}</p>}
           <Suspense fallback={<p role="status">{t('Loading messages…')}</p>}>
             {chat.messages.map((message) => (
-              <MessageBubble key={message.id} message={message} onRead={audio.enabled && !chat.busy ? audio.read : undefined} playing={audio.playing === message.id} siblings={chat.siblings.get(message.parentId) ?? []}
+              <MessageBubble key={message.id} message={message} onRead={audio.enabled && (!chat.busy || audio.playing === message.id) ? audio.read : undefined} playing={audio.playing === message.id} siblings={chat.siblings.get(message.parentId) ?? []}
                 artifacts={artifacts} onArtifact={selectArtifact}
                 onEdit={chat.edit} onSwitch={chat.switchBranch} onFork={node => {
                   chat.fork(node)

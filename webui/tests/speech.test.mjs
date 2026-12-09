@@ -103,3 +103,36 @@ test('read aloud sends only visible reply text in bounded WAV synthesis requests
   assert.equal(request.headers.Authorization, 'Bearer tts-only')
   assert.deepEqual(JSON.parse(request.body), {text, voice_id: 'tide', format: 'wav', filter_markdown: true})
 })
+
+test('DeepSeek sends native Ogg Opus unchanged in a single multipart request', async t => {
+  const audio = new Blob(['OggS', 'OpusHead'], { type: 'audio/ogg;codecs=opus' })
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({text: '好'}))
+  const settings = { endpoint: 'https://api.deepseek.com/v1/tools/asr', apiKey: 'test', model: '' }
+  assert.equal(await transcribeSpeech(audio, settings, new AbortController().signal), '好')
+  const file = fetch.mock.calls[0].arguments[1].body.get('file')
+  assert.equal(file.name, 'recording.ogg')
+  assert.equal(await file.text(), await audio.text())
+})
+
+test('the capture worklet preserves mono PCM timing across render blocks at hardware sample rates', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const { runInNewContext } = await import('node:vm')
+  const script = await readFile(new URL('../src/chat/pcm-capture.worklet.js', import.meta.url), 'utf8')
+  for (const sampleRate of [16000, 44100, 48000]) {
+    const chunks = []
+    let Processor
+    runInNewContext(script, {
+      sampleRate, registerProcessor: (_, ctor) => { Processor = ctor },
+      AudioWorkletProcessor: class { port = { postMessage(data) { chunks.push(data) } } },
+    })
+    const worklet = new Processor()
+    for (let i = 0; i < sampleRate; i += 128) {
+      worklet.process([[new Float32Array(Math.min(128, sampleRate - i)).fill(0.5)]])
+    }
+    worklet.port.onmessage()
+    assert.equal(chunks.pop(), null)
+    const samples = chunks.flatMap(chunk => Array.from(new Int16Array(chunk)))
+    assert.equal(samples.length, 16000)
+    assert.ok(samples.every(value => Math.abs(value - 0.5 * 32767) <= 0.5))
+  }
+})

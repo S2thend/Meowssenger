@@ -66,7 +66,7 @@ export default function HoldToTalk({ settings, onTranscript }: {
             setPhase('limit')
           }, deepSeekRecordingSeconds * 1000)
         }
-      })
+      }, isDeepSeekAsr(settings.endpoint))
       // At the duration limit the microphone stops, but the gesture still decides whether to upload.
       const released = new Promise<void>(resolve => {
         signal.addEventListener('abort', () => resolve(), { once: true })

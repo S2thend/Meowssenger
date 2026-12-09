@@ -39,14 +39,14 @@ export default function SpeechSettingsFields({ value, official, onChange }: Prop
       <div className="config-fields">
         <Connection mode={value.output} official={official} onChange={output => update({ output })} />
         {value.output === 'separate' && <>
-          <label>{t('DeepSeek-compatible TTS endpoint')}<input type="url" value={tts.endpoint} onChange={e => update({ tts: { endpoint: e.target.value, apiKey: '' } })} /></label>
+          <label>{t('DeepSeek-compatible TTS endpoint')}<input type="url" placeholder="https://… / wss://…" value={tts.endpoint} onChange={e => update({ tts: { endpoint: e.target.value, apiKey: '' } })} /></label>
           <label>{t('TTS API key')}<input type="password" value={tts.apiKey} autoComplete="new-password" onChange={e => update({ tts: { ...tts, apiKey: e.target.value } })} /></label>
         </>}
         {value.output !== 'off' && <>
           <label>{t('Voice')}<select value={value.voice} onChange={e => update({ voice: e.target.value as SpeechSettings['voice'] })}>
             <option value="stella">Stella</option><option value="tide">Tide</option>
           </select></label>
-          <label className="voice-option"><input type="checkbox" checked={value.autoRead} onChange={e => update({ autoRead: e.target.checked })} />{t('Automatically read completed replies aloud')} </label>
+          <label className="voice-option"><input type="checkbox" checked={value.autoRead} onChange={e => update({ autoRead: e.target.checked })} />{t('Automatically read replies aloud')} </label>
         </>}
       </div>
     </section>

@@ -16,12 +16,23 @@ export async function deepSeekWav(audio: Blob, signal: AbortSignal) {
   signal.throwIfAborted()
   // Keep the left channel and trim any codec padding at the recording limit.
   const samples = decoded.getChannelData(0).subarray(0, sampleRate * deepSeekRecordingSeconds)
-  const buffer = new ArrayBuffer(44 + samples.length * 2)
+  const pcm = new Int16Array(samples.length)
+  for (let i = 0; i < samples.length; i++) {
+    const value = Math.max(-1, Math.min(1, samples[i]))
+    pcm[i] = Math.round(value * (value < 0 ? 32768 : 32767))
+  }
+  return pcmWav([pcm.buffer], pcm.length)
+}
+
+export class MonoPcmWav extends Blob {}
+
+export function pcmWav(chunks: ArrayBuffer[], sampleCount: number) {
+  const buffer = new ArrayBuffer(44)
   const bytes = new Uint8Array(buffer)
   const view = new DataView(buffer)
   const encoder = new TextEncoder()
   bytes.set(encoder.encode('RIFF'), 0)
-  view.setUint32(4, buffer.byteLength - 8, true)
+  view.setUint32(4, 36 + sampleCount * 2, true)
   bytes.set(encoder.encode('WAVEfmt '), 8)
   view.setUint32(16, 16, true)
   view.setUint16(20, 1, true) // PCM
@@ -31,10 +42,6 @@ export async function deepSeekWav(audio: Blob, signal: AbortSignal) {
   view.setUint16(32, 2, true)
   view.setUint16(34, 16, true)
   bytes.set(encoder.encode('data'), 36)
-  view.setUint32(40, samples.length * 2, true)
-  for (let i = 0; i < samples.length; i++) {
-    const value = Math.max(-1, Math.min(1, samples[i]))
-    view.setInt16(44 + i * 2, Math.round(value * (value < 0 ? 32768 : 32767)), true)
-  }
-  return new Blob([buffer], { type: 'audio/wav' })
+  view.setUint32(40, sampleCount * 2, true)
+  return new MonoPcmWav([buffer, ...chunks], { type: 'audio/wav' })
 }

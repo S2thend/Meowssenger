@@ -71,8 +71,7 @@ export function useChat(audio: ReplyAudio) {
   }
 
   async function generate(prompt: MessageNode, savePrompt = false, onAccepted?: () => void) {
-    const readCompleted = audio.onReplyStart()
-    let completed: MessageNode | undefined
+    const reader = audio.onReplyStart()
     const run = new AbortController()
     active.current = run
     setBusy(true)
@@ -95,7 +94,9 @@ export function useChat(audio: ReplyAudio) {
         run.signal.throwIfAborted()
         answer = event.type === 'message' ? { ...answer, ...event.message }
           : { ...answer, parts: textParts(messageText(answer) + event.text) }
-        if (event.type === 'message') completed = event.naturalEnd ? answer : undefined
+        if (event.type === 'text_delta') reader?.update(answer)
+        else if (event.naturalEnd) reader?.finish(answer)
+        else reader?.discard()
         if (!answer.parts.length) continue
 
         const saved = await writeBranch(answer.id, answer, true, run.signal)
@@ -104,8 +105,8 @@ export function useChat(audio: ReplyAudio) {
         setForkPoint(null)
         if (event.type === 'message') answer = newNode(answer.id, 'bot', '')
       }
-      if (completed && !run.signal.aborted) void readCompleted?.(completed)
     } catch (cause) {
+      reader?.cancel()
       if (!run.signal.aborted) setError(errorMessage(cause))
     } finally {
       run.abort()

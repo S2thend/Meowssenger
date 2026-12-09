@@ -152,7 +152,10 @@ function validateModelPreferences(input: ModelSettings): ModelSettings {
     asr = validateAsr(asr)
   }
   if (speech.output === 'separate') {
-    const url = webUrl(tts.endpoint.trim(), 'speech synthesis endpoint')
+    const raw = tts.endpoint.trim()
+    const websocket = /^wss?:\/\//i.test(raw)
+    const url = webUrl(raw.replace(/^ws(s?):\/\//i, 'http$1://'), 'speech synthesis endpoint')
+    if (websocket) url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
     if (url.hostname === 'api.deepseek.com' && !tts.apiKey.trim()) throw new Error('Enter the DeepSeek TTS API key.')
     tts = { endpoint: url.href, apiKey: tts.apiKey.trim() }
   }
