@@ -10,7 +10,7 @@ import { spokenText } from '../chat/tts'
 import { messageText } from '../chat/types'
 import type { MessageNode } from '../chat/messageTree'
 
-import type { Artifact } from '../chat/artifacts'
+import { isArtifactTool, type Artifact } from '../chat/artifacts'
 
 interface ArtifactActions {
   artifacts: Map<string, Artifact>
@@ -37,17 +37,23 @@ const MessageContent = memo(function MessageContent({ message, artifacts, onArti
       return <Reasoning key={index} text={block.type === 'thinking' ? block.thinking : block.text} />
     }
     if (part.type === 'tool_call' || part.type === 'tool_output') {
-      if (part.type === 'tool_output' && !part.payload.is_error &&
-          ['create_artifact', 'update_artifact'].includes(part.payload.tool_name)) {
+      if (isArtifactTool(part.payload.tool_name)) {
+        if (part.type === 'tool_call') return null
         const artifact = artifacts.get(part.payload.content[0]?.text)
-        if (artifact) return <button key={index} className="config-button" onClick={() => onArtifact(artifact.id)}>
-          {t('Open artifact · {title}', { title: artifact.title })}
+        if (part.payload.is_error || !artifact) {
+          const missing = part.payload.content[0]?.text === 'Unknown artifact ID on this branch.'
+          return <p key={index} className="artifact-feedback">{missing ? t('Artifact not found on this branch.')
+            : part.payload.is_error ? t('Could not complete the artifact.') : t('Artifact unavailable.')}</p>
+        }
+        return <button key={index} className="artifact-link" onClick={() => onArtifact(artifact.id)}
+          aria-label={t('Open artifact · {title}', { title: artifact.title })}>
+          <Icon name="panel" size={16} /><span>{artifact.title}</span><Icon name="right" size={13} />
         </button>
       }
       const call = part.type === 'tool_call'
       const label = call ? t('Call') : part.payload.is_error ? t('Error') : t('Result')
       const body = call ? JSON.stringify(part.payload.arguments, null, 2) : part.payload.content.map(block => block.text).join('\n')
-      return <details key={index} className="tool-record">
+      return <details key={index} className="tool-record" data-error={!call && part.payload.is_error || undefined}>
         <summary>{label} · {part.payload.tool_name}</summary>
         <pre>{body}</pre>
       </details>
@@ -63,6 +69,8 @@ const MessageContent = memo(function MessageContent({ message, artifacts, onArti
 interface Props extends ArtifactActions {
   onRead?: (message: MessageNode) => void
   playing: boolean
+  compact?: boolean
+  showActions?: boolean
   message: MessageNode
   siblings: string[]
   onEdit: (message: MessageNode, content: string) => void
@@ -70,7 +78,7 @@ interface Props extends ArtifactActions {
   onSwitch: (id: string) => void
 }
 
-export default function MessageBubble({ message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact }: Props) {
+export default function MessageBubble({ message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact, compact, showActions = true }: Props) {
   const { t, locale } = useI18n()
   const [draft, setDraft] = useState<string | null>(null)
   const timestamp = new Date(message.created_time)
@@ -85,13 +93,19 @@ export default function MessageBubble({ message, onRead, playing, siblings, onEd
     setDraft(null)
   }
 
+  const versions = siblings.length > 1 && position >= 0 && <div className="branch-switch" role="group" aria-label={t('Message versions')}>
+    <button aria-label={t('Previous branch')} disabled={position === 0} onClick={() => onSwitch(siblings[position - 1])}>‹</button>
+    <span>{position + 1} / {siblings.length}</span>
+    <button aria-label={t('Next branch')} disabled={position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
+  </div>
+  if (compact && !message.parts.length) return versions || null
   return (
-    <article className={user ? 'message user' : 'message assistant'}>
-      <header className="message-byline">
+    <article className={compact ? 'compact-message' : user ? 'message user' : 'message assistant'}>
+      {!compact && <header className="message-byline">
         {message.type === 'bot' && <span className="small-cat"><Icon name="cat" size={17} /></span>}
-        <strong>{user ? t('You') : message.type === 'tool' ? t('Tool') : t('Meowssenger')}</strong>
+        <strong>{user ? t('You') : message.type === 'tool' ? t('Tool') : t('Huajuan')}</strong>
         {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>}
-      </header>
+      </header>}
       <div className="message-body">
         {draft === null ? <MessageContent message={message} artifacts={artifacts} onArtifact={onArtifact} /> : (
           <>
@@ -103,18 +117,14 @@ export default function MessageBubble({ message, onRead, playing, siblings, onEd
           </>
         )}
       </div>
-      {draft === null && <div className="message-actions">
-        {siblings.length > 1 && position >= 0 && <div className="branch-switch" role="group" aria-label={t('Message versions')}>
-          <button aria-label={t('Previous branch')} disabled={position === 0} onClick={() => onSwitch(siblings[position - 1])}>‹</button>
-          <span>{position + 1} / {siblings.length}</span>
-          <button aria-label={t('Next branch')} disabled={position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
-        </div>}
+      {draft === null && showActions && <div className="message-actions">
+        {versions}
         {onRead && spokenText(message) && <button className="edit-message" onClick={() => onRead(message)}>
           {playing ? t('Stop reading') : t('Read aloud')}
         </button>}
         {user && <button className="edit-message" onClick={() => setDraft(messageText(message))}><Icon name="pen" size={12} />{t('Edit')}</button>}
-        <button className="edit-message" onClick={() => onFork(message)}>
-          <Icon name="fork" size={13} />{user ? t('New reply') : t('Branch from here')}
+        <button className="edit-message" aria-label={compact ? t('Branch from here') : undefined} title={compact ? t('Branch from here') : undefined} onClick={() => onFork(message)}>
+          <Icon name="fork" size={13} />{!compact && (user ? t('New reply') : t('Branch from here'))}
         </button>
       </div>}
     </article>

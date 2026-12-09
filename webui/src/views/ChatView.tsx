@@ -1,21 +1,34 @@
 import { useI18n } from '../i18n/useI18n'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { useReplyAudio } from '../chat/useReplyAudio'
 import type { Setting } from '../chat/settings'
 import type { useChat } from '../chat/useChat'
 import ChatComposer from '../components/ChatComposer'
 import ChatWelcome, { PromptSuggestions } from '../components/ChatWelcome'
 
+import { transcriptRows } from '../chat/transcriptRows'
+import type { MessageNode } from '../chat/messageTree'
 import { readArtifacts } from '../chat/artifacts'
 
 const ArtifactPanel = lazy(() => import('../components/ArtifactPanel'))
 const MessageBubble = lazy(() => import('../components/MessageBubble'))
+
+function ToolActivity({ label, errorLabel, children }: {
+  label: string; errorLabel: string; children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return <details className="tool-activity" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>{label}{errorLabel && <span className="tool-errors"> · {errorLabel}</span>}</summary>
+    {open && <div className="tool-history">{children}</div>}
+  </details>
+}
 
 export default function ChatView({ chat, model, audio }: { audio: ReturnType<typeof useReplyAudio>; chat: ReturnType<typeof useChat>; model: Setting<'model'> }) {
   const { t, feedback } = useI18n()
   const [draft, setDraft] = useState('')
   const artifacts = useMemo(() => readArtifacts(chat.messages), [chat.messages])
   const [choice, setChoice] = useState<{ latest: string; id: string | null } | null>(null)
+  const rows = useMemo(() => transcriptRows(chat.messages), [chat.messages])
   const latest = Array.from(artifacts.values()).at(-1)
   const selected = latest && choice?.latest === latest.revision
     ? artifacts.get(choice.id ?? '') : latest
@@ -31,6 +44,17 @@ export default function ChatView({ chat, model, audio }: { audio: ReturnType<typ
     if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight
   }, [chat.messages])
 
+  function bubble(message: MessageNode, compact: boolean, showActions = true) {
+    return <MessageBubble key={message.id} message={message} compact={compact} showActions={showActions}
+      onRead={audio.enabled && (!chat.busy || audio.playing === message.id) ? audio.read : undefined}
+      playing={audio.playing === message.id} siblings={chat.siblings.get(message.parentId) ?? []}
+      artifacts={artifacts} onArtifact={selectArtifact} onEdit={chat.edit} onSwitch={chat.switchBranch}
+      onFork={node => {
+        chat.fork(node)
+        if (node.type !== 'user') requestAnimationFrame(() => textarea.current?.focus())
+      }} />
+  }
+
   return (
     <div className="chat-workspace"><main className={'chat-view ' + (welcome ? 'empty-chat' : 'active-chat')} aria-label={t('Conversation')}>
       {welcome && <ChatWelcome />}
@@ -41,14 +65,15 @@ export default function ChatView({ chat, model, audio }: { audio: ReturnType<typ
         <div className="transcript">
           {chat.loading && <p role="status">{t('Loading conversation…')}</p>}
           <Suspense fallback={<p role="status">{t('Loading messages…')}</p>}>
-            {chat.messages.map((message) => (
-              <MessageBubble key={message.id} message={message} onRead={audio.enabled && (!chat.busy || audio.playing === message.id) ? audio.read : undefined} playing={audio.playing === message.id} siblings={chat.siblings.get(message.parentId) ?? []}
-                artifacts={artifacts} onArtifact={selectArtifact}
-                onEdit={chat.edit} onSwitch={chat.switchBranch} onFork={node => {
-                  chat.fork(node)
-                  if (node.type !== 'user') requestAnimationFrame(() => textarea.current?.focus())
-                }} />
-            ))}
+            {rows.map(row => {
+              if (row.kind === 'message') return bubble(row.message, row.compact)
+              const count = Math.max(row.calls, row.results)
+              return <ToolActivity key={'tools-' + row.id}
+                label={count === 1 ? t('1 tool call') : t('{count} tool calls', { count })}
+                errorLabel={row.errors ? t('{count} failed', { count: row.errors }) : ''}>
+                {row.entries.map(entry => bubble(entry.message, false, entry.showActions))}
+              </ToolActivity>
+            })}
           </Suspense>
           {chat.busy && !chat.uploadProgress && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">{t('Thinking…')}</p>}
         </div>

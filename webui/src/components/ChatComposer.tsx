@@ -94,7 +94,7 @@ export default function ChatComposer({ model, temporary, progress, value, onChan
             event.currentTarget.form?.requestSubmit()
           }
         }}
-        placeholder={busy ? t('Waiting for a reply…') : t('Message Meowssenger…')} disabled={busy || loading} />}
+        placeholder={busy ? t('Waiting for a reply…') : t('Message Huajuan…')} disabled={busy || loading} />}
       <div className="composer-tools">
         <input ref={input} type="file" multiple hidden onChange={event => {
           const selected = Array.from(event.currentTarget.files ?? [])

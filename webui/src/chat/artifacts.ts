@@ -24,6 +24,8 @@ const fields = {
 }
 const create = 'create_artifact'
 const update = 'update_artifact'
+export function isArtifactTool(name: string) { return name === create || name === update }
+
 type Args = Omit<Artifact, 'revision' | 'id'> & { id?: string }
 
 export function readArtifacts(history: Message[]) {
@@ -34,7 +36,7 @@ export function readArtifacts(history: Message[]) {
     for (const part of message.parts) {
       if (part.type === 'tool_call' && message.type === 'bot') {
         const call = part.payload
-        if (call.tool_name === create || call.tool_name === update) pending.set(call.tool_call_id, call)
+        if (isArtifactTool(call.tool_name)) pending.set(call.tool_call_id, call)
       }
       if (part.type !== 'tool_output' || message.type !== 'tool') continue
       const result = part.payload

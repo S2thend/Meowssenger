@@ -244,6 +244,29 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
   .artifact-panel { position: absolute; inset: 0; z-index: 1; }
 }
 
+.assistant .message-body { font-size: 16px; }
+.tool-activity { margin: 0 0 10px; min-width: 0; }
+.tool-activity > summary { width: fit-content; max-width: 100%; padding: 3px 2px; color: var(--muted); font-size: 12px; line-height: 1.5; cursor: pointer; }
+.tool-activity > summary:hover { color: var(--ink); }
+.tool-errors, .tool-record[data-error] summary, .artifact-feedback { color: var(--alert); }
+.tool-history { margin: 5px 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }
+.tool-history .message { margin-bottom: 10px; }
+.tool-history .message-body { margin-top: 2px; font-size: 13px; }
+.tool-history .message-byline { color: var(--sub); font-size: 12px; }
+.tool-history .small-cat { display: none; }
+.tool-history pre { max-height: 16rem; }
+.compact-message { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+.compact-message .message-body { min-width: 0; max-width: 100%; margin: 0; }
+.compact-message .message-actions { margin: 0; }
+.compact-message .edit-message { justify-content: center; min-width: 26px; }
+@media (hover: hover) {
+  .compact-message:not(:hover):not(:focus-within) .edit-message { opacity: 0; }
+}
+.artifact-link { display: inline-flex; max-width: 100%; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--accent); font-size: 14px; font-weight: 550; text-align: start; }
+.artifact-link:hover { background: var(--tint); }
+.artifact-link svg { flex: none; }
+.artifact-link span { overflow-wrap: anywhere; }
+.artifact-feedback { font-size: 13px; }
 .tool-record summary { cursor: pointer; overflow-wrap: anywhere; }
 .tool-record pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
