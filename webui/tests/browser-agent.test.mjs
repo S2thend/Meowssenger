@@ -142,10 +142,10 @@ test('a fork after result A includes A and never executes the outstanding histor
       content: [{ type: 'text', text: 'result A' }], is_error: false } }] }, ...prompt]
   const fetch = t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const { messages } = JSON.parse(options.body)
-    assert.deepEqual(messages.map(m => m.role), ['user', 'assistant', 'tool', 'tool', 'user'])
-    assert.equal(messages[2].content, 'result A')
-    assert.equal(messages[3].tool_call_id, 'B')
-    assert.match(messages[3].content, /No tool result/)
+    assert.deepEqual(messages.map(m => m.role), ['system', 'user', 'assistant', 'tool', 'tool', 'user'])
+    assert.equal(messages[3].content, 'result A')
+    assert.equal(messages[4].tool_call_id, 'B')
+    assert.match(messages[4].content, /No tool result/)
     return stream([openai({ content: 'Continued.' }, 'stop'), '[DONE]'])
   })
   await Array.fromAsync(runAgent(fork, settings, { mcpServers: {} }, new AbortController().signal))
@@ -167,10 +167,10 @@ test('selected attachments reach both model protocols on later turns of the same
   const history = [user, { type: 'bot', parts: [{ type: 'text', payload: { text: 'OK' } }], created_time: 2 }, ...prompt]
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const body = JSON.parse(options.body)
-    const blocks = body.messages[0].content
+    const blocks = body.messages.find(message => message.role === 'user').content
     assert.deepEqual(blocks[5], { type: 'text', text: 'File: diagram.SVG\n' + svgSource })
     assert.match(blocks[0].text, /notes\.md\n附件正文 ✓/)
-    assert.equal(body.messages[2].content, 'Use the clock.')
+    assert.equal(body.messages.at(-1).content, 'Use the clock.')
     if (body.model === 'claude') {
       assert.deepEqual(blocks[2], { type: 'image', source: { type: 'base64', media_type: 'image/png', data: image.payload.data } })
       assert.deepEqual(blocks[4], { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf.payload.data } })
@@ -206,7 +206,7 @@ test('DeepSeek Flash parses a historical PDF once and reuses its file ID in subs
       return Response.json({ id: 'file-api-parsed' })
     }
     const body = JSON.parse(init.body)
-    const block = body.messages[4].content[2]
+    const block = body.messages.find(message => Array.isArray(message.content)).content[2]
     assert.deepEqual(block, { type: 'file', file_id: 'file-api-parsed' })
     assert.ok(!init.body.includes(file.payload.data))
     return stream([openai({ content: 'Read it' }, 'stop'), '[DONE]'])
@@ -231,7 +231,7 @@ test('a failed PDF upload is reported with its filename and a retry uses the con
       if (++uploads === 1) return Response.json({ error: { message: 'Could not parse document' } }, { status: 400 })
       return Response.json({ id: 'file-api-retried' })
     }
-    assert.equal(JSON.parse(init.body).messages[0].content[1].file_id, 'file-api-retried')
+    assert.equal(JSON.parse(init.body).messages.at(-1).content[1].file_id, 'file-api-retried')
     return stream([openai({ content: 'OK' }, 'stop'), '[DONE]'])
   })
   const run = () => Array.fromAsync(runAgent(history, model, { mcpServers: {} }, new AbortController().signal))
@@ -345,4 +345,29 @@ test('a reply can use all configured rounds and a looping reply stops before the
       assert.equal(requests, limit)
     }
   }
+})
+
+test('auto-suggest uses a separate text-only request and leaves the branch unchanged', async t => {
+  const { suggestNext } = await import('../src/chat/auto-suggest.js')
+  const history = [...prompt, { type: 'bot', parts: [
+    { type: 'metadata', payload: { type: 'reasoning_content', text: 'private scratch' } },
+    { type: 'text', payload: { text: 'The time is noon.' } },
+  ] }]
+  const original = structuredClone(history)
+  const expected = { recap: 'We checked the time.', prompt: 'What time is it in Tokyo?' }
+  let output = JSON.stringify(expected)
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const body = JSON.parse(init.body)
+    assert.equal(body.tools, undefined)
+    assert.deepEqual(body.messages.map(message => message.role), ['system', 'user'])
+    assert.deepEqual(JSON.parse(body.messages[1].content), [
+      { role: 'user', text: 'Use the clock.' }, { role: 'assistant', text: 'The time is noon.' },
+    ])
+    return stream([openai({ content: output }, 'stop'), '[DONE]'])
+  })
+  const signal = new AbortController().signal
+  assert.deepEqual(await suggestNext(history, settings, signal), expected)
+  output = '{"recap":"partial"}'
+  assert.equal(await suggestNext(history, settings, signal), null)
+  assert.deepEqual(history, original)
 })

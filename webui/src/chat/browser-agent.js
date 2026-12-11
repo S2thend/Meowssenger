@@ -19,7 +19,7 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
     const messages = replayMessages(history, model, pdfRefs)
     let runs = 0
     const tools = maxTokens ? connection.tools : [...connection.tools, ...artifactTools(history), ...await pluginTools(readOtherTools())]
-    const loop = agentLoopContinue({ messages, tools }, { model, convertToLlm: m => m }, signal,
+    const loop = agentLoopContinue({ messages, tools, systemPrompt: '你是花卷，说话温柔俏皮，偶尔在合适的时候轻轻带一句「喵」。' }, { model, convertToLlm: m => m }, signal,
       (target, context, options) => modelStream(target, context, { ...options, maxTokens, imageLabel, reportUploadProgress, roundLimitReached: ++runs > maxRoundsPerReply ? maxRoundsPerReply : undefined }))
     for await (const event of loop) {
       if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') yield { type: 'text_delta', text: event.assistantMessageEvent.delta }

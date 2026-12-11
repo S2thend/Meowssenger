@@ -5,6 +5,7 @@ import SettingsView from './views/SettingsView'
 import ChatView from './views/ChatView'
 import ChatHistorySideBar from './components/ChatHistorySideBar'
 import AppTopNavBar from './components/AppTopNavBar'
+import { useAutoSuggest } from './chat/useAutoSuggest'
 import { useChat } from './chat/useChat'
 import type { HistoryItem } from './chat/types'
 
@@ -30,6 +31,8 @@ export default function App() {
   const model = useSetting('model')
   const audio = useReplyAudio(settings ? undefined : replyTts(model.record?.value))
   const chat = useChat(audio)
+  const tools = useSetting('tools')
+  const suggestion = useAutoSuggest(chat, tools.record?.value.autoSuggest.enabled === true, model.revision)
   const mcp = useMcpStatus()
 
   useEffect(() => {
@@ -133,7 +136,7 @@ export default function App() {
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
           <button className="config-button" onClick={chat.exportChat} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
-        {settings ? <SettingsView mcp={mcp} model={model} /> : <ChatView key={chat.id} chat={chat} model={model} audio={audio} />}
+        {settings ? <SettingsView tools={tools} mcp={mcp} model={model} /> : <ChatView suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
     </div>
   )

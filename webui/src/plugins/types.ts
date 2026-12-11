@@ -27,5 +27,5 @@ export interface ToolPlugin {
     type: 'text' | 'password'
     requiredMessage?: MessageKey
   }>
-  createTools(config: PluginConfig): Promise<PluginTool[]>
+  createTools?(config: PluginConfig): Promise<PluginTool[]>
 }

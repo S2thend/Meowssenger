@@ -133,6 +133,11 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .file-chip span { overflow-wrap: anywhere; }
 .message-scroll { flex: 1; overflow: auto; padding: 34px var(--gutter) 14px; }
 .active-chat .composer-zone { width: calc(100% - 2 * var(--gutter)); padding: 12px 0 21px; }
+.composer-recap, .suggested-reply { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.composer-recap { margin: 0 0 8px; color: var(--sub); }
+.suggested-reply { display: block; margin-top: 8px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--ink); text-align: start; }
+.suggested-reply span { color: var(--sub); margin-inline-end: 4px; }
+.suggested-reply:hover { background: var(--tint); }
 .active-chat .composer textarea { min-height: 42px; }
 .message { margin: 0 0 28px; }
 .message-byline { display: flex; align-items: center; gap: 8px; font-size: 13px; }

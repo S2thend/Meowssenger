@@ -17,6 +17,7 @@ export function useChat(audio: ReplyAudio) {
   const previousChat = useRef<string | undefined>(undefined)
   const [exportedTree, setExportedTree] = useState<MessageTree | null>(null)
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null)
+  const [completedReply, setCompletedReply] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [forkPoint, setForkPoint] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -73,6 +74,7 @@ export function useChat(audio: ReplyAudio) {
   async function generate(prompt: MessageNode, savePrompt = false, onAccepted?: () => void) {
     const reader = audio.onReplyStart()
     const run = new AbortController()
+    setCompletedReply(null)
     active.current = run
     setBusy(true)
     setError('')
@@ -103,7 +105,10 @@ export function useChat(audio: ReplyAudio) {
         run.signal.throwIfAborted()
         display(saved)
         setForkPoint(null)
-        if (event.type === 'message') answer = newNode(answer.id, 'bot', '')
+        if (event.type === 'message') {
+          if (event.naturalEnd) setCompletedReply(answer.id)
+          answer = newNode(answer.id, 'bot', '')
+        }
       }
     } catch (cause) {
       reader?.cancel()
@@ -238,7 +243,7 @@ export function useChat(audio: ReplyAudio) {
   }
 
   return {
-    id, messages, history, busy, uploadProgress, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,
+    id, messages, history, completedReply, busy, uploadProgress, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,
     availability, temporary, startTemporary, exportChat, hasContent: tree.nodes.length > 0,
     needsExport: temporary && tree.nodes.length > 0 && tree !== exportedTree,
     fork, forkPoint: busy ? null : forkPoint, cancelFork: () => setForkPoint(null), siblings: index.children, switchBranch,

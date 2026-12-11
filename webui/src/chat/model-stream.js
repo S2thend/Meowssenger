@@ -36,6 +36,10 @@ function providerRequest(model, context, maxTokens) {
     ? { name: tool.name, description: tool.description, input_schema: tool.parameters }
     : { type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.parameters } })
   const body = { model: model.id, stream: true, messages: anthropic ? anthropicMessages(context.messages) : openaiMessages(context.messages) }
+  if (context.systemPrompt) {
+    if (anthropic) body.system = context.systemPrompt
+    else body.messages.unshift({ role: 'system', content: context.systemPrompt })
+  }
   if (tools.length) body.tools = tools
   if (anthropic) {
     headers['anthropic-version'] = '2023-06-01'

@@ -2,7 +2,12 @@ import { amap } from './amap/index.ts'
 import { locationPlugin } from './location/index.ts'
 import type { PluginSettings, ToolPlugin } from './types'
 
-export const plugins: readonly ToolPlugin[] = [amap, locationPlugin]
+export const plugins: readonly ToolPlugin[] = [
+  { id: 'autoSuggest', title: 'Auto-suggest', enableLabel: 'Enable auto-suggest',
+    description: 'After the second exchange, use a separate model request after each reply to suggest what to say next. The recap and suggestion appear only in the composer.',
+    fields: [] },
+  amap, locationPlugin,
+]
 
 export function withPluginDefaults(stored: PluginSettings): PluginSettings {
   const settings = { ...stored }
@@ -31,5 +36,5 @@ export async function pluginTools(settings: PluginSettings) {
     const config = settings[plugin.id]
     return config?.enabled && plugin.fields.every(field => !field.requiredMessage || config[field.name])
   })
-  return (await Promise.all(enabled.map(plugin => plugin.createTools(settings[plugin.id])))).flat()
+  return (await Promise.all(enabled.map(plugin => plugin.createTools?.(settings[plugin.id]) ?? []))).flat()
 }

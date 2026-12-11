@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n/useI18n'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { useReplyAudio } from '../chat/useReplyAudio'
+import type { Suggestion } from '../chat/auto-suggest'
 import type { Setting } from '../chat/settings'
 import type { useChat } from '../chat/useChat'
 import ChatComposer from '../components/ChatComposer'
@@ -23,7 +24,7 @@ function ToolActivity({ label, errorLabel, children }: {
   </details>
 }
 
-export default function ChatView({ chat, model, audio }: { audio: ReturnType<typeof useReplyAudio>; chat: ReturnType<typeof useChat>; model: Setting<'model'> }) {
+export default function ChatView({ chat, model, audio, suggestion }: { suggestion: Suggestion | null; audio: ReturnType<typeof useReplyAudio>; chat: ReturnType<typeof useChat>; model: Setting<'model'> }) {
   const { t, feedback } = useI18n()
   const [draft, setDraft] = useState('')
   const artifacts = useMemo(() => readArtifacts(chat.messages), [chat.messages])
@@ -84,13 +85,17 @@ export default function ChatView({ chat, model, audio }: { audio: ReturnType<typ
         </div>}
         {audio.error && <p role="alert" className="chat-alert">{feedback(audio.error)}</p>}
         {chat.error && <p role="alert" className="chat-alert">{feedback(chat.error)}</p>}
-        <ChatComposer model={model} temporary={chat.temporary} progress={chat.uploadProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
+        {suggestion && <p className="composer-recap"><strong>{t('Recap')}</strong> {suggestion.recap}</p>}
+        <ChatComposer suggestion={suggestion?.prompt} model={model} temporary={chat.temporary} progress={chat.uploadProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
           onSend={(files, accepted) => {
             follow.current = true
             chat.send(draft, files, () => { setDraft(''); accepted() })
           }} />
       </div>
-      {welcome && <PromptSuggestions onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}
+      {welcome && <PromptSuggestions busy={chat.busy} onStart={prompt => {
+        follow.current = true
+        chat.send(prompt, [], () => {})
+      }} onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}
     </main>
       {selected && <Suspense fallback={<p role="status">{t('Loading artifact…')}</p>}>
         <ArtifactPanel key={selected.revision} artifact={selected} onClose={() => selectArtifact(null)} />

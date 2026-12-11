@@ -10,6 +10,7 @@ import HoldToTalk from './HoldToTalk'
 import { composerAsr, useSetting, type Setting } from '../chat/settings'
 
 interface Props {
+  suggestion?: string
   temporary: boolean
   progress: UploadProgress | null
   model: Setting<'model'>
@@ -22,7 +23,7 @@ interface Props {
   onStop: () => void
 }
 
-export default function ChatComposer({ model, temporary, progress, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
+export default function ChatComposer({ model, suggestion, temporary, progress, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
   const { t, feedback } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<AttachmentPart[]>([])
@@ -57,7 +58,7 @@ export default function ChatComposer({ model, temporary, progress, value, onChan
     } finally { setReading(false) }
   }
 
-  return (
+  return (<>
     <form className="composer" onSubmit={event => {
       event.preventDefault()
       if (busy) onStop()
@@ -94,7 +95,7 @@ export default function ChatComposer({ model, temporary, progress, value, onChan
             event.currentTarget.form?.requestSubmit()
           }
         }}
-        placeholder={busy ? t('Waiting for a reply…') : t('Message Huajuan…')} disabled={busy || loading} />}
+        placeholder={busy ? t('Waiting for a reply…') : (suggestion || t('Message Huajuan…'))} disabled={busy || loading} />}
       <div className="composer-tools">
         <input ref={input} type="file" multiple hidden onChange={event => {
           const selected = Array.from(event.currentTarget.files ?? [])
@@ -113,5 +114,9 @@ export default function ChatComposer({ model, temporary, progress, value, onChan
           disabled={!busy && !canSend}><Icon name={busy ? 'stop' : 'arrow'} size={19} /></button>
       </div>
     </form>
-  )
+    {suggestion && !voiceMode && !value && <button type="button" className="suggested-reply" onClick={() => {
+      onChange(suggestion)
+      textarea.current?.focus()
+    }}><span>{t('Suggested reply')}</span> {suggestion}</button>}
+  </>)
 }

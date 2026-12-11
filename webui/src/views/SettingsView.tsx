@@ -7,10 +7,9 @@ import McpSettingsForm from './McpSettingsForm'
 import PluginSettingsForm from './PluginSettingsForm'
 import { plugins } from '../plugins'
 
-export default function SettingsView({ mcp, model }: { mcp: ReturnType<typeof useMcpStatus>; model: Setting<'model'> }) {
+export default function SettingsView({ mcp, model, tools }: { tools: Setting<'tools'>; mcp: ReturnType<typeof useMcpStatus>; model: Setting<'model'> }) {
   const { t, feedback } = useI18n()
   const servers = useSetting('mcp')
-  const tools = useSetting('tools')
   const [tab, setTab] = useState<'model' | 'mcp' | 'tools'>('model')
   const current = { model, mcp: servers, tools }[tab]
   return <main className="settings-page">
