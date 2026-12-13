@@ -353,3 +353,63 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
   .manager-options { align-items: stretch; flex-direction: column; }
   .manager-toolbar { flex-wrap: wrap; }
 }
+
+/* Projects and saved chat search */
+.sidebar .history-section { margin-top: 0; }
+.sidebar .search-link { margin-bottom: 14px; }
+.history-heading button, .project-dialog .config-button, .project-home button, .project-chats header button {
+  display: inline-flex; gap: 6px; align-items: center;
+}
+.recent-heading { margin-top: 20px; }
+.project-row { display: flex; align-items: center; border-radius: 7px; }
+.project-row:hover { background: var(--hover); }
+.project-row .history-link { padding-inline: 3px; gap: 7px; }
+.project-row .icon-button, .history-section .remove-chat { width: 26px; }
+.project-row [aria-expanded=true] svg { transform: rotate(90deg); }
+.project-row button:disabled { opacity: .32; }
+.project-row small { color: var(--muted); margin-left: auto; }
+.project-group ul { margin: 0 0 6px 13px; border-left: 1px solid var(--line); padding-left: 4px; }
+.project-group .history-link { font-size: 13px; }
+.project-group li .history-link svg { display: none; }
+.project-crumb { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); }
+.project-crumb:hover { text-decoration: underline; }
+.project-home, .project-chats { width: 100%; max-width: var(--column); margin: 0 auto; }
+.project-home { margin-bottom: 24px; }
+.project-home header, .project-chats header, .project-dialog header, .project-files li {
+  display: flex; align-items: center; gap: 12px; justify-content: space-between;
+}
+.project-home header { flex-wrap: wrap; }
+.project-badge { color: var(--accent); background: var(--tint); padding: 11px; border-radius: 14px; }
+.project-home h1 { font: 38px/1.15 var(--serif); flex: 1 1 40%; overflow-wrap: anywhere; }
+.project-home p, .project-chats p { color: var(--sub); font-size: 14px; margin-top: 14px; overflow-wrap: anywhere; }
+.project-home p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.project-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.project-chats { margin-top: 32px; }
+.project-chats h2 { font-size: 16px; font-weight: 600; }
+.project-chats header { margin-bottom: 12px; }
+.project-chat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; text-align: left; width: 100%; padding: 14px 8px; border-bottom: 1px solid var(--line); }
+.project-chat:hover { background: var(--tint); border-radius: 8px; }
+.project-chat strong, .project-chat small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.project-chat strong { font-size: 14px; font-weight: 550; }
+.project-chat small { color: var(--muted); font-size: 12px; align-self: center; max-width: 12rem; }
+.project-chat span { grid-column: 1/-1; overflow-wrap: anywhere; color: var(--sub); font-size: 13px; }
+.project-dialog { width: min(32rem, calc(100% - 2rem)); font-size: 14px; max-height: 90dvh; overflow: auto; }
+.project-dialog .config-fields { margin-top: 18px; }
+.project-dialog .config-fields > p { margin: 0; }
+.project-dialog button:disabled { opacity: .5; }
+.project-dialog .project-remove { color: var(--alert); margin-right: auto; padding-left: 0; }
+.project-files li { border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.project-dialog .leave-actions { flex-wrap: wrap; }
+.move-selected { margin-bottom: 14px; }
+.move-selected select, .manager-list small { max-width: 11rem; overflow-wrap: anywhere; }
+.search-dialog { width: min(39rem, calc(100% - 2rem)); }
+.search-list { margin-top: 16px; height: min(46dvh, 28rem); overflow-y: auto; }
+.message[data-search-hit] { outline: 2px solid var(--accent); outline-offset: 5px; border-radius: 8px; }
+@media (max-width: 600px) {
+  .breadcrumbs:has(.project-crumb) .workspace-link, .breadcrumbs:has(.project-crumb) .workspace-link + .slash { display: none; }
+  .project-crumb { flex: 0 1 7rem; }
+  .project-dialog { padding: 16px; }
+  .project-chat small { max-width: 7rem; }
+  .project-home h1 { font-size: 30px; }
+  .move-selected select, .manager-list small { max-width: 8rem; }
+}

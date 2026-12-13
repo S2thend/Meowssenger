@@ -8,6 +8,9 @@ export const plugins: readonly ToolPlugin[] = [
   { id: 'autoSuggest', title: 'Auto-suggest', enableLabel: 'Enable auto-suggest',
     description: 'After the second exchange, use a separate model request after each reply to suggest what to say next. The recap and suggestion appear only in the composer.',
     fields: [] },
+  { id: 'history', title: 'Chat history search', enableLabel: 'Allow the assistant to search saved chats', enabledByDefault: true,
+    description: 'On request, the model can retrieve excerpts from other chats in this project. Outside projects it can search only unfiled chats. Temporary chats have no access.',
+    fields: [] },
   amap, world, locationPlugin,
 ]
 

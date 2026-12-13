@@ -4,6 +4,8 @@ import type { useReplyAudio } from '../chat/useReplyAudio'
 import type { Suggestion } from '../chat/auto-suggest'
 import { composerAsr, useSetting, type Setting } from '../chat/settings'
 import type { useChat } from '../chat/useChat'
+import Icon from '../components/Icon'
+import type { Project } from '../chat/types'
 import MapCredit from '../components/MapCredit'
 import ChatComposer from '../components/ChatComposer'
 import VoiceCall from '../components/VoiceCall'
@@ -27,8 +29,19 @@ function ToolActivity({ label, errorLabel, children }: {
   </details>
 }
 
-export default function ChatView({ chat, model, audio, suggestion }: { suggestion: Suggestion | null; audio: ReturnType<typeof useReplyAudio>; chat: ReturnType<typeof useChat>; model: Setting<'model'> }) {
-  const { t, feedback } = useI18n()
+interface Props {
+  chat: ReturnType<typeof useChat>
+  model: Setting<'model'>
+  audio: ReturnType<typeof useReplyAudio>
+  suggestion: Suggestion | null
+  onEditProject: (project: Project) => void
+  onSearchProject: (id: string) => void
+  onSelectChat: (id: string) => void
+}
+
+export default function ChatView({ chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat }: Props) {
+  const { t, feedback, locale } = useI18n()
+  const project = chat.project
   const [draft, setDraft] = useState('')
   const legacyAsr = useSetting('asr')
   const asr = composerAsr(model.record?.value, legacyAsr.record?.value)
@@ -48,11 +61,11 @@ export default function ChatView({ chat, model, audio, suggestion }: { suggestio
   const welcome = !chat.loading && chat.messages.length === 0
 
   useEffect(() => {
-    if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight
-  }, [chat.messages])
+    if (!chat.focus && follow.current && list.current) list.current.scrollTop = list.current.scrollHeight
+  }, [chat.messages, chat.focus])
 
   function bubble(message: MessageNode, compact: boolean, showActions = true) {
-    return <MessageBubble key={message.id} message={message} compact={compact} showActions={showActions}
+    return <MessageBubble key={message.id} message={message} focused={chat.focus?.nodeId === message.id && showActions} compact={compact} showActions={showActions}
       onRead={audio.enabled && (!chat.busy || audio.playing === message.id) ? audio.read : undefined}
       playing={audio.playing === message.id} siblings={chat.siblings.get(message.parentId) ?? []}
       artifacts={artifacts} onArtifact={selectArtifact} onEdit={chat.edit} onSwitch={chat.switchBranch}
@@ -64,7 +77,16 @@ export default function ChatView({ chat, model, audio, suggestion }: { suggestio
 
   return (
     <div className="chat-workspace"><main className={'chat-view ' + (welcome ? 'empty-chat' : 'active-chat')} aria-label={t('Conversation')}>
-      {welcome && <ChatWelcome />}
+      {welcome && (project ? <div className="project-home">
+        <header>
+          <span className="project-badge"><Icon name="folder" size={25} /></span>
+          <h1>{project.name}</h1>
+          <button className="config-button" onClick={() => onEditProject(project)}><Icon name="settings" size={15} />{t('Project settings')}</button>
+        </header>
+        <p>{project.instructions || t('Add instructions or files to use across chats in this project.')}</p>
+        {!!project.files.length && <div className="project-sources">{project.files.map(({ payload }) =>
+          <span className="file-chip" key={payload.id}><Icon name="attach" size={13} /><span>{payload.name}</span></span>)}</div>}
+      </div> : <ChatWelcome />)}
       {!welcome && <div className="message-scroll" ref={list} onScroll={event => {
         const element = event.currentTarget
         follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
@@ -110,7 +132,18 @@ export default function ChatView({ chat, model, audio, suggestion }: { suggestio
             chat.send(draft, files, () => { setDraft(''); accepted() })
           }} />
       </div>
-      {welcome && <PromptSuggestions busy={chat.busy} onStart={prompt => {
+      {welcome && project && <section className="project-chats">
+        <header><h2>{t('Project chats')}</h2>
+          <button className="config-button" onClick={() => onSearchProject(project.id)}><Icon name="search" size={15} />{t('Search this project')}</button>
+        </header>
+        {chat.history.filter(item => item.projectId === project.id).map(item => (
+          <button key={item.id} className="project-chat" onClick={() => onSelectChat(item.id)}>
+            <strong>{item.name}</strong><small>{new Date(item.date).toLocaleDateString(locale)}</small>
+          </button>
+        ))}
+        {!chat.history.some(item => item.projectId === project.id) && <p>{t('Send a message above or move an existing chat here.')}</p>}
+      </section>}
+      {welcome && !project && <PromptSuggestions busy={chat.busy} onStart={prompt => {
         follow.current = true
         chat.send(prompt, [], () => {})
       }} onChoose={prompt => { setDraft(prompt); textarea.current?.focus() }} />}

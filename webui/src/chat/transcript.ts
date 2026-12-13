@@ -17,12 +17,16 @@ function source(model: ModelSettings) {
 export function recordMessage(message: Assistant | ToolResult, model: ModelSettings): Message {
   if (message.role === 'toolResult') {
     // Store image bytes alongside the result for display and backup. Replay only sends tool_output.
+    // Retrieval snippets are for this reply only. Don't copy another chat into backups or future turns.
+    const recall = ['search_chat_history', 'read_chat_history'].includes(message.toolName)
     const image = message.toolName === 'generate_image' && !message.isError && message.details?.generatedImage
     return {
       type: 'tool', created_time: message.timestamp,
       parts: [{ type: 'tool_output', payload: {
         tool_call_id: message.toolCallId, tool_name: message.toolName,
-        content: message.content, is_error: message.isError,
+        content: recall && !message.isError
+          ? [{ type: 'text', text: 'History results were available only during that reply.' }] : message.content,
+        is_error: message.isError,
         // Keep exact geometry locally and out of the model's context on replay.
         ...(message.toolName === 'plan_world_route' && message.details?.routeGeometry
           ? { routeGeometry: message.details.routeGeometry } : {}),

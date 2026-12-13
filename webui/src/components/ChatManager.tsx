@@ -17,6 +17,7 @@ export default function ChatManager({ chat, onClose }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const [incoming, setIncoming] = useState<ImportEntry[] | null>(null)
   const [selected, setSelected] = useState(() => new Set(chat.history.filter(item => item.id === chat.id).map(item => item.id)))
+  const [destination, setDestination] = useState('')
   const [format, setFormat] = useState<ExportFormat>('backup')
   const [includeFiles, setIncludeFiles] = useState(true)
   const [mode, setMode] = useState<ConflictMode>('skip')
@@ -140,7 +141,7 @@ export default function ChatManager({ chat, onClose }: Props) {
                 setStatus('')
               }} />
               <span title={item.name}>{item.name}</span>
-              {'date' in item ? <small>{new Date(item.date).toLocaleDateString(locale)}</small> : <small>
+              {'date' in item ? <small>{chat.projects.find(p => p.id === item.projectId)?.name} {new Date(item.date).toLocaleDateString(locale)}</small> : <small>
                 {t('{count} messages', { count: item.messageCount })}
                 {item.omittedCount > 0 && <em>{t('Attachment not included')}</em>}
                 {existing.has(item.id) && <em>{t('Already saved')}</em>}
@@ -165,6 +166,18 @@ export default function ChatManager({ chat, onClose }: Props) {
             }}>{t('Import selected')}</button>
           </footer>
         </> : <>
+          {!chat.temporary && !!chat.projects.length && <div className="manager-options move-selected">
+            <label className="manager-option">{t('Destination')}
+              <select value={destination} onChange={event => setDestination(event.target.value)}>
+                <option value="">{t('No project')}</option>
+                {chat.projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+              </select>
+            </label>
+            <button className="config-button" disabled={disabled || !chosen.length} onClick={() => void run(async () => {
+              await chat.move(chosen.map(item => item.id), destination || undefined)
+              reset(t('Moved {count} chats.', { count: chosen.length }))
+            })}>{t('Move selected')}</button>
+          </div>}
           <div className="manager-options">
             <label className="manager-option">{t('Format')}
               <select value={single ? format : format === 'markdown' ? format : 'zip'}
@@ -177,6 +190,8 @@ export default function ChatManager({ chat, onClose }: Props) {
             <label><input type="checkbox" checked={includeFiles} onChange={event => setIncludeFiles(event.target.checked)} />
               {t('Include attachments')}</label>
           </div>
+          {!chat.temporary && chosen.some(item => 'projectId' in item && item.projectId) &&
+            <p>{t('Chat exports exclude project folders, shared files and project instructions.')}</p>}
           {!includeFiles && <p>{t('File names remain. Attachment contents cannot be restored.')}</p>}
           {format === 'markdown' && <p>{t('Only the selected branch of each chat is included. Markdown cannot be imported.')}</p>}
           <footer>

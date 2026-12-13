@@ -34,11 +34,11 @@ test('browser settings persist per origin and work in memory when persistent sto
   for (const invalid of [0, -1, 1.5, NaN, Infinity]) {
     assert.throws(() => saveSetting('model', { ...model, maxRoundsPerReply: invalid }, first.revision), /positive whole number/)
   }
-  assert.deepEqual(readOtherTools(), { autoSuggest: { enabled: false }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false }, amap: { enabled: true, apiKey: '' } })
+  assert.deepEqual(readOtherTools(), { autoSuggest: { enabled: false }, history: { enabled: true }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false }, amap: { enabled: true, apiKey: '' } })
   const tools = saveSetting('tools', { ...readOtherTools(), location: { enabled: true } }, null)
   assert.equal(readOtherTools().location.enabled, true)
   saveSetting('tools', { amap: { enabled: true, apiKey: ' test-only ' } }, tools.revision)
-  assert.deepEqual(readOtherTools(), { autoSuggest: { enabled: false }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false }, amap: { enabled: true, apiKey: 'test-only' } })
+  assert.deepEqual(readOtherTools(), { autoSuggest: { enabled: false }, history: { enabled: true }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false }, amap: { enabled: true, apiKey: 'test-only' } })
   const list = { mcpServers: { example: { url: 'https://example.com/mcp', enabled: false } } }
   saveSetting('mcp', list, null)
   assert.deepEqual(readMcp(), list)
@@ -86,7 +86,7 @@ test('DeepSeek Official pins its endpoints and resolves voice from the saved mod
 
 test('plugin registration preserves saved configs and only exposes configured, enabled tools', async () => {
   const existing = { amap: { apiKey: 'example', enabled: true }, other: { enabled: false, host: 'example' } }
-  assert.deepEqual(withPluginDefaults(existing), { ...existing, autoSuggest: { enabled: false }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false } })
+  assert.deepEqual(withPluginDefaults(existing), { ...existing, autoSuggest: { enabled: false }, history: { enabled: true }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false } })
   assert.deepEqual(validatePluginSettings(existing).other, existing.other)
   assert.ok(plugins.some(plugin => plugin.id === 'amap' && plugin.fields.some(field => field.name === 'apiKey')))
   assert.deepEqual((await pluginTools(existing)).map(tool => tool.name), ['plan_route', 'search_places', 'convert_to_amap'])

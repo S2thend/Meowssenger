@@ -2,11 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { UploadProgress } from './upload-progress'
 import type { ReplyReader } from './useReplyAudio'
 import { streamReply } from './completions'
-import { checkHistoryStorage, deleteHistory, importHistory, listHistory, loadHistory, saveBranch, type BackupChat, type ConflictMode } from './storage'
+import {
+  chatProject, checkHistoryStorage, deleteHistory, deleteProject, importHistory, listHistory, listProjects,
+  loadHistory, moveChats, saveBranch, saveProject, type BackupChat, type ConflictMode,
+} from './storage'
 import { download, exportChats, type ExportFormat } from './chatBackup'
+import { matchingBranch } from './history-search'
 import { chatName } from './backupFormat'
 import { emptyTree, updateBranch, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
-import { errorMessage, newChatId, messageText, textParts, type AttachmentPart, type HistoryItem } from './types'
+import { errorMessage, newChatId, messageText, textParts, type AttachmentPart, type HistoryItem, type Project } from './types'
 
 type ReplyAudio = Pick<ReturnType<typeof import('./useReplyAudio').useReplyAudio>, 'onReplyStart' | 'stop'>
 const keepPlayback = new DOMException('Voice input stopped generation', 'AbortError')
@@ -16,6 +20,9 @@ export function useChat(audio: ReplyAudio) {
   const [tree, setTree] = useState(emptyTree)
   const current = useRef(tree)
   const [history, setHistory] = useState<HistoryItem[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
+  const [draftProjectId, setDraftProjectId] = useState<string>()
+  const [focus, setFocus] = useState<{ nodeId: string }>()
   const [availability, setAvailability] = useState<'checking' | 'available' | 'unavailable'>('checking')
   const [temporary, setTemporary] = useState(false)
   const previousChat = useRef<string | undefined>(undefined)
@@ -29,6 +36,10 @@ export function useChat(audio: ReplyAudio) {
   const active = useRef<AbortController | null>(null)
   const selection = useRef(0)
 
+  const item = history.find(chat => chat.id === id)
+  const projectId = temporary ? undefined : item ? item.projectId : draftProjectId
+  const project = projects.find(entry => entry.id === projectId)
+
   const index = useMemo(() => indexNodes(tree.nodes), [tree.nodes])
   const leaf = forkPoint ?? tree.leafId
   const messages = useMemo(() => pathTo(index.byId, leaf), [index, leaf])
@@ -38,9 +49,15 @@ export function useChat(audio: ReplyAudio) {
     setTree(next)
   }
 
-  const refresh = useCallback(async () => {
-    try { setHistory(await listHistory()) }
-    catch (cause) { setError(errorMessage(cause)) }
+  const refresh = useCallback(async (includeProjects = false) => {
+    try {
+      const [chats, folders] = await Promise.all([listHistory(), includeProjects ? listProjects() : undefined])
+      setHistory(chats)
+      if (folders) {
+        setProjects(folders)
+        setDraftProjectId(previous => folders.some(folder => folder.id === previous) ? previous : undefined)
+      }
+    } catch (cause) { setError(errorMessage(cause)) }
   }, [])
 
   useEffect(() => {
@@ -50,7 +67,7 @@ export function useChat(audio: ReplyAudio) {
         await checkHistoryStorage()
         if (!mounted) return
         setAvailability('available')
-        void refresh()
+        await refresh(true)
       } catch {
         if (!mounted) return
         setAvailability('unavailable')
@@ -60,6 +77,31 @@ export function useChat(audio: ReplyAudio) {
     void initialize()
     return () => { mounted = false; active.current?.abort() }
   }, [refresh])
+
+  useEffect(() => {
+    if (availability !== 'available') return
+    const sync = () => { void refresh(true) }
+    window.addEventListener('focus', sync)
+    return () => window.removeEventListener('focus', sync)
+  }, [availability, refresh])
+
+  async function updateProject(value: Project) {
+    const saved = await saveProject(value)
+    await refresh(true)
+    return saved
+  }
+
+  async function removeProject(value: Project) {
+    await deleteProject(value)
+    if (draftProjectId === value.id) setDraftProjectId(undefined)
+    await refresh(true)
+  }
+
+  async function move(ids: string[], target?: string) {
+    await moveChats(ids, target)
+    if (ids.includes(id)) setDraftProjectId(target)
+    await refresh(true)
+  }
 
   function stop() {
     audio.stop()
@@ -76,10 +118,11 @@ export function useChat(audio: ReplyAudio) {
 
   function writeBranch(leafId: string, node: MessageNode, writeNode: boolean, signal?: AbortSignal) {
     if (temporary) return updateBranch(current.current, leafId, node, writeNode)
-    return saveBranch(id, leafId, node, writeNode, signal, current.current.nodes.length === 0)
+    return saveBranch(id, leafId, node, writeNode, signal, current.current.nodes.length === 0, projectId)
   }
 
   async function generate(prompt: MessageNode, savePrompt = false, onAccepted?: () => void, callReader?: ReplyReader) {
+    setFocus(undefined)
     const reader = callReader ?? audio.onReplyStart()
     const run = new AbortController()
     setCompletedReply(null)
@@ -100,7 +143,10 @@ export function useChat(audio: ReplyAudio) {
       const report = (progress: UploadProgress | null) => {
         if (active.current === run && !run.signal.aborted) setUploadProgress(progress)
       }
-      for await (const event of streamReply(context, run.signal, !temporary, report, !!callReader)) {
+      if (projectId && !project) throw new Error('This project changed. Reopen the chat before sending.')
+      const workspace = temporary ? undefined : { chatId: id, project: project && await chatProject(id, project) }
+      run.signal.throwIfAborted()
+      for await (const event of streamReply(context, run.signal, !temporary, report, !!callReader, workspace)) {
         run.signal.throwIfAborted()
         answer = event.type === 'message' ? { ...answer, ...event.message }
           : { ...answer, parts: textParts(messageText(answer) + event.text) }
@@ -120,7 +166,10 @@ export function useChat(audio: ReplyAudio) {
       }
     } catch (cause) {
       if (run.signal.reason !== keepPlayback) reader?.cancel()
-      if (!run.signal.aborted) setError(errorMessage(cause))
+      if (!run.signal.aborted) {
+        setError(errorMessage(cause))
+        if (!temporary) void refresh(true)
+      }
     } finally {
       // A sustained interruption closes only the text stream. A later
       // explicit stop can still cancel playback via audio.stop().
@@ -173,6 +222,7 @@ export function useChat(audio: ReplyAudio) {
     const indexed = indexNodes(latest.nodes)
     const node = indexed.byId.get(nodeId)
     if (!node) return
+    setFocus(undefined)
     setForkPoint(null)
     setError('')
     const generation = ++selection.current
@@ -188,8 +238,10 @@ export function useChat(audio: ReplyAudio) {
     }
   }
 
-  async function select(chatId?: string) {
-    if (availability !== 'available' || (!temporary && chatId === id && !loading)) return
+  async function select(chatId?: string, folderId?: string, nodeId?: string) {
+    if (availability !== 'available' || (!temporary && chatId === id && !loading && !nodeId)) return
+    setFocus(undefined)
+    if (!temporary) setDraftProjectId(folderId)
     if (temporary) {
       chatId ??= previousChat.current
       setTemporary(false)
@@ -206,7 +258,10 @@ export function useChat(audio: ReplyAudio) {
     if (!chatId) return
     try {
       const saved = await loadHistory(chatId)
-      if (selection.current === generation) display(saved)
+      if (selection.current === generation) {
+        display(matchingBranch(saved, nodeId))
+        if (nodeId) setFocus({ nodeId })
+      }
     } catch (cause) {
       if (selection.current === generation) {
         setError(errorMessage(cause))
@@ -264,6 +319,7 @@ export function useChat(audio: ReplyAudio) {
   }
 
   return {
+    project, projects, updateProject, removeProject, move, focus,
     id, messages, history, completedReply, busy, uploadProgress, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,
     stopGenerating: () => stopRun(keepPlayback),
     availability, temporary, startTemporary, exportTemporary, restore, removeMany, hasContent: tree.nodes.length > 0,

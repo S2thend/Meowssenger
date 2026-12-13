@@ -4,6 +4,8 @@ import Icon from './Icon'
 
 interface Props {
   title: string
+  project?: string
+  onProject: () => void
   dark: boolean
   onTheme: () => void
   onSidebar: () => void
@@ -11,13 +13,14 @@ interface Props {
   collapsed: boolean
 }
 
-export default function AppTopNavBar({ title, dark, onTheme, onSidebar, onWorkspace, collapsed }: Props) {
+export default function AppTopNavBar({ project, onProject, title, dark, onTheme, onSidebar, onWorkspace, collapsed }: Props) {
   const { t, preference, setPreference } = useI18n()
   return (
     <header className="topbar">
       <nav className="breadcrumbs" aria-label={t('Breadcrumb')}>
         <button className={'icon-button menu-button' + (collapsed ? ' visible' : '')} aria-label={t('Open sidebar')} title={t('Open sidebar')} onClick={onSidebar}><Icon name="panel" /></button>
         <button className="workspace-link" onClick={onWorkspace}>{t('Workspace')}</button><span className="slash">/</span>
+        {project && <><button className="project-crumb" onClick={onProject} title={project}>{project}</button><span className="slash">/</span></>}
         <span className="current-page" title={title}>{title}</span>
       </nav>
       <div className="topbar-controls">

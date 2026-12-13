@@ -8,13 +8,14 @@ import ChatHistorySideBar from './components/ChatHistorySideBar'
 import AppTopNavBar from './components/AppTopNavBar'
 import { useAutoSuggest } from './chat/useAutoSuggest'
 import { useChat } from './chat/useChat'
-import type { HistoryItem } from './chat/types'
+import { HistorySearch, MoveChat, ProjectEditor } from './components/ProjectDialogs'
+import type { HistoryItem, Project } from './chat/types'
 
 import { useReplyAudio } from './chat/useReplyAudio'
 import { replyTts, useSetting } from './chat/settings'
 import { useMcpStatus } from './chat/mcp'
 
-type Destination = { mode: 'saved'; id?: string } | { mode: 'temporary' }
+type Destination = { mode: 'saved'; id?: string; projectId?: string; nodeId?: string } | { mode: 'temporary' }
 
 export default function App() {
   const { t } = useI18n()
@@ -26,6 +27,9 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
   const [managing, setManaging] = useState(false)
+  const [editing, setEditing] = useState<{ project?: Project }>()
+  const [searching, setSearching] = useState<{ within?: string }>()
+  const [moving, setMoving] = useState<HistoryItem>()
   const [chatToDelete, setChatToDelete] = useState<HistoryItem | null>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
@@ -65,15 +69,26 @@ export default function App() {
     if (chatToDelete) deleteDialog.current?.showModal()
   }, [chatToDelete])
 
+  useEffect(() => {
+    if (chat.availability !== 'available' || chat.temporary) return
+    function find(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      setSearching({ within: chat.project?.id })
+    }
+    window.addEventListener('keydown', find)
+    return () => window.removeEventListener('keydown', find)
+  }, [chat.availability, chat.temporary, chat.project?.id])
+
   function closeDrawer() { drawer.current?.close() }
   function openChat(target: Destination) {
     if (target.mode === 'temporary') chat.startTemporary()
-    else void chat.select(target.id)
+    else void chat.select(target.id, target.projectId, target.nodeId)
     setSettings(false)
     closeDrawer()
   }
   function requestChat(target: Destination) {
-    const sameChat = target.mode === 'saved' && target.id === chat.id
+    const sameChat = target.mode === 'saved' && target.id === chat.id && !target.nodeId
     if ((chat.busy || chat.needsExport) && !sameChat) {
       destination.current = target
       leaveDialog.current?.showModal()
@@ -81,7 +96,12 @@ export default function App() {
     }
     openChat(target)
   }
+  function editProject(project?: Project) { closeDrawer(); setEditing({ project }) }
+  function search(within?: string) { closeDrawer(); setSearching({ within }) }
+  function openProject(projectId: string) { requestChat({ mode: 'saved', projectId }) }
   const sidebar = {
+    project: chat.project, projects: chat.projects, onProject: openProject, onEditProject: editProject,
+    onSearch: () => search(chat.project?.id), onMove: (item: HistoryItem) => { closeDrawer(); setMoving(item) },
     mcpStatus: mcp.label, history: chat.history, current: chat.id, settings,
     savedChatsAvailable: chat.availability === 'available', temporary: chat.temporary,
     onNew: () => requestChat({ mode: 'saved' }),
@@ -129,10 +149,15 @@ export default function App() {
           }}>{chat.temporary ? t('Leave chat') : chat.busy ? t('Stop and switch') : t('Switch chats')}</button>
         </div>
       </dialog>
+      {editing && <ProjectEditor chat={chat} project={editing.project} onClose={() => setEditing(undefined)} onCreate={openProject} />}
+      {moving && <MoveChat chat={chat} item={moving} onClose={() => setMoving(undefined)} />}
+      {searching && <HistorySearch chat={chat} within={searching.within} onClose={() => setSearching(undefined)}
+        onSelect={hit => { setSearching(undefined); requestChat({ mode: 'saved', id: hit.id, nodeId: hit.nodeId }) }} />}
       {managing && <ChatManager chat={chat} onClose={() => setManaging(false)} />}
       <div className="workspace-main">
         <AppTopNavBar title={title} dark={dark} onTheme={() => setDark(!dark)} collapsed={collapsed}
-          onWorkspace={() => setSettings(false)} onSidebar={() => {
+          project={!settings ? chat.project?.name : undefined} onProject={() => { if (chat.project) openProject(chat.project.id) }}
+          onWorkspace={() => settings ? setSettings(false) : chat.project && sidebar.onNew()} onSidebar={() => {
             if (window.matchMedia('(max-width: 760px)').matches) setDrawerOpen(true)
             else setCollapsed(false)
           }} />
@@ -140,7 +165,8 @@ export default function App() {
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
           <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
-        {settings ? <SettingsView tools={tools} mcp={mcp} model={model} /> : <ChatView suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
+        {settings ? <SettingsView tools={tools} mcp={mcp} model={model} /> : <ChatView onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
+          suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
     </div>
   )

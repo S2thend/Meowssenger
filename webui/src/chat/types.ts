@@ -48,7 +48,16 @@ export interface Conversation {
   messages: LegacyMessage[]
 }
 
+export interface Project {
+  id: string
+  name: string
+  instructions: string
+  files: AttachmentPart[]
+  revision: number
+}
+
 export interface HistoryItem {
+  projectId?: string
   id: string
   name: string
   date: number

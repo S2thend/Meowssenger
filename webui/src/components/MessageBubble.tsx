@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/useI18n'
-import { memo, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
@@ -91,6 +91,7 @@ const MessageContent = memo(function MessageContent({ message, artifacts, onArti
 interface Props extends ArtifactActions {
   onRead?: (message: MessageNode) => void
   playing: boolean
+  focused?: boolean
   compact?: boolean
   showActions?: boolean
   message: MessageNode
@@ -100,9 +101,13 @@ interface Props extends ArtifactActions {
   onSwitch: (id: string) => void
 }
 
-export default function MessageBubble({ message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact, compact, showActions = true }: Props) {
+export default function MessageBubble({ focused, message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact, compact, showActions = true }: Props) {
   const { t, locale } = useI18n()
   const [draft, setDraft] = useState<string | null>(null)
+  const article = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (focused) article.current?.scrollIntoView({ block: 'center' })
+  }, [focused])
   const timestamp = new Date(message.created_time)
   const user = message.type === 'user'
   const image = message.type === 'tool' && message.parts.some(part => part.type === 'attachment' && part.payload.mime.startsWith('image/'))
@@ -123,7 +128,7 @@ export default function MessageBubble({ message, onRead, playing, siblings, onEd
   </div>
   if (compact && !message.parts.length) return versions || null
   return (
-    <article className={compact ? 'compact-message' : user ? 'message user' : 'message assistant'}>
+    <article ref={article} data-search-hit={focused || undefined} className={compact ? 'compact-message' : user ? 'message user' : 'message assistant'}>
       {!compact && <header className="message-byline">
         {message.type === 'bot' && <span className="small-cat"><Icon name="cat" size={17} /></span>}
         <strong>{user ? t('You') : image ? t('Generated image') : message.type === 'tool' ? t('Tool') : t('Huajuan')}</strong>

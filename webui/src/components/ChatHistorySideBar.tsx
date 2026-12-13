@@ -1,10 +1,17 @@
+import { useState } from 'react'
 import { useI18n } from '../i18n/useI18n'
-import type { HistoryItem } from '../chat/types'
+import type { HistoryItem, Project } from '../chat/types'
 import Icon from './Icon'
 
 interface Props {
   mcpStatus: string
   history: HistoryItem[]
+  projects: Project[]
+  project?: Project
+  onProject: (id: string) => void
+  onEditProject: (project?: Project) => void
+  onSearch: () => void
+  onMove: (item: HistoryItem) => void
   current: string
   settings: boolean
   savedChatsAvailable: boolean
@@ -18,8 +25,30 @@ interface Props {
   onCollapse: () => void
 }
 
-export default function ChatHistorySideBar({ mcpStatus, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onManage, onSettings, onCollapse }: Props) {
+export default function ChatHistorySideBar({ projects, project, onProject, onEditProject, onSearch, onMove, mcpStatus, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onManage, onSettings, onCollapse }: Props) {
   const { t } = useI18n()
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const groups = new Map<string | undefined, HistoryItem[]>()
+  for (const chat of history) {
+    const items = groups.get(chat.projectId) ?? []
+    items.push(chat)
+    groups.set(chat.projectId, items)
+  }
+  const unfiled = groups.get(undefined) ?? []
+  function chats(items: HistoryItem[]) {
+    return <ul>{items.map(chat => (
+      <li key={chat.id} className={chat.id === current && !settings ? 'selected' : ''}>
+        <button className="history-link" onClick={() => onSelect(chat.id)} title={chat.name}
+          aria-current={chat.id === current && !settings ? 'page' : undefined}>
+          <Icon name="chat" size={15} /><span>{chat.name}</span>
+        </button>
+        {projects.length > 0 && <button className="icon-button remove-chat" title={t('Move chat')} aria-label={t('Move {name}', { name: chat.name })}
+          onClick={() => onMove(chat)}><Icon name="move" size={15} /></button>}
+        <button className="icon-button remove-chat" title={t('Delete Chat')} aria-label={t('Delete {name}', { name: chat.name })}
+          onClick={() => onRemove(chat)}><Icon name="trash" size={15} /></button>
+      </li>
+    ))}</ul>
+  }
   return (
     <aside className="sidebar" aria-label={t('Sidebar')}>
       <header className="brand-row">
@@ -30,21 +59,37 @@ export default function ChatHistorySideBar({ mcpStatus, history, current, settin
       {savedChatsAvailable && <button className="new-chat" onClick={onNew}><Icon name="new" />{temporary ? t('Back to saved chats') : t('New chat')}</button>}
       {savedChatsAvailable && !temporary && <button className="temporary-link" onClick={onTemporary}>{t('Temporary chat')}</button>}
       {savedChatsAvailable && !temporary && <section className="history-section" aria-label={t('Chat history')}>
+        <button className="settings-link search-link" onClick={onSearch}><Icon name="search" size={16} />{t('Search chats')}</button>
         <div className="history-heading">
+          <h2>{t('Projects')}</h2>
+          <button onClick={() => onEditProject()}><Icon name="new" size={15} />{t('New project')}</button>
+        </div>
+        {projects.map(folder => {
+          const items = groups.get(folder.id) ?? []
+          const active = project?.id === folder.id && !settings
+          const open = expanded[folder.id] ?? active
+          return <div key={folder.id} className="project-group">
+            <div className={'project-row' + (active ? ' selected' : '')}>
+              <button className="icon-button" aria-label={t('Toggle {name}', { name: folder.name })} aria-expanded={open}
+                disabled={!items.length} onClick={() => setExpanded({ ...expanded, [folder.id]: !open })}><Icon name="right" size={13} /></button>
+              <button className="history-link" title={folder.name} onClick={() => {
+                setExpanded({ ...expanded, [folder.id]: true })
+                onProject(folder.id)
+              }}><Icon name="folder" size={16} /><span>{folder.name}</span><small>{items.length}</small></button>
+              {active && <button className="icon-button" aria-label={t('New chat in {name}', { name: folder.name })}
+                title={t('New chat in {name}', { name: folder.name })} onClick={() => onProject(folder.id)}><Icon name="new" size={16} /></button>}
+              <button className="icon-button" aria-label={t('Edit {name}', { name: folder.name })} title={t('Project settings')}
+                onClick={() => onEditProject(folder)}><Icon name="pen" size={14} /></button>
+            </div>
+            {open && !!items.length && chats(items)}
+          </div>
+        })}
+        <div className="history-heading recent-heading">
           <h2>{t('Recent chats')}</h2>
           <button onClick={onManage} aria-label={t('Manage chats')}>{t('Manage')}</button>
         </div>
-        {history.length === 0 && <p className="history-empty"><Icon name="history" size={16} />{t('No conversations yet')}</p>}
-        <ul>{history.map(chat => (
-          <li key={chat.id} className={chat.id === current && !settings ? 'selected' : ''}>
-            <button className="history-link" onClick={() => onSelect(chat.id)} title={chat.name}
-              aria-current={chat.id === current && !settings ? 'page' : undefined}>
-              <Icon name="chat" size={15} /><span>{chat.name}</span>
-            </button>
-            <button className="icon-button remove-chat" title={t('Delete Chat')} aria-label={t('Delete {name}', { name: chat.name })}
-              onClick={() => onRemove(chat)}><Icon name="trash" size={15} /></button>
-          </li>
-        ))}</ul>
+        {unfiled.length === 0 && <p className="history-empty"><Icon name="history" size={16} />{history.length ? t('No unfiled chats') : t('No conversations yet')}</p>}
+        {chats(unfiled)}
       </section>}
       <footer className="side-footer">
         <button className={'settings-link' + (settings ? ' selected' : '')} onClick={onSettings}><Icon name="settings" />{t('Settings')}</button>

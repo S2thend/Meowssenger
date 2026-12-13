@@ -43,6 +43,14 @@ In **Settings → MCP servers**, add a Streamable HTTP or SSE endpoint, or paste
 
 Model and voice settings, API keys and MCP configuration are stored in this site's localStorage. If the browser refuses persistent storage, the settings remain usable for the current tab. Clearing site data clears saved settings. Chat history and attachments use IndexedDB.
 
+## Projects and history search
+
+Choose **New project** in the sidebar. Add optional instructions and files, then send a message on the project page to start a chat. Use the project name in the top bar to return. Move chats individually or in bulk under **Manage**. Deleting a project removes its instructions and shared files and returns its conversations and branches to **Recent chats**.
+
+Use **Search chats** or `Ctrl / Cmd + K` to find titles and messages locally. Choose all chats, unfiled chats or one project. Select a match to open its branch and highlight the message.
+
+A tool-capable model can search other chats in the same project on request, or only unfiled chats outside projects. Temporary chats have no history tools. Disable this default under **Settings → Other tools → Chat history search**. Matching excerpts and requested pages of conversation text go to the model. The tools exclude attachments, reasoning and tool outputs. Raw retrieval results expire after the reply, though quotations in the answer remain. Each project chat request includes its shared files and instructions, which can increase costs. Chat backups exclude project membership, shared files and project instructions.
+
 ## Chat backups
 
 Use **Recent chats → Manage** to select chats, export them or import JSON and ZIP backups. A single chat defaults to a self-contained JSON file. ZIP backups contain `manifest.json`, one JSON file per chat in `conversations/`, and SHA-256-addressed files in `attachments/`. Both preserve all branches. Clear **Include attachments** to keep only file metadata. Markdown exports cover the active branch and are for reading only.
