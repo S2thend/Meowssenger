@@ -13,6 +13,7 @@ export interface CallPlayback {
 export interface ReplyReader {
   update: (message: MessageNode) => void
   finish: (message: MessageNode) => void
+  finishInput: () => void
   discard: () => void
   cancel: () => void
 }
@@ -134,6 +135,7 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
     }
     return {
       update,
+      finishInput() { stream?.finishInput() },
       finish(message: MessageNode) {
         finalMessage = message
         if (useHttp) void readFull(message)

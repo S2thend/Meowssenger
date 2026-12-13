@@ -7,6 +7,8 @@ import { spokenText } from '../chat/tts'
 import type { useChat } from '../chat/useChat'
 import type { useReplyAudio } from '../chat/useReplyAudio'
 import { startVoiceCall, type CallState } from '../chat/voice-call'
+import { reviewVoice } from '../chat/voice-review.js'
+import InterruptOptionsFields from './InterruptOptions'
 import Icon from './Icon'
 import './VoiceCall.css'
 
@@ -55,8 +57,11 @@ export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props)
       setSetup(t('Enable Voice input and Read aloud in Settings → Model API, then save your settings.'))
       return
     }
+    let model, preferences
     try {
-      const model = validateModel(readModel())
+      const saved = readModel()
+      model = validateModel(saved)
+      preferences = saved.speech
       for (const url of [asr.endpoint, model.baseUrl]) {
         preconnect(new URL(url).origin, { crossOrigin: 'anonymous' })
       }
@@ -71,12 +76,21 @@ export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props)
         onSend()
         return latest.current.send(text, [], accepted, reader)
       },
+      stopGenerating: () => latest.current.stopGenerating(),
       interrupt: () => latest.current.stop(),
-    })
+      replyPreview: () => {
+        const last = latest.current.messages.at(-1)
+        return last ? spokenText(last) : ''
+      },
+      review: (input, signal) => reviewVoice(model, input, signal),
+    }, preferences)
   }
 
   useEffect(() => {
-    if (state?.phase === 'replying' && !chat.busy && !audio.playing) session.current?.replyEnded()
+    if (state?.phase === 'replying' && !chat.busy && !audio.playing) {
+      const last = latest.current.messages.at(-1)
+      session.current?.replyEnded(last ? spokenText(last) : '')
+    }
   }, [state?.phase, chat.busy, audio.playing])
 
   useEffect(() => {
@@ -103,6 +117,9 @@ export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props)
   const speaking = state?.phase === 'speaking'
   const error = state?.phase === 'error'
   const status = error ? t('Call ended') : state?.phase === 'connecting' ? t('Waiting for microphone…')
+    : state?.reviewing === 'checking' ? t('Checking interruption…')
+    : state?.reviewing === 'waiting' ? t('Listening for more…')
+    : state?.hearing ? t('Hearing you…')
     : replying ? (state.latency ? t('Huajuan is speaking') : t('Thinking…'))
     : state?.muted ? t('Microphone muted') : speaking ? t('Hearing you…')
     : state?.phase === 'transcribing' ? t('Transcribing…') : t('Listening')
@@ -134,12 +151,17 @@ export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props)
         </div>
         {latency && <details className="call-timing">
           <summary>{t('Estimated time to first audio · {ms} ms', { ms: latency.total })}</summary>
-          {t('Pause {vad} · Transcription {asr} · First text {model} · Audio {tts} ms', latency)}
+          {t('Pause {vad} · Transcription {asr} · Review {review} · First text {model} · Audio {tts} ms', latency)}
         </details>}
         {!error && <div className="call-options">
           <label><input type="checkbox" checked={state.bargeIn} onChange={e => session.current?.setBargeIn(e.target.checked)} />{t('Interrupt by speaking')}</label>
           <label><input type="checkbox" checked={state.longPause} onChange={e => session.current?.setLongPause(e.target.checked)} />{t('Allow longer pauses')}</label>
         </div>}
+        {!error && state.bargeIn && <details className="call-experiments">
+          <summary>{t('Smart interruption (experimental)')}</summary>
+          <p>{t('Changes apply to this call. Save defaults in Settings → Model API.')}</p>
+          <InterruptOptionsFields value={state} change={(key, enabled) => session.current?.setExperiment(key, enabled)} />
+        </details>}
         <div className="call-controls">
           {!error && <button type="button" disabled={state.phase === 'connecting'} aria-pressed={state.muted}
             onClick={() => session.current?.mute()}>

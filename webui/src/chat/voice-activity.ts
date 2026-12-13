@@ -45,11 +45,12 @@ export function createVoiceDetector() {
   let length = 0
   const recent: boolean[] = []
   let silence = 0
+  let continuous = 0
   let speaking = false
 
   function reset() {
     blocks = []
-    length = silence = recent.length = 0
+    length = silence = continuous = recent.length = 0
     speaking = false
   }
 
@@ -69,9 +70,12 @@ export function createVoiceDetector() {
     blocks.push(count === buffer.byteLength / 2 ? buffer : buffer.slice(0, count * 2))
     length += count
 
+    const strong = volume >= (interrupting ? Math.max(0.012, noise * 3.5) : Math.max(0.009, noise * 3))
+    const voiced = strong || (volume >= Math.max(0.0025, noise * 2) && hasPitch(samples))
+    // The onset window tolerates gaps. Count only consecutive voiced samples
+    // for lowering playback, excluding pre-roll and end-of-turn silence.
+    continuous = voiced ? continuous + count : 0
     if (!speaking) {
-      const strong = volume >= (interrupting ? Math.max(0.012, noise * 3.5) : Math.max(0.009, noise * 3))
-      const voiced = strong || (volume >= Math.max(0.0025, noise * 2) && hasPitch(samples))
       if (!voiced) noise += (Math.min(volume, 0.025) - noise) * 0.08
       // Three frames in a five-frame window allow gaps within one syllable.
       recent.push(voiced)
@@ -89,6 +93,7 @@ export function createVoiceDetector() {
   return {
     push, reset, finish,
     get speaking() { return speaking },
-    get candidate() { return recent.slice(-3).filter(Boolean).length >= 2 },
+    get continuousMs() { return continuous * 1000 / rate },
+    get silenceMs() { return silence * 1000 / rate },
   }
 }

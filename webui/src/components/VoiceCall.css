@@ -34,6 +34,14 @@
 .call-options { flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 14px 0; color: var(--sub); font-size: 13px; }
 .call-options label { cursor: pointer; gap: 6px; }
 .call-options input { accent-color: var(--accent); width: 15px; height: 15px; }
+.call-experiments { margin: 0 0 12px; font-size: 13px; color: var(--sub); }
+.call-experiments summary { cursor: pointer; color: var(--accent); }
+.call-experiments[open] { text-align: left; background: var(--rail); border-radius: 14px; padding: 12px; }
+.call-experiments > p { margin: 6px 0 12px; }
+.call-experiments .config-fields { gap: 6px; }
+.call-experiments .config-fields p { margin: 0 0 5px 24px; font-size: 12px; }
+.call-dialog:has(.call-experiments[open]) .call-orb { display: none; }
+.call-dialog:has(.call-experiments[open]) .call-center { padding-top: 12px; }
 .call-controls { border-top: 1px solid var(--line); padding-top: 18px; justify-content: space-evenly; }
 .call-controls button { display: grid; justify-items: center; gap: 7px; flex: 1; font-size: 13px; }
 .call-controls span { display: grid; place-items: center; background: var(--tint); width: 50px; height: 50px; border-radius: 50%; }

@@ -84,6 +84,8 @@ export interface SpeechSettings {
   tts: { endpoint: string; apiKey: string }
   voice: 'stella' | 'tide'
   autoRead: boolean
+  acousticInterrupt?: boolean
+  reviewInterrupt?: boolean
 }
 export function speechPreferences(model: ModelSettings | undefined, legacy?: AsrSettings): SpeechSettings {
   return model?.speech ?? {

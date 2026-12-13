@@ -147,6 +147,11 @@ export function streamSpeech(url: string, key: string, ctx: AudioContext, signal
   signal.addEventListener('abort', cancel, { once: true })
   return {
     cancel,
+    finishInput() {
+      if (closed || signal.aborted || final) return
+      final = true
+      flush()
+    },
     preconnect: () => pump(true),
     update(raw: string, complete: boolean) {
       if (closed || signal.aborted || final) return

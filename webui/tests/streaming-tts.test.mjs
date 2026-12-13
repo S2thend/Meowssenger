@@ -72,6 +72,28 @@ test('an unused call socket closes on cancellation before the connection opens',
   assert.deepEqual(sockets[0].events, [])
 })
 
+test('stopping text input drains scheduled and in-flight audio until explicitly interrupted', t => {
+  const { stream, sockets, sources, done, controller } = fixture(t, { output: {}, onAudio() {} })
+  stream.update('already spoken', false)
+  const socket = sockets[0]
+  socket.open()
+  const data = new Int16Array([100, 200]).buffer
+  socket.onmessage({ data })
+  stream.finishInput()
+  stream.finishInput()
+  stream.update('already spoken and more', false)
+  assert.deepEqual(socket.events, [{ event: 'text', text: 'already spoken' }, { event: 'finish_text' }])
+  socket.onmessage({ data })
+  socket.finish()
+  assert.equal(sources.length, 2)
+  assert.ok(sources.every(source => !source.stop.mock.callCount()))
+  assert.equal(done.mock.callCount(), 0)
+  sources[0].onended()
+  controller.abort()
+  assert.equal(sources[1].stop.mock.callCount(), 1)
+  assert.equal(done.mock.callCount(), 1)
+})
+
 test('speaks incremental visible text before finish and drains scheduled PCM in order', t => {
   const { sockets, sources, done, stream } = fixture(t)
   stream.update('<thi', false)

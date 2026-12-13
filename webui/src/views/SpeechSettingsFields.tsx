@@ -1,3 +1,4 @@
+import InterruptOptionsFields from '../components/InterruptOptions'
 import { useI18n } from '../i18n/useI18n'
 import type { SpeechMode, SpeechSettings } from '../chat/settings'
 import { isDeepSeekAsr } from '../chat/deepseek-asr'
@@ -49,6 +50,10 @@ export default function SpeechSettingsFields({ value, official, onChange }: Prop
           <label className="voice-option"><input type="checkbox" checked={value.autoRead} onChange={e => update({ autoRead: e.target.checked })} />{t('Automatically read replies aloud')} </label>
         </>}
       </div>
+    </section>
+    <section className="settings-card" aria-labelledby="interrupt-heading">
+      <h2 id="interrupt-heading">{t('Smart interruption (experimental)')}</h2>
+      <InterruptOptionsFields value={value} change={(key, enabled) => update({ [key]: enabled })} />
     </section>
   </>
 }

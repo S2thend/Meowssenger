@@ -9,6 +9,7 @@ import { emptyTree, updateBranch, indexNodes, newNode, openBranch, pathTo, type 
 import { errorMessage, newChatId, messageText, textParts, type AttachmentPart, type HistoryItem } from './types'
 
 type ReplyAudio = Pick<ReturnType<typeof import('./useReplyAudio').useReplyAudio>, 'onReplyStart' | 'stop'>
+const keepPlayback = new DOMException('Voice input stopped generation', 'AbortError')
 
 export function useChat(audio: ReplyAudio) {
   const [id, setId] = useState(newChatId)
@@ -62,7 +63,11 @@ export function useChat(audio: ReplyAudio) {
 
   function stop() {
     audio.stop()
-    active.current?.abort()
+    stopRun()
+  }
+
+  function stopRun(reason?: DOMException) {
+    active.current?.abort(reason)
     active.current = null
     setUploadProgress(null)
     setForkPoint(null)
@@ -114,9 +119,12 @@ export function useChat(audio: ReplyAudio) {
         }
       }
     } catch (cause) {
-      reader?.cancel()
+      if (run.signal.reason !== keepPlayback) reader?.cancel()
       if (!run.signal.aborted) setError(errorMessage(cause))
     } finally {
+      // A sustained interruption closes only the text stream. A later
+      // explicit stop can still cancel playback via audio.stop().
+      if (run.signal.reason === keepPlayback) reader?.finishInput()
       run.abort()
       if (active.current === run) {
         active.current = null
@@ -257,6 +265,7 @@ export function useChat(audio: ReplyAudio) {
 
   return {
     id, messages, history, completedReply, busy, uploadProgress, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,
+    stopGenerating: () => stopRun(keepPlayback),
     availability, temporary, startTemporary, exportTemporary, restore, removeMany, hasContent: tree.nodes.length > 0,
     needsExport: temporary && tree.nodes.length > 0 && tree !== exportedTree,
     fork, forkPoint: busy ? null : forkPoint, cancelFork: () => setForkPoint(null), siblings: index.children, switchBranch,
