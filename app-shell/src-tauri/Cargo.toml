@@ -3,6 +3,7 @@ name = "meowssenger"
 version = "0.1.0"
 description = "喵呜传书 AI 聊天客户端"
 edition = "2021"
+license = "Apache-2.0"
 publish = false
 
 [lib]

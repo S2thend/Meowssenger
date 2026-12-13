@@ -24,6 +24,17 @@ export default defineConfig({
   },
   plugins: [
     {
+      name: 'distribution-notices',
+      generateBundle() {
+        for (const [fileName, file] of Object.entries({
+          'LICENSE.txt': '../LICENSE', 'NOTICE.txt': '../NOTICE',
+          'pi-LICENSE.txt': 'src/chat/pi/LICENSE', 'pi-NOTICE.md': 'src/chat/pi/NOTICE.md',
+        })) {
+          this.emitFile({ type: 'asset', fileName, source: readFileSync(new URL(file, import.meta.url)) })
+        }
+      },
+    },
+    {
       name: 'pdf-thumbnail-assets',
       configureServer(server) {
         server.middlewares.use((req, res, next) => {

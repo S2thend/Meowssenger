@@ -130,4 +130,6 @@ MCP 设置页默认显示跨域访问提醒。Android 或 Tauri 等宿主可以�
 
 访客打开网页后，进入 **设置 → 模型 API** 填写自己的密钥即可聊天。模型密钥由访客的浏览器保存。使用独立模型服务或 MCP 服务时，服务端需要允许 Pages 站点的 HTTPS 来源跨域访问。
 
-项目许可见 [LICENSE](LICENSE)。浏览器端使用的 Pi 组件另有[来源及许可说明](webui/src/chat/pi/NOTICE.md)。
+## 开源许可
+
+喵呜传书采用 [Apache License 2.0](LICENSE)，版权信息见 [NOTICE](NOTICE)。第三方组件保留各自的许可，浏览器端的 [Pi 组件](webui/src/chat/pi/NOTICE.md) 使用 MIT 许可证。

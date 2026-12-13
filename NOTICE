@@ -1,0 +1,6 @@
+Meowssenger
+Copyright 2025 Borui Cai
+
+The browser client includes code from Pi distributed under the MIT License.
+See webui/src/chat/pi/NOTICE.md and webui/src/chat/pi/LICENSE in the source
+tree or pi-NOTICE.md and pi-LICENSE.txt in the built web client.
