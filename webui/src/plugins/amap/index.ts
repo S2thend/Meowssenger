@@ -2,10 +2,11 @@ import type { ToolPlugin } from '../types'
 
 export const amap: ToolPlugin = {
   id: 'amap',
+  enabledByDefault: true,
   title: 'Amap places and directions',
-  description: 'Find restaurants, attractions, hotels, shops and more, or compare routes. Specify a city or landmark. Enable Current location to send your position to Amap and the model for nearby searches.',
+  description: 'Mainland China. Enabled by default. Add an Amap Web Service key for place searches and route planning. Map previews with verified coordinates work without a key. Current location is optional.',
   enableLabel: 'Enable place search and route planning',
-  fields: [{ name: 'apiKey', type: 'password', label: 'Amap Web Service API key', requiredMessage: 'Enter an Amap Web Service API key.' }],
+  fields: [{ name: 'apiKey', type: 'password', label: 'Amap Web Service API key', requiredForTools: true }],
   test: {
     label: 'Test place search',
     async run(config, signal) {

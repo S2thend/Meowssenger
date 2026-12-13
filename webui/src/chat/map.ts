@@ -175,6 +175,21 @@ export function resolveMap(value: unknown, sources: MapSources): MapContent {
   return { markers: pins, coordinateSystem, routes: tracks, sources: [...used] }
 }
 
+export function mapToolInstructions(tools: { name: string }[]) {
+  const names = new Set(tools.map(tool => tool.name))
+  const mainland = names.has('plan_route')
+  const world = names.has('plan_world_route')
+  if (!mainland && !world) return ''
+  return '\nFor requested place searches and directions, choose tools by the actual places and route endpoints in the question and conversation, regardless of language or UI locale. ' +
+    'Ask for the city only if ambiguous. Never ask the user to choose a provider. ' +
+    (names.has('get_current_location') ? 'For an unspecified “near me” request, use get_current_location first to identify the region. ' : '') +
+    (mainland ? 'Mainland China: use search_places and plan_route (Amap, GCJ-02). ' :
+      'Mainland China: Amap lookup is unavailable. Only preview verified GCJ-02 coordinates. ') +
+    (world ? 'Everywhere else, including Hong Kong, Macao and Taiwan: use search_world_places and plan_world_route (WGS84). ' :
+      'Outside mainland China live lookup is unavailable. Only preview verified WGS84 coordinates. ') +
+    'Keep regions and coordinate systems separate. Never send a lookup to the other region as a fallback.'
+}
+
 export const mapInstructions = ' For map requests, nearby recommendations or route comparisons, create or update a type map artifact when coordinates are available. Choose automatically, never ask for a map provider or key. Use only confirmed coordinates or result refs. ' +
   'Mainland China GCJ-02 → Amap, up to 10 markers (ref = search_places id), combined external link and individual previews. Routes switch one at a time by 1-based from/to marker numbers and mode. Use amap_route for a single route with driving via points. ' +
   'Elsewhere WGS84 → world map, up to 50 markers and 12 simultaneous routes. Use markers [{ref}] from search_world_places or {name,lng,lat}. Each route needs name plus plan_world_route ref or a verified path of [lng,lat] pairs. If geometry is unavailable show pins only. Never invent tracks, times or coordinates. Optional group labels filter days, detail shows notes, current marks a verified user position.'

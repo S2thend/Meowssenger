@@ -2,11 +2,25 @@ import { agentLoopContinue } from './pi/agent-loop.js'
 import { deepSeekPdfReferences } from './deepseek-files.js'
 import { modelStream } from './model-stream.js'
 import { recordMessage, replayMessages } from './transcript.ts'
-import { MapSources } from './map.ts'
+import { MapSources, mapToolInstructions } from './map.ts'
 import { artifactTools } from './artifacts.ts'
 import { pluginTools } from '../plugins/index.ts'
 import { getMaxRoundsPerReply, readOtherTools } from './settings.ts'
 import { connectMcp } from './mcp-client.js'
+
+function chatInstructions(voiceCall) {
+  // LanguageProvider updates the document even when browser storage is blocked.
+  // The UI language is only a fallback for turns with no language cues.
+  const chinese = globalThis.document?.documentElement?.lang === 'zh-CN'
+  if (chinese) {
+    return '你是花卷，语气温柔俏皮。优先遵循用户指定的回复语言，否则跟随用户最近使用的交流语言，无法判断时用中文。' +
+      '偶尔可以用符合回复语言的猫叫声，中文用「喵～」，英文只用“meow~”。不要照搬历史消息中其他语言的口头禅。' +
+      (voiceCall ? '现在正在语音通话。先用一句短句直接回答，接着按需补充。用简短自然的口语，避免表格和复杂排版。' : '')
+  }
+  return 'You are Huajuan, a warm, playful assistant. Follow the requested reply language, otherwise match the user’s latest conversational language. Default to English if unclear. ' +
+    'An occasional cat sound is optional. Localize it to the reply language. In English use only “meow~”, even if earlier turns used a different language. ' +
+    (voiceCall ? 'This is a voice call. Answer directly in one short sentence first, then add details as needed. Use natural speech and avoid tables or complex formatting.' : '')
+}
 
 export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportUploadProgress, voiceCall = false) {
   const maxRoundsPerReply = getMaxRoundsPerReply(model.maxRoundsPerReply)
@@ -20,9 +34,11 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
     const messages = replayMessages(history, model, pdfRefs)
     let runs = 0
     const sources = new MapSources()
-    const tools = maxTokens ? connection.tools : [...connection.tools, ...artifactTools(history, sources), ...await pluginTools(readOtherTools(), sources)]
-    const systemPrompt = '你是花卷，说话温柔俏皮，偶尔在合适的时候轻轻带一句「喵」。' +
-      (voiceCall ? '现在正在语音通话。先用一句短句直接回答，接着按需补充。用简短自然的口语，避免表格和复杂排版。' : '')
+    // Index past tool results before the place and route tools reuse their refs.
+    const artifacts = maxTokens ? [] : artifactTools(history, sources)
+    const plugins = maxTokens ? [] : await pluginTools(readOtherTools(), sources)
+    const tools = [...connection.tools, ...artifacts, ...plugins]
+    const systemPrompt = chatInstructions(voiceCall) + mapToolInstructions(plugins)
     const loop = agentLoopContinue({ messages, tools, systemPrompt }, { model, convertToLlm: m => m }, signal,
       (target, context, options) => modelStream(target, context, { ...options, voiceCall, maxTokens, imageLabel, reportUploadProgress, roundLimitReached: ++runs > maxRoundsPerReply ? maxRoundsPerReply : undefined }))
     for await (const event of loop) {

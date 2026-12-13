@@ -58,7 +58,19 @@ export function readMcp(): McpSettings {
 }
 export function readOtherTools(): PluginSettings {
   const raw = stored(key('tools'))
-  return withPluginDefaults(raw ? JSON.parse(raw) : {})
+  if (!raw) return withPluginDefaults({})
+  const saved = JSON.parse(raw)
+  if (saved.version === 2) return withPluginDefaults(saved.plugins)
+  // The old form saved every plugin, even untouched disabled defaults.
+  // Only migrate empty map entries in those full records. Keep configured
+  // providers and all explicit opt-outs saved under the new defaults.
+  if (saved.autoSuggest && saved.location && saved.amap) {
+    for (const id of ['amap', 'world']) {
+      const config = saved[id]
+      if (config?.enabled === false && config.apiKey === '' && !config.motisUrl) config.enabled = true
+    }
+  }
+  return withPluginDefaults(saved)
 }
 export function readAsr(): AsrSettings {
   const raw = stored(key('asr'))
@@ -192,7 +204,7 @@ export function saveSetting<S extends Section>(section: S, input: Sections[S], e
   }
   const value = validators[section](input)
   const name = key(section)
-  const serialized = JSON.stringify(value)
+  const serialized = JSON.stringify(section === 'tools' ? { version: 2, plugins: value } : value)
   try {
     localStorage.setItem(name, serialized)
     tabSettings.delete(name)

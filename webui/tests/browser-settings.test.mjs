@@ -34,10 +34,11 @@ test('browser settings persist per origin and work in memory when persistent sto
   for (const invalid of [0, -1, 1.5, NaN, Infinity]) {
     assert.throws(() => saveSetting('model', { ...model, maxRoundsPerReply: invalid }, first.revision), /positive whole number/)
   }
-  assert.deepEqual(readOtherTools(), { autoSuggest: { enabled: false }, world: { enabled: false, apiKey: '', motisUrl: '' }, location: { enabled: false }, amap: { enabled: false, apiKey: '' } })
-  assert.throws(() => saveSetting('tools', { amap: { enabled: true, apiKey: ' ' } }, null), /Amap Web Service/)
-  saveSetting('tools', { amap: { enabled: true, apiKey: ' test-only ' } }, null)
-  assert.deepEqual(readOtherTools(), { autoSuggest: { enabled: false }, world: { enabled: false, apiKey: '', motisUrl: '' }, location: { enabled: false }, amap: { enabled: true, apiKey: 'test-only' } })
+  assert.deepEqual(readOtherTools(), { autoSuggest: { enabled: false }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false }, amap: { enabled: true, apiKey: '' } })
+  const tools = saveSetting('tools', { ...readOtherTools(), location: { enabled: true } }, null)
+  assert.equal(readOtherTools().location.enabled, true)
+  saveSetting('tools', { amap: { enabled: true, apiKey: ' test-only ' } }, tools.revision)
+  assert.deepEqual(readOtherTools(), { autoSuggest: { enabled: false }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false }, amap: { enabled: true, apiKey: 'test-only' } })
   const list = { mcpServers: { example: { url: 'https://example.com/mcp', enabled: false } } }
   saveSetting('mcp', list, null)
   assert.deepEqual(readMcp(), list)
@@ -81,10 +82,42 @@ test('DeepSeek Official pins its endpoints and resolves voice from the saved mod
 
 test('plugin registration preserves saved configs and only exposes configured, enabled tools', async () => {
   const existing = { amap: { apiKey: 'example', enabled: true }, other: { enabled: false, host: 'example' } }
-  assert.deepEqual(withPluginDefaults(existing), { ...existing, autoSuggest: { enabled: false }, world: { enabled: false, apiKey: '', motisUrl: '' }, location: { enabled: false } })
+  assert.deepEqual(withPluginDefaults(existing), { ...existing, autoSuggest: { enabled: false }, world: { enabled: true, apiKey: '', motisUrl: '' }, location: { enabled: false } })
   assert.deepEqual(validatePluginSettings(existing).other, existing.other)
   assert.ok(plugins.some(plugin => plugin.id === 'amap' && plugin.fields.some(field => field.name === 'apiKey')))
   assert.deepEqual((await pluginTools(existing)).map(tool => tool.name), ['plan_route', 'search_places', 'convert_to_amap'])
   assert.deepEqual(await pluginTools({ amap: { apiKey: 'example', enabled: false } }), [])
   assert.deepEqual(await pluginTools({ amap: { apiKey: '', enabled: true } }), [])
+})
+
+test('map defaults upgrade untouched legacy entries and preserve configured providers and subsequent opt-outs', async t => {
+  let raw = null
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: name => name === 'meow-settings-v1-tools' ? raw : null,
+    setItem: (_, value) => { raw = value },
+  } })
+  t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor); else delete globalThis.localStorage })
+  const names = async () => (await pluginTools(readOtherTools())).map(tool => tool.name)
+  const overseas = ['search_world_places', 'plan_world_route']
+  assert.deepEqual(await names(), overseas)
+  const old = { autoSuggest: { enabled: true }, location: { enabled: false },
+    amap: { enabled: true, apiKey: 'amap-key' }, world: { enabled: false, apiKey: '', motisUrl: '' } }
+  raw = JSON.stringify(old)
+  assert.deepEqual(await names(), ['plan_route', 'search_places', 'convert_to_amap', ...overseas])
+  assert.equal(readOtherTools().autoSuggest.enabled, true)
+  assert.equal(readOtherTools().amap.apiKey, 'amap-key')
+  const upgraded = readOtherTools()
+  upgraded.world.enabled = false
+  saveSetting('tools', upgraded, raw)
+  assert.equal(readOtherTools().world.enabled, false)
+  assert.deepEqual(await names(), ['plan_route', 'search_places', 'convert_to_amap'])
+  raw = JSON.stringify({ ...old, amap: { enabled: false, apiKey: 'amap-key' },
+    world: { enabled: false, apiKey: '', motisUrl: 'https://example.org' } })
+  assert.deepEqual(await names(), [])
+  raw = JSON.stringify({ ...old, amap: { enabled: false, apiKey: '' }, world: { enabled: false, apiKey: 'world-key' } })
+  assert.equal(readOtherTools().amap.enabled, true)
+  assert.equal(readOtherTools().world.enabled, false)
+  assert.deepEqual(await names(), [])
+  assert.deepEqual(await pluginTools({ amap: { apiKey: '  ', enabled: true } }), [])
 })

@@ -15,7 +15,9 @@ export function withPluginDefaults(stored: PluginSettings): PluginSettings {
   const settings = { ...stored }
   for (const plugin of plugins) {
     const defaults = Object.fromEntries(plugin.fields.map(field => [field.name, '']))
-    settings[plugin.id] = { ...defaults, ...stored[plugin.id], enabled: stored[plugin.id]?.enabled === true }
+    const saved = stored[plugin.id]
+    const enabled = typeof saved?.enabled === 'boolean' ? saved.enabled : plugin.enabledByDefault === true
+    settings[plugin.id] = { ...defaults, ...saved, enabled }
   }
   return settings
 }
@@ -27,7 +29,6 @@ export function validatePluginSettings(input: PluginSettings): PluginSettings {
     for (const field of plugin.fields) {
       const value = config[field.name]
       config[field.name] = typeof value === 'string' ? value.trim() : ''
-      if (config.enabled && field.requiredMessage && !config[field.name]) throw new Error(field.requiredMessage)
     }
   }
   return settings
@@ -36,7 +37,12 @@ export function validatePluginSettings(input: PluginSettings): PluginSettings {
 export async function pluginTools(settings: PluginSettings, sources = new MapSources()) {
   const enabled = plugins.filter(plugin => {
     const config = settings[plugin.id]
-    return config?.enabled && plugin.fields.every(field => !field.requiredMessage || config[field.name])
+    // Amap can be enabled before a key is entered. Keep live tools out of
+    // the model request until ready, without blocking unrelated settings.
+    return config?.enabled && plugin.fields.every(field => {
+      const value = config[field.name]
+      return !field.requiredForTools || (typeof value === 'string' && value.trim().length > 0)
+    })
   })
   const getPosition = enabled.includes(locationPlugin) ? currentPosition : undefined
   return (await Promise.all(enabled.map(plugin => plugin.createTools?.(settings[plugin.id], getPosition, sources) ?? []))).flat()

@@ -24,11 +24,11 @@ test('only official DeepSeek calls disable thinking, and a typed follow-up keeps
   const mcp = { mcpServers: {} }
   const voice = await Array.fromAsync(runAgent(prompt, official, mcp, signal, undefined, true, undefined, true))
   assert.deepEqual(requests[0].thinking, { type: 'disabled' })
-  assert.match(requests[0].messages[0].content, /语音通话/)
+  assert.match(requests[0].messages[0].content, /voice call/)
   const answer = voice.at(-1).message
   await Array.fromAsync(runAgent([...prompt, answer, ...prompt], official, mcp, signal))
   assert.equal(requests[1].thinking, undefined)
-  assert.doesNotMatch(requests[1].messages[0].content, /语音通话/)
+  assert.doesNotMatch(requests[1].messages[0].content, /voice call/)
   assert.equal(requests[1].messages.at(-2).content, '回答。')
   await Array.fromAsync(runAgent(prompt, settings, mcp, signal, undefined, true, undefined, true))
   assert.equal(requests[2].thinking, undefined)
@@ -425,4 +425,51 @@ test('auto-suggest uses a separate text-only request and leaves the branch uncha
   output = '{"recap":"partial"}'
   assert.equal(await suggestNext(history, settings, signal), null)
   assert.deepEqual(history, original)
+})
+
+test('text and voice localize the persona while map tools follow the requested places across languages', async t => {
+  const html = { lang: 'en' }
+  let config = null
+  const storage = { getItem: name => name === 'meow-settings-v1-tools' ? config : null }
+  for (const [name, value] of Object.entries({ document: { documentElement: html }, localStorage: storage })) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name)
+    Object.defineProperty(globalThis, name, { configurable: true, value })
+    t.after(() => { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name] })
+  }
+  let request
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://model.example/v1/chat/completions')
+    request = JSON.parse(options.body)
+    return stream([openai({ content: 'OK' }, 'stop'), '[DONE]'])
+  })
+  async function ask(text, voice = false) {
+    const input = [{ type: 'user', parts: [{ type: 'text', payload: { text } }] }]
+    await Array.fromAsync(runAgent(input, settings, { mcpServers: {} }, new AbortController().signal, undefined, false, undefined, voice))
+    return { instructions: request.messages[0].content, names: request.tools.map(t => t.function.name) }
+  }
+  for (const voice of [false, true]) {
+    const { instructions, names } = await ask('Walk from the Eiffel Tower to the Louvre.', voice)
+    assert.match(instructions, /meow~/)
+    assert.doesNotMatch(instructions, /喵|花卷|语音通话/)
+    assert.equal(instructions.includes('voice call'), voice)
+    assert.ok(names.includes('search_world_places') && names.includes('plan_world_route'))
+    assert.ok(!names.includes('plan_route') && !names.includes('get_current_location'))
+    assert.match(instructions, /Amap lookup is unavailable/)
+  }
+  config = JSON.stringify({ amap: { enabled: true, apiKey: 'fixture-amap' } })
+  for (const [lang, text] of [['en', 'Walk from Beijing Station to Tiananmen Square.'], ['zh-CN', '从东京站怎么走到皇居？']]) {
+    html.lang = lang
+    const { instructions, names } = await ask(text, true)
+    if (lang === 'zh-CN') assert.match(instructions, /花卷.*喵.*语音通话/)
+    else assert.doesNotMatch(instructions, /喵/)
+    for (const name of ['search_places', 'plan_route', 'search_world_places', 'plan_world_route']) assert.ok(names.includes(name))
+    assert.match(instructions, /actual places and route endpoints/)
+    assert.match(instructions, /mainland China.*search_places and plan_route/i)
+    assert.match(instructions, /Everywhere else.*search_world_places and plan_world_route/)
+    assert.ok(!JSON.stringify(request).includes('fixture-amap'))
+  }
+  config = JSON.stringify({ amap: { enabled: true, apiKey: 'fixture-amap' }, world: { enabled: false } })
+  const { instructions, names } = await ask('查巴黎的路线')
+  assert.ok(!names.includes('plan_world_route'))
+  assert.match(instructions, /Outside mainland China live lookup is unavailable/)
 })

@@ -23,11 +23,12 @@ export interface ToolPlugin {
   title: MessageKey
   description: MessageKey
   enableLabel: MessageKey
+  enabledByDefault?: boolean
   fields: ReadonlyArray<{
     name: string
     label: MessageKey
     type: 'text' | 'password'
-    requiredMessage?: MessageKey
+    requiredForTools?: boolean
   }>
   test?: {
     label: MessageKey
