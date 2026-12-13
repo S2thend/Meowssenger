@@ -13,7 +13,10 @@ type ReasoningBlock =
 
 export type AttachmentPart = {
   type: 'attachment'
-  payload: { id: string; name: string; mime: string; data: string }
+  payload: { id: string; name: string; mime: string } & (
+    | { data: string; omitted?: never }
+    | { omitted: true; data?: never }
+  )
 }
 
 export type MessagePart =

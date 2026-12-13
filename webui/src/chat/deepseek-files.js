@@ -30,7 +30,7 @@ export async function deepSeekPdfReferences(history, model, signal, persist, rep
   const official = new URL(model.baseUrl).hostname === 'api.deepseek.com'
   if (!isDeepSeekFlash(model.id)) return
   const files = history.filter(message => message.type === 'user').flatMap(message =>
-    message.parts.filter(part => part.type === 'attachment' && part.payload.mime === 'application/pdf').map(part => part.payload))
+    message.parts.filter(part => part.type === 'attachment' && !part.payload.omitted && part.payload.mime === 'application/pdf').map(part => part.payload))
   if (!files.length) return
 
   const anthropic = model.api === 'anthropic-messages'

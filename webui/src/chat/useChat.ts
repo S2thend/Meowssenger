@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { UploadProgress } from './upload-progress'
 import { streamReply } from './completions'
-import { checkHistoryStorage, deleteHistory, listHistory, loadHistory, saveBranch } from './storage'
+import { checkHistoryStorage, deleteHistory, importHistory, listHistory, loadHistory, saveBranch, type BackupChat, type ConflictMode } from './storage'
+import { download, exportChats, type ExportFormat } from './chatBackup'
+import { chatName } from './backupFormat'
 import { emptyTree, updateBranch, indexNodes, newNode, openBranch, pathTo, type MessageNode, type MessageTree } from './messageTree'
 import { errorMessage, newChatId, messageText, textParts, type AttachmentPart, type HistoryItem } from './types'
 
@@ -217,22 +219,31 @@ export function useChat(audio: ReplyAudio) {
     setError('')
   }
 
-  function exportChat() {
+  async function exportTemporary(format: ExportFormat, includeFiles: boolean) {
     const snapshot = current.current
-    if (!snapshot.nodes.length) return
-    const data = JSON.stringify({ version: 1, id, tree: snapshot }, null, 2)
-    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'meowssenger-' + id + '.json'
-    document.body.appendChild(link)
-    try {
-      link.click()
-      setExportedTree(snapshot)
-    } finally {
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    if (!temporary || !snapshot.nodes.length) return
+    download(await exportChats([{ id, name: chatName(snapshot), load: async () => snapshot }], format, includeFiles))
+    const omitted = !includeFiles && snapshot.nodes.some(node => node.parts.some(part => part.type === 'attachment'))
+    if (!omitted && format !== 'markdown') setExportedTree(snapshot)
+  }
+
+  async function restore(records: BackupChat[], mode: ConflictMode, reviewed: Set<string>) {
+    const saved = await importHistory(records, mode, reviewed)
+    const currentChat = saved.includes(id) && records.find(record => record.id === id)
+    if (currentChat) {
+      stop()
+      setCompletedReply(null)
+      setError('')
+      display(currentChat.tree)
     }
+    await refresh()
+    return saved.length
+  }
+
+  async function removeMany(ids: string[]) {
+    await deleteHistory(ids)
+    if (ids.includes(id)) await select()
+    await refresh()
   }
 
   async function remove(chatId: string) {
@@ -244,7 +255,7 @@ export function useChat(audio: ReplyAudio) {
 
   return {
     id, messages, history, completedReply, busy, uploadProgress, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,
-    availability, temporary, startTemporary, exportChat, hasContent: tree.nodes.length > 0,
+    availability, temporary, startTemporary, exportTemporary, restore, removeMany, hasContent: tree.nodes.length > 0,
     needsExport: temporary && tree.nodes.length > 0 && tree !== exportedTree,
     fork, forkPoint: busy ? null : forkPoint, cancelFork: () => setForkPoint(null), siblings: index.children, switchBranch,
   }

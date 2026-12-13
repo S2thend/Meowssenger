@@ -63,6 +63,7 @@ function PdfThumbnail({ data }: { data: string }) {
 }
 
 export default memo(function AttachmentThumbnail({ file }: { file: AttachmentPart['payload'] }) {
+  if (file.omitted) return <Icon name="attach" size={14} />
   if (file.mime === 'application/pdf') return <PdfThumbnail data={file.data} />
   // Older conversations stored SVG source as a plain-text attachment.
   if (file.mime === 'image/svg+xml' || (file.mime === 'text/plain' && /\.svg$/i.test(file.name))) {

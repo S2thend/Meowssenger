@@ -13,11 +13,12 @@ interface Props {
   onNew: () => void
   onSelect: (id: string) => void
   onRemove: (chat: HistoryItem) => void
+  onManage: () => void
   onSettings: () => void
   onCollapse: () => void
 }
 
-export default function ChatHistorySideBar({ mcpStatus, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onSettings, onCollapse }: Props) {
+export default function ChatHistorySideBar({ mcpStatus, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onManage, onSettings, onCollapse }: Props) {
   const { t } = useI18n()
   return (
     <aside className="sidebar" aria-label={t('Sidebar')}>
@@ -29,7 +30,10 @@ export default function ChatHistorySideBar({ mcpStatus, history, current, settin
       {savedChatsAvailable && <button className="new-chat" onClick={onNew}><Icon name="new" />{temporary ? t('Back to saved chats') : t('New chat')}</button>}
       {savedChatsAvailable && !temporary && <button className="temporary-link" onClick={onTemporary}>{t('Temporary chat')}</button>}
       {savedChatsAvailable && !temporary && <section className="history-section" aria-label={t('Chat history')}>
-        <h2>{t('Recent chats')}</h2>
+        <div className="history-heading">
+          <h2>{t('Recent chats')}</h2>
+          <button onClick={onManage} aria-label={t('Manage chats')}>{t('Manage')}</button>
+        </div>
         {history.length === 0 && <p className="history-empty"><Icon name="history" size={16} />{t('No conversations yet')}</p>}
         <ul>{history.map(chat => (
           <li key={chat.id} className={chat.id === current && !settings ? 'selected' : ''}>

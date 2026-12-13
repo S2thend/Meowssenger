@@ -13,7 +13,7 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
   try {
     const pdfRefs = await deepSeekPdfReferences(history, model, signal, persistFileRefs, reportUploadProgress)
     reportUploadProgress?.(null)
-    const images = history.flatMap(message => message.parts.filter(part => part.type === 'attachment' &&
+    const images = history.flatMap(message => message.parts.filter(part => part.type === 'attachment' && !part.payload.omitted &&
       (part.payload.mime.startsWith('image/') || (part.payload.mime === 'text/plain' && /\.svg$/i.test(part.payload.name)))))
     const imageLabel = images.length > 1 ? images.length + ' images' : images[0]?.payload.name
     const messages = replayMessages(history, model, pdfRefs)

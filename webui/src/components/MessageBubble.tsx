@@ -30,6 +30,7 @@ const MessageContent = memo(function MessageContent({ message, artifacts, onArti
   return message.parts.map((part, index) => {
     if (part.type === 'attachment') return <span key={part.payload.id} className="file-chip">
       <AttachmentThumbnail file={part.payload} /><span>{part.payload.name}</span>
+      {part.payload.omitted && <span className="missing-file">{t('Attachment not included')}</span>}
     </span>
     if (part.type === 'metadata') {
       const block = part.payload

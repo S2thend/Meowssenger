@@ -281,3 +281,39 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .temporary-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px clamp(18px, 3vw, 48px); background: var(--tint); color: var(--ink); font-size: 13px; }
 .temporary-notice p { flex: 1 1 230px; }
 .temporary-notice button:disabled { opacity: .55; }
+
+.history-heading, .chat-manager header, .manager-toolbar, .manager-options, .chat-manager footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.history-heading button { color: var(--accent); font-size: 13px; font-weight: 600; padding: 5px 9px; border-radius: 7px; }
+.history-heading button:hover, .manager-list label:hover { background: var(--hover); }
+.missing-file { color: var(--rust); flex: none; }
+.chat-manager { width: min(34rem, calc(100% - 2rem)); max-height: 90dvh; font-size: 14px; }
+.chat-manager header { margin-bottom: 18px; }
+.chat-manager fieldset { min-width: 0; }
+.chat-manager label, .manager-delete { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.chat-manager input[type=checkbox] { width: 16px; height: 16px; flex: none; accent-color: var(--accent); cursor: pointer; }
+.chat-manager button:disabled { opacity: .5; }
+.manager-toolbar { padding-left: 10px; min-height: 36px; font-size: 13px; }
+.manager-toolbar span { flex: 1; color: var(--muted); }
+.manager-list { max-height: 37dvh; overflow: auto; margin: 10px 0 18px; border-block: 1px solid var(--line); padding: 6px 0; }
+.manager-list label { padding: 10px; border-radius: 7px; }
+.manager-list label:has(:checked) { background: var(--tint); }
+.manager-list label span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.manager-list small { color: var(--sub); text-align: right; }
+.manager-list em { display: block; color: var(--rust); font-style: normal; }
+.manager-list p { padding-inline: 10px; }
+.manager-options { flex-wrap: wrap; }
+.manager-option { justify-content: space-between; }
+.manager-option select { border: 1px solid var(--line); border-radius: 7px; font-size: 13px; background: var(--canvas); padding: 7px; }
+.chat-manager footer { margin-top: 20px; flex-wrap: wrap; }
+.chat-manager .primary { margin-left: auto; }
+.manager-delete, .chat-manager [role=alert] { color: var(--alert); }
+.chat-manager [role=status]:not(:empty), .chat-manager p { margin: 12px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.chat-manager [role=status] { color: var(--accent); }
+.chat-manager .removal-list { margin-top: 12px; }
+@media (max-width: 520px) {
+  .chat-manager { padding: 16px; }
+  .manager-options { align-items: stretch; flex-direction: column; }
+  .manager-toolbar { flex-wrap: wrap; }
+}

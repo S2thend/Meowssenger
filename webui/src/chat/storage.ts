@@ -1,4 +1,4 @@
-import { messageText, type LegacyMessage, type Conversation, type HistoryItem } from './types.ts'
+import { messageText, newChatId, type LegacyMessage, type Conversation, type HistoryItem } from './types.ts'
 import { emptyTree, fromLinearHistory, updateBranch, upgradeMessage, type MessageNode, type MessageTree } from './messageTree.ts'
 
 type LegacyNode = LegacyMessage & Pick<MessageNode, 'id' | 'parentId'>
@@ -15,7 +15,7 @@ function pdfAttachmentIds(nodes: StoredTree['nodes']) {
   for (const node of nodes) {
     if (!('parts' in node)) continue
     for (const part of node.parts) {
-      if (part.type === 'attachment' && part.payload.mime === 'application/pdf') ids.add(part.payload.id)
+      if (part.type === 'attachment' && !part.payload.omitted && part.payload.mime === 'application/pdf') ids.add(part.payload.id)
     }
   }
   return [...ids]
@@ -184,21 +184,51 @@ async function changeFileReferences(action: (chats: IDBObjectStore, files: IDBOb
   })
 }
 
-export function deleteHistory(id: string) {
+function removeUnownedFiles(chats: IDBObjectStore, files: IDBObjectStore, ids: string[]) {
+  for (const attachmentId of ids) {
+    const otherOwner = chats.index('pdfIds').getKey(attachmentId)
+    otherOwner.onsuccess = () => {
+      if (otherOwner.result !== undefined) return
+      const refs = files.index('attachmentId').getAllKeys(attachmentId)
+      refs.onsuccess = () => { for (const key of refs.result) files.delete(key) }
+    }
+  }
+}
+
+export function deleteHistory(ids: string | string[]) {
   return changeFileReferences((chats, files) => {
-    const read = chats.get(id)
-    chats.delete(id)
-    read.onsuccess = () => {
-      for (const attachmentId of read.result?.pdfIds ?? []) {
-        const otherOwner = chats.index('pdfIds').getKey(attachmentId)
-        otherOwner.onsuccess = () => {
-          if (otherOwner.result !== undefined) return
-          const refs = files.index('attachmentId').getAllKeys(attachmentId)
-          refs.onsuccess = () => { for (const key of refs.result) files.delete(key) }
-        }
+    for (const id of typeof ids === 'string' ? [ids] : ids) {
+      const read = chats.get(id)
+      chats.delete(id)
+      read.onsuccess = () => removeUnownedFiles(chats, files, read.result?.pdfIds ?? [])
+    }
+  })
+}
+
+export type BackupChat = { id: string; name: string; tree: MessageTree }
+export type ConflictMode = 'skip' | 'copy' | 'replace'
+
+// Check conflicts inside the write transaction. Never overwrite a chat that
+// appeared in another tab after the user reviewed the list.
+export async function importHistory(records: BackupChat[], mode: ConflictMode, reviewed: Set<string>) {
+  const saved: string[] = []
+  await changeFileReferences((chats, files) => {
+    for (const record of records) {
+      const read = chats.get(record.id)
+      read.onsuccess = () => {
+        const previous = read.result
+        if (previous && (mode === 'skip' || !reviewed.has(record.id))) return
+        const id = previous && mode === 'copy' ? newChatId() : record.id
+        const next = { ...record, id, uid: 'local_user', pdfIds: pdfAttachmentIds(record.tree.nodes) }
+        if (previous && mode === 'replace') {
+          chats.put(next)
+          removeUnownedFiles(chats, files, previous.pdfIds ?? [])
+        } else chats.add(next)
+        saved.push(id)
       }
     }
   })
+  return saved
 }
 
 interface FileReference { fileId: string; expiresAt: number | null }

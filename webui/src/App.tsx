@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import './App.css'
 import SettingsView from './views/SettingsView'
 import ChatView from './views/ChatView'
+import ChatManager from './components/ChatManager'
 import ChatHistorySideBar from './components/ChatHistorySideBar'
 import AppTopNavBar from './components/AppTopNavBar'
 import { useAutoSuggest } from './chat/useAutoSuggest'
@@ -24,6 +25,7 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
+  const [managing, setManaging] = useState(false)
   const [chatToDelete, setChatToDelete] = useState<HistoryItem | null>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
@@ -86,6 +88,7 @@ export default function App() {
     onTemporary: () => requestChat({ mode: 'temporary' }),
     onSelect: (id: string) => requestChat({ mode: 'saved', id }),
     onRemove: setChatToDelete,
+    onManage: () => { closeDrawer(); setManaging(true) },
     onSettings: () => { setSettings(true); closeDrawer() },
   }
   const title = settings ? t('Settings') : chat.temporary ? t('Temporary chat') : chat.history.find(item => item.id === chat.id)?.name || t('New chat')
@@ -118,7 +121,7 @@ export default function App() {
           ? t('The agent runs in this tab. Switching now will stop the current reply immediately. Saved messages stay in your history.')
           : t('The reply has ended. Your messages are saved in this chat.')}</p>
         <div className="leave-actions">
-          {chat.temporary && chat.hasContent && <button onClick={chat.exportChat}>{t('Export chat')}</button>}
+          {chat.temporary && chat.hasContent && <button onClick={() => setManaging(true)}>{t('Export chat')}</button>}
           <button autoFocus onClick={() => leaveDialog.current?.close()}>{t('Stay here')}</button>
           <button className="primary" onClick={() => {
             leaveDialog.current?.close()
@@ -126,6 +129,7 @@ export default function App() {
           }}>{chat.temporary ? t('Leave chat') : chat.busy ? t('Stop and switch') : t('Switch chats')}</button>
         </div>
       </dialog>
+      {managing && <ChatManager chat={chat} onClose={() => setManaging(false)} />}
       <div className="workspace-main">
         <AppTopNavBar title={title} dark={dark} onTheme={() => setDark(!dark)} collapsed={collapsed}
           onWorkspace={() => setSettings(false)} onSidebar={() => {
@@ -134,7 +138,7 @@ export default function App() {
           }} />
         {chat.temporary && <aside className="temporary-notice" aria-label={t('Temporary chat')}>
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
-          <button className="config-button" onClick={chat.exportChat} disabled={!chat.hasContent}>{t('Export chat')}</button>
+          <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
         {settings ? <SettingsView tools={tools} mcp={mcp} model={model} /> : <ChatView suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>

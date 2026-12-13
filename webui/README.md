@@ -16,6 +16,12 @@ In **Settings → MCP servers**, add a Streamable HTTP or SSE endpoint, or paste
 
 Model and voice settings, API keys and MCP configuration are stored in this site's localStorage. If the browser refuses persistent storage, the settings remain usable for the current tab. Clearing site data clears saved settings. Chat history and attachments use IndexedDB.
 
+## Chat backups
+
+Use **Recent chats → Manage** to select chats, export them or import JSON and ZIP backups. A single chat defaults to a self-contained JSON file. ZIP backups contain `manifest.json`, one JSON file per chat in `conversations/`, and SHA-256-addressed files in `attachments/`. Both preserve all branches. Clear **Include attachments** to keep only file metadata. Markdown exports cover the active branch and are for reading only.
+
+Import previews use the ZIP manifest. The app checks selected trees and file hashes before writing the batch in one IndexedDB transaction. Existing IDs are skipped by default. You can choose copies or confirm replacement. The app assigns new local attachment IDs and never restores provider upload handles. A backup is unencrypted and may include sensitive chat and tool content.
+
 ## 内置工具插件
 
 「其他工具」中的每个插件放在 `src/plugins/<id>/`。插件入口声明名称、设置字段和 `createTools`，并在 `src/plugins/index.ts` 的 `plugins` 列表注册。设置页根据声明生成表单，发送聊天消息时加载已启用插件的工具。插件 ID 和字段名用于本地存储，修改时需兼容已有配置。高德插件位于 `src/plugins/amap/`。

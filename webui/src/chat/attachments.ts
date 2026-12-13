@@ -72,6 +72,10 @@ export function userContent(message: Message, api: ModelSettings['api'], pdfRefs
   for (const part of message.parts) {
     if (part.type === 'text') blocks.push({ type: 'text', text: part.payload.text })
     if (part.type !== 'attachment') continue
+    if (part.payload.omitted) {
+      blocks.push({ type: 'text', text: '[Attachment not included: ' + part.payload.name + ']' })
+      continue
+    }
     const { name, mime, data } = part.payload
     if (mime === 'text/plain' || mime === 'image/svg+xml') {
       blocks.push({ type: 'text', text: 'File: ' + name + '\n' + data })
