@@ -1,3 +1,4 @@
+import { writePreference, lockUser } from '../src/chat/localUsers.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runAgent } from '../src/chat/browser-agent.js'
@@ -304,10 +305,8 @@ test('an invalid Amap key and a mismatched RPC response have distinct errors', a
 
 test('a voice search reaches the model and the saved map list without disclosing the Amap key', async t => {
   const key = 'secret-amap-voice-fixture'
-  const storage = { getItem: name => name === 'meow-settings-v1-tools' ? JSON.stringify({ amap: { enabled: true, apiKey: key } }) : null }
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
-  t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor); else delete globalThis.localStorage })
+  t.after(() => lockUser())
+  await writePreference('meow-settings-v1-tools', JSON.stringify({ amap: { enabled: true, apiKey: key } }))
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const endpoint = new URL(url)
     if (endpoint.hostname === 'restapi.amap.com') {
@@ -337,7 +336,8 @@ test('a voice search reaches the model and the saved map list without disclosing
 
 test('an enabled Amap tool compares modes directly and keeps the key out of the model exchange', async t => {
   const key = 'secret-amap-fixture'
-  const storage = { getItem: name => name === 'meow-settings-v1-tools' ? JSON.stringify({ amap: { enabled: true, apiKey: key } }) : null }
+  t.after(() => lockUser())
+  await writePreference('meow-settings-v1-tools', JSON.stringify({ amap: { enabled: true, apiKey: key } }))
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const endpoint = new URL(url)
     if (endpoint.hostname === 'restapi.amap.com') {
@@ -374,9 +374,6 @@ test('an enabled Amap tool compares modes directly and keeps the key out of the 
     const args = { origin: '北京站', destination: '北京西站', modes: ['transit','driving','cycling'], transit_preference: 'fewest_transfers' }
     return stream([openai({ tool_calls: [{ index: 0, id: 'route', function: { name: 'plan_route', arguments: JSON.stringify(args) } }] }, 'tool_calls'), '[DONE]'])
   })
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
-  t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor); else delete globalThis.localStorage })
   const events = await Array.fromAsync(runAgent(prompt, settings, { mcpServers: {} }, new AbortController().signal))
   assert.equal(events.at(-1).naturalEnd, true)
 })
@@ -429,9 +426,8 @@ test('auto-suggest uses a separate text-only request and leaves the branch uncha
 
 test('text and voice localize the persona while map tools follow the requested places across languages', async t => {
   const html = { lang: 'en' }
-  let config = null
-  const storage = { getItem: name => name === 'meow-settings-v1-tools' ? config : null }
-  for (const [name, value] of Object.entries({ document: { documentElement: html }, localStorage: storage })) {
+  t.after(() => lockUser())
+  for (const [name, value] of Object.entries({ document: { documentElement: html } })) {
     const descriptor = Object.getOwnPropertyDescriptor(globalThis, name)
     Object.defineProperty(globalThis, name, { configurable: true, value })
     t.after(() => { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name] })
@@ -456,7 +452,7 @@ test('text and voice localize the persona while map tools follow the requested p
     assert.ok(!names.includes('plan_route') && !names.includes('get_current_location'))
     assert.match(instructions, /Amap lookup is unavailable/)
   }
-  config = JSON.stringify({ amap: { enabled: true, apiKey: 'fixture-amap' } })
+  await writePreference('meow-settings-v1-tools', JSON.stringify({ amap: { enabled: true, apiKey: 'fixture-amap' } }))
   for (const [lang, text] of [['en', 'Walk from Beijing Station to Tiananmen Square.'], ['zh-CN', '从东京站怎么走到皇居？']]) {
     html.lang = lang
     const { instructions, names } = await ask(text, true)
@@ -468,7 +464,7 @@ test('text and voice localize the persona while map tools follow the requested p
     assert.match(instructions, /Everywhere else.*search_world_places and plan_world_route/)
     assert.ok(!JSON.stringify(request).includes('fixture-amap'))
   }
-  config = JSON.stringify({ amap: { enabled: true, apiKey: 'fixture-amap' }, world: { enabled: false } })
+  await writePreference('meow-settings-v1-tools', JSON.stringify({ amap: { enabled: true, apiKey: 'fixture-amap' }, world: { enabled: false } }))
   const { instructions, names } = await ask('查巴黎的路线')
   assert.ok(!names.includes('plan_world_route'))
   assert.match(instructions, /Outside mainland China live lookup is unavailable/)

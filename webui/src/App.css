@@ -413,3 +413,27 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
   .project-home h1 { font-size: 30px; }
   .move-selected select, .manager-list small { max-width: 8rem; }
 }
+
+.local-user-row, .user-identity, .user-brand { display: flex; align-items: center; gap: 10px; }
+.local-user-row .settings-link { min-width: 0; }
+.local-user-row .settings-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.local-user-row svg, .user-identity svg { flex-shrink: 0; }
+.user-screen { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px 16px; }
+.user-card { width: min(100%, 27rem); padding: clamp(20px, 5vw, 32px); border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); font-size: 14px; }
+dialog.user-card { max-width: calc(100% - 2rem); max-height: calc(100dvh - 2rem); }
+.user-brand { color: var(--accent); font-weight: 600; margin-bottom: 26px; }
+.user-card :is(h1,h2) { font: 30px/1.2 var(--serif); overflow-wrap: anywhere; margin-bottom: 18px; }
+.user-card p { font-size: 14px; color: var(--sub); margin: 0 0 16px; line-height: 1.55; overflow-wrap: anywhere; }
+.user-card .config-fields p { margin: 0; }
+.user-card p[role=alert] { color: var(--alert); margin: 12px 0 0; }
+.user-card .config-actions { justify-content: flex-end; }
+.user-card .config-fields :is(input, select) { font-size: 16px; }
+.user-list { display: grid; gap: 8px; margin-bottom: 18px; }
+.user-identity { text-align: left; padding: 12px; background: var(--rail); border-radius: 10px; min-width: 0; color: var(--accent); }
+.user-identity strong { flex: 1; overflow-wrap: anywhere; color: var(--ink); }
+.user-identity small { color: var(--sub); font-size: 12px; }
+.user-list .user-identity:hover { background: var(--hover); }
+.user-card > .user-identity { margin-bottom: 16px; }
+.user-card > .primary { width: 100%; }
+.user-card .user-delete { color: var(--alert); }
+.user-card label { overflow-wrap: anywhere; }

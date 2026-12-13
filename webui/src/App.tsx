@@ -1,3 +1,5 @@
+import { readPreference, writePreference, type LocalUser } from './chat/localUsers'
+import { UserDialog } from './components/LocalUsers'
 import { useI18n } from './i18n/useI18n'
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
@@ -15,13 +17,14 @@ import { useReplyAudio } from './chat/useReplyAudio'
 import { replyTts, useSetting } from './chat/settings'
 import { useMcpStatus } from './chat/mcp'
 
-type Destination = { mode: 'saved'; id?: string; projectId?: string; nodeId?: string } | { mode: 'temporary' }
+type Destination = { mode: 'saved'; id?: string; projectId?: string; nodeId?: string } | { mode: 'temporary' } | { mode: 'users' }
 
-export default function App() {
+export default function App({ user, onUserChanged, onSwitch }: {
+  user?: LocalUser; onUserChanged: (user: LocalUser) => void; onSwitch: () => void
+}) {
+  const [managingUser, setManagingUser] = useState(false)
   const { t } = useI18n()
-  const [dark, setDark] = useState(() => {
-    try { return localStorage.getItem('meow-theme') === 'dark' } catch { return false }
-  })
+  const [dark, setDark] = useState(() => readPreference('meow-theme') === 'dark')
   const [settings, setSettings] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -33,7 +36,7 @@ export default function App() {
   const [chatToDelete, setChatToDelete] = useState<HistoryItem | null>(null)
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
-  const destination = useRef<Destination>({ mode: 'saved' })
+  const [destination, setDestination] = useState<Destination>({ mode: 'saved' })
   const model = useSetting('model')
   const audio = useReplyAudio(settings ? undefined : replyTts(model.record?.value))
   const chat = useChat(audio)
@@ -43,7 +46,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    try { localStorage.setItem('meow-theme', dark ? 'dark' : 'light') } catch { /* Theme still works without storage. */ }
+    const sync = (event: StorageEvent) => {
+      if (event.key === 'meow-theme') setDark(readPreference('meow-theme') === 'dark')
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
   }, [dark])
   useEffect(() => {
     const dialog = drawer.current
@@ -82,6 +89,7 @@ export default function App() {
 
   function closeDrawer() { drawer.current?.close() }
   function openChat(target: Destination) {
+    if (target.mode === 'users') { chat.stop(); onSwitch(); return }
     if (target.mode === 'temporary') chat.startTemporary()
     else void chat.select(target.id, target.projectId, target.nodeId)
     setSettings(false)
@@ -90,7 +98,7 @@ export default function App() {
   function requestChat(target: Destination) {
     const sameChat = target.mode === 'saved' && target.id === chat.id && !target.nodeId
     if ((chat.busy || chat.needsExport) && !sameChat) {
-      destination.current = target
+      setDestination(target)
       leaveDialog.current?.showModal()
       return
     }
@@ -100,6 +108,8 @@ export default function App() {
   function search(within?: string) { closeDrawer(); setSearching({ within }) }
   function openProject(projectId: string) { requestChat({ mode: 'saved', projectId }) }
   const sidebar = {
+    user, onUser: () => { closeDrawer(); setManagingUser(true) },
+    onSwitch: () => { setManagingUser(false); closeDrawer(); requestChat({ mode: 'users' }) },
     project: chat.project, projects: chat.projects, onProject: openProject, onEditProject: editProject,
     onSearch: () => search(chat.project?.id), onMove: (item: HistoryItem) => { closeDrawer(); setMoving(item) },
     mcpStatus: mcp.label, history: chat.history, current: chat.id, settings,
@@ -134,7 +144,7 @@ export default function App() {
         </div>
       </dialog>
       <dialog ref={leaveDialog} className="leave-dialog" aria-labelledby="leave-title" aria-describedby="leave-description">
-        <h2 id="leave-title">{chat.temporary ? t('Leave temporary chat?') : chat.busy ? t('Stop this reply and switch chats?') : t('Switch chats?')}</h2>
+        <h2 id="leave-title">{chat.temporary ? t('Leave temporary chat?') : destination.mode === 'users' ? t('Switch user?') : chat.busy ? t('Stop this reply and switch chats?') : t('Switch chats?')}</h2>
         <p id="leave-description">{chat.temporary
           ? t('Leaving clears this temporary chat. Export it first to keep a copy.')
           : chat.busy
@@ -145,17 +155,22 @@ export default function App() {
           <button autoFocus onClick={() => leaveDialog.current?.close()}>{t('Stay here')}</button>
           <button className="primary" onClick={() => {
             leaveDialog.current?.close()
-            openChat(destination.current)
-          }}>{chat.temporary ? t('Leave chat') : chat.busy ? t('Stop and switch') : t('Switch chats')}</button>
+            openChat(destination)
+          }}>{chat.temporary ? t('Leave chat') : chat.busy ? t('Stop and switch') : destination.mode === 'users' ? t('Switch or create user') : t('Switch chats')}</button>
         </div>
       </dialog>
+      {managingUser && user && <UserDialog user={user} onDeleted={chat.busy || chat.needsExport ? undefined : onSwitch} onSwitch={sidebar.onSwitch} onClose={() => setManagingUser(false)}
+        onSave={next => { setManagingUser(false); onUserChanged(next) }} />}
       {editing && <ProjectEditor chat={chat} project={editing.project} onClose={() => setEditing(undefined)} onCreate={openProject} />}
       {moving && <MoveChat chat={chat} item={moving} onClose={() => setMoving(undefined)} />}
       {searching && <HistorySearch chat={chat} within={searching.within} onClose={() => setSearching(undefined)}
         onSelect={hit => { setSearching(undefined); requestChat({ mode: 'saved', id: hit.id, nodeId: hit.nodeId }) }} />}
       {managing && <ChatManager chat={chat} onClose={() => setManaging(false)} />}
       <div className="workspace-main">
-        <AppTopNavBar title={title} dark={dark} onTheme={() => setDark(!dark)} collapsed={collapsed}
+        <AppTopNavBar title={title} dark={dark} onTheme={() => {
+          setDark(!dark)
+          void writePreference('meow-theme', dark ? 'light' : 'dark').catch(() => {})
+        }} collapsed={collapsed}
           project={!settings ? chat.project?.name : undefined} onProject={() => { if (chat.project) openProject(chat.project.id) }}
           onWorkspace={() => settings ? setSettings(false) : chat.project && sidebar.onNew()} onSidebar={() => {
             if (window.matchMedia('(max-width: 760px)').matches) setDrawerOpen(true)

@@ -1,3 +1,4 @@
+import { localFixture } from './user-fixture.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { composerAsr, replyTts, speechPreferences, selectProvider, validateModel, saveSetting, readModel } from '../src/chat/settings.ts'
@@ -23,14 +24,15 @@ function replaceGlobal(t, name, value) {
   })
 }
 
-test('shared speech follows the selected provider without copying the model key into separate fields', t => {
+test('shared speech follows the selected provider without copying the model key into separate fields', async t => {
   let raw = null
-  replaceGlobal(t, 'localStorage', { getItem: () => raw, setItem: (_, value) => { raw = value } })
+  await localFixture(t)
   for (const id of ['deepseek-official', 'openai-official', 'openrouter']) {
     const input = preset(id)
     const model = { ...input, api: 'anthropic-messages', baseUrl: 'https://unexpected.invalid/' }
-    const saved = saveSetting('model', model, raw)
+    const saved = await saveSetting('model', model, raw)
     assert.equal(saved.temporary, false)
+    raw = saved.revision
     assert.equal(raw.split(apiKey).length - 1, 1)
     assert.equal(readModel().baseUrl, input.baseUrl)
     assert.equal(readModel().api, 'openai-completions')
@@ -42,7 +44,7 @@ test('shared speech follows the selected provider without copying the model key 
       assert.equal(resolve({ ...model, apiKey: '' }), undefined)
       assert.equal(resolve({ ...model, provider: undefined }), undefined)
     }
-    assert.throws(() => saveSetting('model', { ...model, apiKey: ' ' }, raw), /API key/)
+    await assert.rejects(() => saveSetting('model', { ...model, apiKey: ' ' }, raw), /API key/)
   }
   const router = preset('openrouter', { sharedVoice: 'Kore', sharedTtsModel: 'google/gemini-2.5-flash-tts' })
   const openai = selectProvider(router, 'openai-official')

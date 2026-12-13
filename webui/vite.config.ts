@@ -5,7 +5,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-const pdfDir = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'))
+const resolveModule = createRequire(import.meta.url).resolve
+const pdfDir = dirname(resolveModule('pdfjs-dist/package.json'))
+const cipherLicense = join(dirname(resolveModule('@noble/ciphers/aes.js')), 'LICENSE')
 const pdfAssets = new Map(['cmaps', 'standard_fonts', 'wasm'].flatMap(dir =>
   readdirSync(join(pdfDir, dir)).map(name => ['pdf-assets/' + dir + '/' + name, join(pdfDir, dir, name)] as const)
 ))
@@ -26,6 +28,7 @@ export default defineConfig({
     {
       name: 'distribution-notices',
       generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'noble-ciphers-LICENSE.txt', source: readFileSync(cipherLicense) })
         for (const [fileName, file] of Object.entries({
           'LICENSE.txt': '../LICENSE', 'NOTICE.txt': '../NOTICE',
           'pi-LICENSE.txt': 'src/chat/pi/LICENSE', 'pi-NOTICE.md': 'src/chat/pi/NOTICE.md',
@@ -46,6 +49,7 @@ export default defineConfig({
         })
       },
       generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'noble-ciphers-LICENSE.txt', source: readFileSync(cipherLicense) })
         for (const [fileName, path] of pdfAssets) {
           this.emitFile({ type: 'asset', fileName, source: readFileSync(path) })
         }

@@ -1,6 +1,6 @@
 [package]
 name = "meowssenger"
-version = "0.28.0"
+version = "1.0.0"
 description = "喵呜传书 AI 聊天客户端"
 edition = "2021"
 license = "Apache-2.0"

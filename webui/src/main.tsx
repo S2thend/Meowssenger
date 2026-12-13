@@ -2,13 +2,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { installAbortCompatibility } from './abort-compat'
-import App from './App'
-import LanguageProvider from './i18n/LanguageProvider'
+import AccountRoot from './AccountRoot'
 
 installAbortCompatibility()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <LanguageProvider><App /></LanguageProvider>
+    <AccountRoot />
   </StrictMode>,
 )

@@ -1,3 +1,4 @@
+import { readPreference as readStored, writePreference } from '../chat/localUsers'
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { LanguageContext } from './useI18n'
 import { resolveLocale, translate, type LanguagePreference } from './messages'
@@ -5,7 +6,7 @@ import { resolveLocale, translate, type LanguagePreference } from './messages'
 const storageKey = 'meow-language'
 function readPreference(): LanguagePreference {
   try {
-    const saved = localStorage.getItem(storageKey)
+    const saved = readStored(storageKey)
     if (saved === 'en' || saved === 'zh-CN') return saved
   } catch { /* Browser storage is optional. */ }
   return 'system'
@@ -34,7 +35,7 @@ export default function LanguageProvider({ children }: { children: ReactNode }) 
   }, [])
   function choose(next: LanguagePreference) {
     setPreference(next)
-    try { localStorage.setItem(storageKey, next) } catch { /* Retain the selection for this tab. */ }
+    void writePreference(storageKey, next).catch(() => {})
   }
   return <LanguageContext.Provider value={{ locale, preference, setPreference: choose }}>{children}</LanguageContext.Provider>
 }

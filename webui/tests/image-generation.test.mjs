@@ -1,3 +1,4 @@
+import { localFixture } from './user-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { imageTools } from '../src/chat/image-generation.ts'
@@ -17,23 +18,16 @@ function configured(provider, image = {}) {
     imageGeneration: { ...imagePreferences(providerPreset(provider)), enabled: true, ...image } }
 }
 
-test('image generation is opt-in, pinned to its provider and saved with a single key', t => {
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+test('image generation is opt-in, pinned to its provider and saved with a single key', async t => {
+  await localFixture(t)
   let raw = null
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-    getItem: () => raw, setItem: (_, value) => { raw = value },
-  } })
-  t.after(() => {
-    if (original) Object.defineProperty(globalThis, 'localStorage', original)
-    else delete globalThis.localStorage
-  })
   for (const id of ['openai-official', 'openrouter']) {
     const model = configured(id, { ratio: '2:3', endpoint: 'https://elsewhere.invalid', apiKey: 'ignore' })
     assert.deepEqual(imageTools({ ...model, imageGeneration: undefined }), [])
     assert.deepEqual(imageTools(configured(id, { enabled: false })), [])
     assert.deepEqual(imageTools(configured(id, { model: 'unavailable' })), [])
-    assert.throws(() => saveSetting('model', { ...model, apiKey: ' ' }, raw), /API key/)
-    saveSetting('model', { ...model, baseUrl: 'https://elsewhere.invalid' }, raw)
+    await assert.rejects(() => saveSetting('model', { ...model, apiKey: ' ' }, raw), /API key/)
+    raw = (await saveSetting('model', { ...model, baseUrl: 'https://elsewhere.invalid' }, raw)).revision
     assert.equal(raw.split(apiKey).length - 1, 1)
     assert.doesNotMatch(raw, /elsewhere|ignore/)
     const saved = validateModel(readModel())

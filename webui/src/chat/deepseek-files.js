@@ -1,3 +1,4 @@
+import { sessionId } from './localUsers.ts'
 import { decodeAttachmentData, isDeepSeekFlash } from './attachments.ts'
 import { uploadWithProgress } from './upload-progress.ts'
 import { browserFetch, checkResponse } from './events.js'
@@ -26,6 +27,7 @@ async function uploadPdf(url, headers, file, signal, temporary, report) {
 }
 
 export async function deepSeekPdfReferences(history, model, signal, persist, report) {
+  const user = sessionId()
   const temporary = !persist
   const official = new URL(model.baseUrl).hostname === 'api.deepseek.com'
   if (!isDeepSeekFlash(model.id)) return
@@ -56,7 +58,9 @@ export async function deepSeekPdfReferences(history, model, signal, persist, rep
   }
   async function resolveFile(file, key) {
     signal.throwIfAborted()
-    let ref = memory.get(key)
+    if (sessionId() !== user) throw new Error('Local user changed. Sign in again.')
+    const cacheKey = JSON.stringify([user, key])
+    let ref = memory.get(cacheKey)
     if (!ref && persist) ref = await readFileReference(key).catch(() => undefined)
     if (!ref || (ref.expiresAt !== null && ref.expiresAt <= Date.now())) {
       try {
@@ -66,9 +70,11 @@ export async function deepSeekPdfReferences(history, model, signal, persist, rep
         signal.throwIfAborted()
         throw new Error('Could not upload PDF "' + file.name + '" to the configured Files API: ' + cause.message)
       }
+      signal.throwIfAborted()
+      if (sessionId() !== user) throw new Error('Local user changed. Sign in again.')
       if (persist) await writeFileReference(key, ref, file.id).catch(() => {})
     }
-    memory.set(key, ref)
+    memory.set(cacheKey, ref)
     return ref.fileId
   }
 

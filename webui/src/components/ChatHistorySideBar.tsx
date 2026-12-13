@@ -4,6 +4,9 @@ import type { HistoryItem, Project } from '../chat/types'
 import Icon from './Icon'
 
 interface Props {
+  user?: { name: string; protected: boolean }
+  onUser: () => void
+  onSwitch: () => void
   mcpStatus: string
   history: HistoryItem[]
   projects: Project[]
@@ -25,7 +28,7 @@ interface Props {
   onCollapse: () => void
 }
 
-export default function ChatHistorySideBar({ projects, project, onProject, onEditProject, onSearch, onMove, mcpStatus, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onManage, onSettings, onCollapse }: Props) {
+export default function ChatHistorySideBar({ user, onUser, onSwitch, projects, project, onProject, onEditProject, onSearch, onMove, mcpStatus, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onManage, onSettings, onCollapse }: Props) {
   const { t } = useI18n()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const groups = new Map<string | undefined, HistoryItem[]>()
@@ -92,6 +95,12 @@ export default function ChatHistorySideBar({ projects, project, onProject, onEdi
         {chats(unfiled)}
       </section>}
       <footer className="side-footer">
+        {user && <div className="local-user-row">
+          <button className="settings-link" onClick={onUser} title={t('Local user')}><Icon name="user" />
+            <span>{user.name || t('Default user')}</span></button>
+          <button className="icon-button" onClick={onSwitch} title={user.protected ? t('Lock and switch user') : t('Switch or create user')}
+            aria-label={user.protected ? t('Lock and switch user') : t('Switch or create user')}><Icon name={user.protected ? 'lock' : 'right'} /></button>
+        </div>}
         <button className={'settings-link' + (settings ? ' selected' : '')} onClick={onSettings}><Icon name="settings" />{t('Settings')}</button>
         <div className="connection"><span className="connection-icon"><Icon name="plug" size={17} /></span>
           <div><strong>{t('MCP connection')}</strong><span><i />{mcpStatus}</span></div>

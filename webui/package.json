@@ -15,6 +15,7 @@
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.7.0",
+    "@noble/ciphers": "^2.5.0",
     "@tailwindcss/vite": "^4.0.9",
     "dotenv": "^16.4.7",
     "katex": "^0.16.22",

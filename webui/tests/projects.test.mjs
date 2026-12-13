@@ -1,3 +1,4 @@
+import { openAccounts, unlockUser, closeAccounts, writePreference } from '../src/chat/localUsers.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { IDBFactory } from 'fake-indexeddb'
@@ -20,6 +21,7 @@ test('projects, saved conversations and private history retrieval', async t => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
   Object.defineProperty(globalThis, 'indexedDB', { value: new IDBFactory(), configurable: true })
   t.after(() => {
+    closeAccounts()
     if (original) Object.defineProperty(globalThis, 'indexedDB', original)
     else delete globalThis.indexedDB
   })
@@ -38,6 +40,8 @@ test('projects, saved conversations and private history retrieval', async t => {
       }
       request.onsuccess = () => { request.result.close(); resolve() }
     })
+    await openAccounts()
+    await unlockUser('default', '')
     await checkHistoryStorage()
     assert.equal((await listHistory())[0].name, 'From v4')
     assert.equal((await readFileReference('old')).fileId, 'original')
@@ -162,17 +166,9 @@ test('projects, saved conversations and private history retrieval', async t => {
     await run(false)
     await run(true, 32)
     assert.doesNotMatch(JSON.stringify(bodies.slice(3)), /search_chat_history|read_chat_history|Context for alpha|ginkgo tree/)
-    const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-      getItem: () => JSON.stringify({ version: 2, plugins: { history: { enabled: false } } }),
-    } })
-    try {
-      await run(true)
-      assert.doesNotMatch(JSON.stringify(bodies.at(-1)), /search_chat_history|read_chat_history/)
-      assert.match(JSON.stringify(bodies.at(-1)), /ginkgo tree/)
-    } finally {
-      if (storage) Object.defineProperty(globalThis, 'localStorage', storage)
-      else delete globalThis.localStorage
-    }
+    await writePreference('meow-settings-v1-tools', JSON.stringify({ version: 2, plugins: { history: { enabled: false } } }))
+    await run(true)
+    assert.doesNotMatch(JSON.stringify(bodies.at(-1)), /search_chat_history|read_chat_history/)
+    assert.match(JSON.stringify(bodies.at(-1)), /ginkgo tree/)
   })
 })

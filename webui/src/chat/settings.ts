@@ -1,3 +1,4 @@
+import { readPreference as stored, writePreference } from './localUsers.ts'
 import { useEffect, useState } from 'react'
 
 import { validatePluginSettings, withPluginDefaults } from '../plugins/index.ts'
@@ -34,12 +35,6 @@ export interface AsrSettings { endpoint: string; model: string; apiKey: string }
 type Sections = { tools: PluginSettings; model: ModelSettings; mcp: McpSettings; asr: AsrSettings }
 type Section = keyof Sections
 const key = (section: Section) => 'meow-settings-v1-' + section
-
-const tabSettings = new Map<string, string>()
-function stored(name: string) {
-  if (tabSettings.has(name)) return tabSettings.get(name)!
-  try { return localStorage.getItem(name) } catch { return null }
-}
 
 function initialModel(): ModelSettings {
   const oldId = stored('meow-model-id')
@@ -234,7 +229,7 @@ function load<S extends Section>(section: S) {
   const value = readers[section]() as Sections[S]
   return { value, revision: stored(key(section)) }
 }
-export function saveSetting<S extends Section>(section: S, input: Sections[S], expectedRevision: string | null) {
+export async function saveSetting<S extends Section>(section: S, input: Sections[S], expectedRevision: string | null) {
   if (stored(key(section)) !== expectedRevision) throw new Error('Settings changed in another tab. Reload before saving.')
   const validators: { [K in Section]: (v: Sections[K]) => Sections[K] } = {
     model: validateModelPreferences, mcp: validateMcp, asr: validateAsr, tools: validatePluginSettings,
@@ -242,11 +237,8 @@ export function saveSetting<S extends Section>(section: S, input: Sections[S], e
   const value = validators[section](input)
   const name = key(section)
   const serialized = JSON.stringify(section === 'tools' ? { version: 2, plugins: value } : value)
-  try {
-    localStorage.setItem(name, serialized)
-    tabSettings.delete(name)
-  } catch { tabSettings.set(name, serialized) }
-  return { value, revision: serialized, temporary: tabSettings.has(name) }
+  const temporary = await writePreference(name, serialized, expectedRevision)
+  return { value, revision: serialized, temporary }
 }
 
 export function useSetting<S extends Section>(section: S) {
@@ -260,8 +252,8 @@ export function useSetting<S extends Section>(section: S) {
   let error = ''
   let record: ReturnType<typeof load<S>> | null = null
   try { record = load(section) } catch { error = 'Could not read settings from browser storage.' }
-  function save(input: Sections[S], expectedRevision: string | null) {
-    const result = saveSetting(section, input, expectedRevision)
+  async function save(input: Sections[S], expectedRevision: string | null) {
+    const result = await saveSetting(section, input, expectedRevision)
     reload()
     return result
   }

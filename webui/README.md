@@ -41,7 +41,17 @@ Calls using DeepSeek Official disable thinking for the call turn and connect to 
 
 In **Settings → MCP servers**, add a Streamable HTTP or SSE endpoint, or paste a compatible `mcpServers` object in **Edit JSON**. Apply edits, then test or save the list. The built-in MCP clock runs in the page. A stdio-only server needs to offer a browser-accessible HTTP endpoint before it can be used here. Cross-origin endpoints must allow the page's origin and headers through CORS. For session-based Streamable HTTP, expose the `Mcp-Session-Id` response header.
 
-Model and voice settings, API keys and MCP configuration are stored in this site's localStorage. If the browser refuses persistent storage, the settings remain usable for the current tab. Clearing site data clears saved settings. Chat history and attachments use IndexedDB.
+## Local users and password protection
+
+On first launch, version 1.0 migrates the previous chats, projects, attachments and preferences into **Default user**. Back up important chats and keep separate copies of project files and credentials before upgrading. If an old tab blocks the upgrade, close it and retry. Older builds cannot read the upgraded database.
+
+- A single passwordless default user enters chat directly. Choose the name in the sidebar, then **Switch or create user → Create user** to add a separate user. Multiple users share a chooser at startup.
+- Choose **Edit name and password → Set password** to encrypt an existing user. Use a strong, unique password. There is no password recovery service. Use the lock beside the user name before leaving a shared device. Reloading requires a fresh unlock. Changing or removing an existing password requires the current password.
+- Each user has separate chats, projects, files, PDF references, search results, imports, exports, API keys, model and voice settings, MCP headers, tool preferences, language and theme. Additional users can be removed from their own user panel after confirming their name and any password.
+- IndexedDB storage belongs to this site or app installation. Clearing site data removes all local users. If storage is blocked, temporary chat can keep settings in memory for the tab. There is no cross-device sync.
+- Passwordless data is stored in plaintext and anyone using the browser can access it. Protect the default user before sharing a device. User names, protection status, IDs and index relationships remain visible. Password protection does not cover unlocked sessions, compromised devices, exported files, or data sent to configured services.
+
+Password protection requires Web Crypto in a secure context such as HTTPS or localhost. A random 256-bit data key is wrapped with a password-derived key using PBKDF2-HMAC-SHA256 with a random 16-byte salt and [600,000 iterations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2). Each encrypted record uses [AES-GCM with a fresh 96-bit nonce](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams) and authenticates the user, store and record ID. Password changes rewrap the data key. Enabling or removing protection converts content and settings in a single transaction.
 
 ## Projects and history search
 

@@ -40,11 +40,9 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
         await testModel(value, controller.signal)
         setMessage('Model accepted the test request.')
       } else {
-        const saved = setting.save(value, baseline.current)
+        const saved = await setting.save(value, baseline.current)
         baseline.current = saved.revision
         setValue(saved.value)
-        // Local storage writes synchronously. Give the pressed button time to show feedback.
-        await new Promise(resolve => window.setTimeout(resolve, 320))
         if (controller.signal.aborted) return
         setMessage(saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.' : 'Settings saved.')
       }

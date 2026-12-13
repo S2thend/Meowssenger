@@ -37,14 +37,14 @@ export default function PluginSettingsForm({ plugin, setting }: { plugin: ToolPl
   }
   return <section className="settings-card">
     <h2>{t(plugin.title)}</h2>
-    <form className="config-fields" onSubmit={event => {
+    <form className="config-fields" onSubmit={async event => {
       event.preventDefault()
       if (!draft) return
       try {
         if (JSON.stringify(draft.baseline) !== JSON.stringify(savedConfig)) {
           throw new Error('Settings changed in another tab. Reload before saving.')
         }
-        const saved = setting.save({ ...record.value, [plugin.id]: value }, record.revision)
+        const saved = await setting.save({ ...record.value, [plugin.id]: value }, record.revision)
         setDraft(null)
         setMessage(saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.' : 'Settings saved.')
       } catch (cause) { setMessage(errorMessage(cause)) }

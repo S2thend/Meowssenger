@@ -1,3 +1,4 @@
+import { writePreference, lockUser } from '../src/chat/localUsers.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { pluginTools, plugins } from '../src/plugins/index.ts'
@@ -174,10 +175,8 @@ test('route uses lat,lon on the wire and keeps GeoJSON local across history repl
 })
 
 test('the agent resolves place and route refs in a single reply without sending geometry or map keys to the model', async t => {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k =>
-    k === 'meow-settings-v1-tools' ? JSON.stringify({ world: { enabled: true, apiKey: geoKey } }) : null } })
-  t.after(() => { if (saved) Object.defineProperty(globalThis, 'localStorage', saved); else delete globalThis.localStorage })
+  t.after(() => lockUser())
+  await writePreference('meow-settings-v1-tools', JSON.stringify({ world: { enabled: true, apiKey: geoKey } }))
   let turn = 0, markers
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url.startsWith('https://api.geoapify.com/')) {
