@@ -4,8 +4,7 @@ import { validatePluginSettings, withPluginDefaults } from '../plugins/index.ts'
 import type { PluginSettings } from '../plugins/types'
 import { isDeepSeekAsr } from './deepseek-asr.ts'
 
-export const deepSeekBaseUrl = 'https://api.deepseek.com'
-export const deepSeekModelId = 'deepseek-flash'
+import { deepSeekBaseUrl, deepSeekModelId, providerPreset, providers, speechModel, transcriptionModel, voiceFor, type ProviderId } from './providers.ts'
 
 export const defaultMaxRoundsPerReply = 160
 
@@ -16,7 +15,7 @@ export function getMaxRoundsPerReply(value = defaultMaxRoundsPerReply) {
 
 export interface ModelSettings {
   maxRoundsPerReply?: number
-  provider?: 'deepseek-official'
+  provider?: ProviderId
   speech?: SpeechSettings
   api: 'openai-completions' | 'anthropic-messages'
   baseUrl: string
@@ -95,6 +94,9 @@ export interface SpeechSettings {
   asr: AsrSettings
   tts: { endpoint: string; apiKey: string }
   voice: 'stella' | 'tide'
+  sharedAsrModel?: string
+  sharedTtsModel?: string
+  sharedVoice?: string
   autoRead: boolean
   acousticInterrupt?: boolean
   reviewInterrupt?: boolean
@@ -106,30 +108,61 @@ export function speechPreferences(model: ModelSettings | undefined, legacy?: Asr
     tts: { endpoint: deepSeekBaseUrl + '/v1/tools/tts', apiKey: '' }, voice: 'stella', autoRead: false,
   }
 }
+export function selectProvider(value: ModelSettings, selection: ProviderId | ModelSettings['api']): ModelSettings {
+  const preset = providerPreset(selection)
+  const speech = value.speech && { ...value.speech }
+  if (speech) {
+    delete speech.sharedAsrModel
+    delete speech.sharedTtsModel
+    delete speech.sharedVoice
+    if (!preset) {
+      if (speech.input === 'shared') speech.input = 'off'
+      if (speech.output === 'shared') speech.output = 'off'
+    }
+  }
+  if (preset) {
+    const sameEndpoint = value.baseUrl.replace(/\/+$/, '') === preset.baseUrl
+    return { ...value, speech, provider: selection as ProviderId, api: 'openai-completions', baseUrl: preset.baseUrl,
+      id: (sameEndpoint && value.id) || preset.model, apiKey: sameEndpoint ? value.apiKey : '' }
+  }
+  const api = selection as ModelSettings['api']
+  return { ...value, speech, api, provider: undefined, id: '', apiKey: '',
+    baseUrl: api === 'anthropic-messages' ? 'https://api.anthropic.com' : providers['openai-official'].baseUrl }
+}
+
 export function composerAsr(model: ModelSettings | undefined, legacy?: AsrSettings): AsrSettings | undefined {
   const speech = speechPreferences(model, legacy)
   if (speech.input === 'separate') return speech.asr
-  if (speech.input === 'shared' && model?.provider === 'deepseek-official' && model.apiKey) {
-    return { endpoint: deepSeekBaseUrl + '/v1/tools/asr', model: '', apiKey: model.apiKey }
+  const preset = providerPreset(model?.provider)
+  if (speech.input === 'shared' && model?.apiKey && preset) {
+    return { endpoint: preset.asrEndpoint, model: transcriptionModel(preset, speech.sharedAsrModel), apiKey: model.apiKey }
   }
 }
 export function replyTts(model?: ModelSettings) {
   const speech = model?.speech
   if (!speech || speech.output === 'off') return
-  const connection = speech.output === 'separate' ? speech.tts : model.provider === 'deepseek-official' && model.apiKey
-    ? { endpoint: deepSeekBaseUrl + '/v1/tools/tts', apiKey: model.apiKey } : undefined
-  if (connection) return { ...connection, voice: speech.voice, autoRead: speech.autoRead }
+  const preset = providerPreset(speech.output === 'shared' ? model.provider : 'deepseek-official')
+  if (!preset) return
+  const tts = speechModel(preset, speech.sharedTtsModel)
+  const endpoint = tts.transport === 'deepseek' ? deepSeekBaseUrl + '/v1/tools/tts'
+    : preset.baseUrl + (tts.transport === 'realtime' ? '/realtime/client_secrets' : '/audio/speech')
+  const connection = speech.output === 'separate' ? speech.tts : speech.output === 'shared' && model.apiKey
+    ? { endpoint, apiKey: model.apiKey } : undefined
+  if (!connection) return
+  return { ...connection, transport: tts.transport, format: tts.format, model: tts.id,
+    voice: voiceFor(tts, tts.transport === 'deepseek' ? speech.voice : speech.sharedVoice), autoRead: speech.autoRead }
 }
 export function validateModel(input: ModelSettings, requireOfficialKey = true): ModelSettings {
   const maxRoundsPerReply = getMaxRoundsPerReply(input.maxRoundsPerReply)
-  if (input.provider === 'deepseek-official') {
+  const preset = providerPreset(input.provider)
+  if (preset) {
     const apiKey = input.apiKey.trim()
-    if (requireOfficialKey && !apiKey) throw new Error('Enter your DeepSeek API key.')
+    if (requireOfficialKey && !apiKey) throw new Error('Enter your ' + preset.name + ' API key.')
     const id = input.id.trim()
-    if (!id) throw new Error('Enter a DeepSeek model ID.')
-    return { maxRoundsPerReply, provider: input.provider, api: 'openai-completions', baseUrl: deepSeekBaseUrl,
-      id, apiKey }
+    if (!id) throw new Error('Enter a model ID.')
+    return { maxRoundsPerReply, provider: input.provider, api: 'openai-completions', baseUrl: preset.baseUrl, id, apiKey }
   }
+  if (input.provider) throw new Error('Set the model ID and API base URL in Settings → Model API.')
   if (!['openai-completions','anthropic-messages'].includes(input.api) || !input.id?.trim() || !input.baseUrl?.trim()) {
     throw new Error('Set the model ID and API base URL in Settings → Model API.')
   }
@@ -157,6 +190,7 @@ function validateModelPreferences(input: ModelSettings): ModelSettings {
   const speech = input.speech
   // Standalone voice settings can also be saved before choosing a chat model.
   const needsModelKey = !speech || speech.input === 'shared' || speech.output === 'shared'
+  if (speech && needsModelKey && !providerPreset(input.provider)) throw new Error('Select a supported provider to share the model key.')
   const model = speech && !input.provider && !input.id && !input.baseUrl && !input.apiKey
     ? { maxRoundsPerReply: getMaxRoundsPerReply(input.maxRoundsPerReply), api: input.api, baseUrl: '', id: '', apiKey: '' } : validateModel(input, needsModelKey)
   if (!speech) return model

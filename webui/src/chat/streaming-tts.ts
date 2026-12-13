@@ -1,6 +1,7 @@
 import type { TtsConnection } from './tts'
 
 export function streamingVoiceUrl(connection: TtsConnection) {
+  if (connection.transport && connection.transport !== 'deepseek') return
   const url = new URL(connection.endpoint)
   if (url.protocol !== 'wss:' && url.protocol !== 'ws:') {
     if (url.origin !== 'https://api.deepseek.com' || url.pathname.replace(/\/$/, '') !== '/v1/tools/tts') return
@@ -17,6 +18,15 @@ export function readableSnapshot(text: string) {
   return text.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, '')
     .replace(/(^|\n)[ \t]*(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?(?:\n[ \t]*\2(?=\s|$)|$)|$)/g, '$1')
     .replace(/(?:<t?h?i?n?k?|[`~]{1,2})$/i, '')
+}
+
+export function pcmBuffer(ctx: AudioContext, bytes: ArrayBuffer) {
+  if (bytes.byteLength % 2) throw new Error('Invalid PCM audio frame.')
+  const samples = new DataView(bytes)
+  const buffer = ctx.createBuffer(1, bytes.byteLength / 2, 24000)
+  const channel = buffer.getChannelData(0)
+  for (let i = 0; i < channel.length; i++) channel[i] = samples.getInt16(i * 2, true) / 32768
+  return buffer
 }
 
 // Each socket accepts incremental text and sends raw 24 kHz mono PCM16 frames.
@@ -61,11 +71,7 @@ export function streamSpeech(url: string, key: string, ctx: AudioContext, signal
 
   function play(bytes: ArrayBuffer) {
     if (!bytes.byteLength) return
-    if (bytes.byteLength % 2) throw new Error('Invalid PCM audio frame.')
-    const samples = new DataView(bytes)
-    const buffer = ctx.createBuffer(1, bytes.byteLength / 2, 24000)
-    const channel = buffer.getChannelData(0)
-    for (let i = 0; i < channel.length; i++) channel[i] = samples.getInt16(i * 2, true) / 32768
+    const buffer = pcmBuffer(ctx, bytes)
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.connect(call?.output ?? ctx.destination)

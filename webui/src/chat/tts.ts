@@ -40,11 +40,14 @@ export function* speechChunks(text: string) {
 }
 
 export async function synthesize(text: string, settings: TtsConnection, signal: AbortSignal) {
+  if (settings.transport === 'realtime') throw new Error('Invalid TTS response.')
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (settings.apiKey) headers.Authorization = 'Bearer ' + settings.apiKey
   const response = await browserFetch(settings.endpoint, {
     method: 'POST', headers, signal,
-    body: JSON.stringify({ text, voice_id: settings.voice, format: 'wav', filter_markdown: true }),
+    body: JSON.stringify(settings.transport === 'speech'
+      ? { model: settings.model, input: text, voice: settings.voice, response_format: settings.format }
+      : { text, voice_id: settings.voice, format: 'wav', filter_markdown: true }),
   })
   await checkResponse(response)
   return response.arrayBuffer()

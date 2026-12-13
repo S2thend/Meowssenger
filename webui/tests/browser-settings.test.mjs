@@ -54,8 +54,12 @@ test('browser settings persist per origin and work in memory when persistent sto
   assert.deepEqual(readAsr(), { endpoint: '', model: 'whisper-1', apiKey: '' })
   blocked = true
   const changed = { ...model, id: 'tab-only', maxRoundsPerReply: 12 }
-  assert.equal(saveSetting('model', changed, first.revision).temporary, true)
+  const tab = saveSetting('model', changed, first.revision)
+  assert.equal(tab.temporary, true)
   assert.deepEqual(readModel(), changed)
+  blocked = false
+  assert.equal(saveSetting('model', model, tab.revision).temporary, false)
+  assert.equal(readModel().id, 'custom')
   assert.equal(forbidden.mock.callCount(), 0)
 })
 

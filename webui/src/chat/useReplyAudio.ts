@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { streamProviderSpeech } from './provider-speech'
 import { streamSpeech, streamingVoiceUrl } from './streaming-tts'
 import { errorMessage, messageText } from './types'
 import type { MessageNode } from './messageTree'
@@ -35,7 +36,7 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
     stop()
     if (context.current) void context.current.close().catch(() => {})
     context.current = null
-  }, [stop, connection?.endpoint, connection?.apiKey, connection?.voice, connection?.autoRead])
+  }, [stop, connection?.endpoint, connection?.apiKey, connection?.voice, connection?.model, connection?.autoRead])
 
   // Start the audio context during the send/play gesture so later auto-play is permitted.
   function prepare(call?: CallPlayback): ReplyReader | undefined {
@@ -61,21 +62,24 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
     }
     const settings = connection
     const url = streamingVoiceUrl(settings)
-    let useHttp = !url
+    const providerSpeech = settings.transport === 'speech' || settings.transport === 'realtime'
+    let useHttp = !url && !providerSpeech
     let finalMessage: MessageNode | undefined
     let stream: ReturnType<typeof streamSpeech> | undefined
-    function openStream(url: string) {
-      const started = streamSpeech(url, settings.apiKey, ctx, signal, (error, playedAudio) => {
+    function openStream() {
+      function onEnd(error: Error | undefined, playedAudio: boolean) {
         if (active.current !== controller) return
         setPlaying(null)
-        if (error && !playedAudio && /^https?:/i.test(settings.endpoint)) {
+        if (!providerSpeech && error && !playedAudio && /^https?:/i.test(settings.endpoint)) {
           useHttp = true
           if (finalMessage) void readFull(finalMessage)
         } else if (error) {
           setError(error.message)
           controller.abort()
         }
-      }, call)
+      }
+      const started = providerSpeech ? streamProviderSpeech(settings, ctx, signal, onEnd, call)
+        : streamSpeech(url!, settings.apiKey, ctx, signal, onEnd, call)
       void ensureReady().catch(cause => {
         if (signal.aborted || stream !== started) return
         setError(errorMessage(cause))
@@ -84,16 +88,16 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
       return started
     }
     // Overlap the WebSocket handshake with ASR and time to first token.
-    if (call && url) {
-      stream = openStream(url)
+    if (call && !useHttp) {
+      stream = openStream()
       stream.preconnect()
     }
     function update(message: MessageNode, complete = false) {
       if (signal.aborted || message.type !== 'bot') return
       const text = messageText(message)
       if (text.trim()) call?.onText()
-      if (!url || useHttp || (!stream && !text.trim())) return
-      stream ??= openStream(url)
+      if (useHttp || (!stream && !text.trim())) return
+      stream ??= openStream()
       setPlaying(message.id)
       stream.update(text, complete)
     }

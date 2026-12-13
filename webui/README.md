@@ -4,9 +4,17 @@ Run `npm ci` and `npm run dev` for development. `npm run build` creates the stat
 
 The interface follows the browser language. Use the language selector in the top bar to choose English or 简体中文. The Chinese product name is 喵呜传书. This preference is stored in the browser.
 
-In **Settings → Model API**, select OpenAI-compatible Chat Completions, Anthropic Messages or **DeepSeek Official**. New installations default to DeepSeek Official. The official preset supplies the endpoint and an editable `deepseek-flash` model ID. Enter the model key once. **Test model** sends a short prompt.
+In **Settings → Model API**, choose **DeepSeek Official** (default), **OpenAI Official** or **OpenRouter**. Enter your personal API key, click **Use one … key for chat and voice**, then **Save settings**. The chat model ID is editable. **Test model** sends a short chat prompt only. OpenAI-compatible Chat Completions and Anthropic Messages remain available with custom URLs.
 
-Scroll down to **Voice input** and **Read aloud**. Each has its own connection setting. Choose **Off**, reuse the official DeepSeek model key, or configure a separate endpoint and key. **Save settings** applies the whole page. Switching a connection off preserves its separate credentials.
+| Preset | Default chat | Transcription | Read aloud |
+| --- | --- | --- | --- |
+| DeepSeek | `deepseek-flash` | DeepSeek ASR | DeepSeek TTS |
+| OpenAI | `gpt-5.4-mini` | `gpt-transcribe` | `gpt-realtime-2.1-mini` |
+| OpenRouter | `openai/gpt-5.4-mini` | `openai/gpt-transcribe` | `x-ai/grok-voice-tts-1.0` |
+
+Each voice feature can also be disabled or configured separately. The shared key is sent only to the selected preset's fixed endpoints. Changing providers clears the key when the endpoint changes. Use a trusted device and your own restricted key. Chat, transcription and speech may each incur charges. A shared key does not guarantee access to every model.
+
+OpenAI Realtime uses a short-lived credential for the WebSocket. It receives visible reply text in phrases and streams AI-generated audio that may differ from the written wording. The optional `gpt-4o-mini-tts` Speech API model is [scheduled to shut down January 6, 2027](https://developers.openai.com/api/docs/guides/text-to-speech/). OpenRouter offers alternative transcription models and Gemini Flash TTS. Each synthesized phrase plays after its audio has downloaded. No speech request automatically falls back to another provider.
 
 Voice input requires HTTPS or localhost and microphone permission. Hold to record, release to transcribe, or slide up to cancel. DeepSeek accepts up to two minutes per hold. The browser uploads native Ogg Opus when available. Other browsers capture 16 kHz mono PCM during recording or convert to WAV on release. For other transcription providers, enter an OpenAI-compatible endpoint and model ID.
 

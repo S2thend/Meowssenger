@@ -133,7 +133,7 @@ export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props)
     <dialog ref={dialog} className="call-dialog" aria-label={t('Voice call')}
       onCancel={event => { event.preventDefault(); hangUp() }}
       onClose={() => { if (!dialog.current?.open && (session.current || setup)) hangUp() }}>
-      <header><Icon name="phone" size={16} />{t('Voice call')}{state && !error && <Duration />}</header>
+      <header><Icon name="phone" size={16} />{t('Voice call')}<small>{t('AI voice')}</small>{state && !error && <Duration />}</header>
       {setup && <div className="call-setup"><p>{setup}</p><button type="button" className="primary" onClick={hangUp}>{t('Close')}</button></div>}
       {state && <>
         <div className="call-center">
