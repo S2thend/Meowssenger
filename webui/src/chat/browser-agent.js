@@ -4,6 +4,7 @@ import { modelStream } from './model-stream.js'
 import { recordMessage, replayMessages } from './transcript.ts'
 import { MapSources, mapToolInstructions } from './map.ts'
 import { artifactTools } from './artifacts.ts'
+import { imageTools } from './image-generation.ts'
 import { pluginTools } from '../plugins/index.ts'
 import { getMaxRoundsPerReply, readOtherTools } from './settings.ts'
 import { connectMcp } from './mcp-client.js'
@@ -28,7 +29,7 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
   try {
     const pdfRefs = await deepSeekPdfReferences(history, model, signal, persistFileRefs, reportUploadProgress)
     reportUploadProgress?.(null)
-    const images = history.flatMap(message => message.parts.filter(part => part.type === 'attachment' && !part.payload.omitted &&
+    const images = history.filter(message => message.type === 'user').flatMap(message => message.parts.filter(part => part.type === 'attachment' && !part.payload.omitted &&
       (part.payload.mime.startsWith('image/') || (part.payload.mime === 'text/plain' && /\.svg$/i.test(part.payload.name)))))
     const imageLabel = images.length > 1 ? images.length + ' images' : images[0]?.payload.name
     const messages = replayMessages(history, model, pdfRefs)
@@ -37,7 +38,7 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
     // Index past tool results before the place and route tools reuse their refs.
     const artifacts = maxTokens ? [] : artifactTools(history, sources)
     const plugins = maxTokens ? [] : await pluginTools(readOtherTools(), sources)
-    const tools = [...connection.tools, ...artifacts, ...plugins]
+    const tools = [...connection.tools, ...artifacts, ...plugins, ...(maxTokens ? [] : imageTools(model))]
     const systemPrompt = chatInstructions(voiceCall) + mapToolInstructions(plugins)
     const loop = agentLoopContinue({ messages, tools, systemPrompt }, { model, convertToLlm: m => m }, signal,
       (target, context, options) => modelStream(target, context, { ...options, voiceCall, maxTokens, imageLabel, reportUploadProgress, roundLimitReached: ++runs > maxRoundsPerReply ? maxRoundsPerReply : undefined }))

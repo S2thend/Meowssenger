@@ -88,6 +88,8 @@ export default function ChatView({ chat, model, audio, suggestion }: { suggestio
             })}
           </Suspense>
           {chat.busy && !chat.uploadProgress && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">{t('Thinking…')}</p>}
+          {chat.busy && chat.messages.at(-1)?.parts.some(part => part.type === 'tool_call' && part.payload.tool_name === 'generate_image') &&
+            <p className="thinking" role="status">{t('Generating image…')}</p>}
         </div>
       </div>}
       <div className="composer-zone">

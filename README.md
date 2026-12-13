@@ -84,6 +84,7 @@ npm run dev
 
 - **对照不同回答。** 编辑之前的提问或点击「重新生成回复」，可以在同一段对话里切换不同版本。点击「从这里创建分支」，可以沿着选中的回答继续聊。
 - **带着材料提问。** 将文本、图片或 PDF 添加到输入框，随问题一起发送。可处理的附件类型取决于所选模型。
+- **在聊天中生成图片。** 在「设置 → 模型 API」选 [OpenAI 官方](https://developers.openai.com/api/docs/guides/image-generation/) 或 [OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/image-generation)，在「图片生成」中勾选共用聊天密钥，选择图片模型和画幅后保存。使用支持工具调用的聊天模型，直接说「画一张横版的水彩猫咪明信片」即可。GPT Image 还可选画质。图片可以点开放大、下载，也会随对话附件一起备份。当前支持文字生成新图，每条回复最多请求一次。生图默认关闭，可能单独计费，测试聊天模型时不会生图。
 - **创建交互作品（Artifact）。** 支持工具调用的模型可以创建和更新作品。你可以在面板中预览带 JavaScript 的 HTML、运行 JavaScript 或 Python 片段，也可以在地图上对比多个地点和出行路线。
 - **按住说话，听取回复。** 在模型设置下方分别开启「语音输入」和「朗读」。DeepSeek、OpenAI、OpenRouter 均可复用各自的模型密钥，也可分别关闭或单独配置。密钥保存在当前浏览器，请仅在可信设备上使用。三种调用可能分别计费。按住录音、松开转写，文字会进入草稿。DeepSeek 语音输入优先直传 Ogg Opus，其余设备使用 WAV。打开自动朗读后，DeepSeek 会在生成回复时分段接收正文并返回音频，收到即可播放。自定义接口可填写兼容 DeepSeek 协议的 WebSocket 地址；普通 HTTP 朗读接口在回复完成后播放。麦克风需要 HTTPS 或 localhost 环境和浏览器授权。
 - **OpenAI 和 OpenRouter 语音。** OpenAI 官方默认用 `gpt-transcribe` 转写，使用短期凭证连接 `gpt-realtime-2.1-mini` 流式朗读，语音措辞可能与原文略有不同。兼容选项 `gpt-4o-mini-tts` [计划于 2027 年 1 月 6 日停用](https://developers.openai.com/api/docs/guides/text-to-speech/)。OpenRouter 默认使用 `openai/gpt-transcribe` 和 Grok Voice，支持切换为 Gemini 朗读及对应音色，按短句分批播放。两者都保留文字对话和原有工具。实际可用模型由账户权限、余额及服务地区决定。

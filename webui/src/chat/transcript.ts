@@ -1,5 +1,5 @@
 import { userContent } from './attachments.ts'
-import type { Message, MessagePart } from './types.ts'
+import type { AttachmentPart, Message, MessagePart } from './types.ts'
 import type { ModelSettings } from './settings'
 
 type Text = { type: 'text'; text: string }
@@ -7,7 +7,7 @@ type ToolCall = { type: 'toolCall'; id: string; name: string; arguments: Record<
 type Reasoning = Extract<MessagePart, { type: 'metadata' }>['payload']
 type AssistantBlock = ToolCall | Text | Reasoning
 type Assistant = { role: 'assistant'; content: AssistantBlock[]; timestamp: number }
-type ToolResult = { role: 'toolResult'; toolCallId: string; toolName: string; content: Text[]; isError: boolean; timestamp: number; details?: { routeGeometry?: unknown } }
+type ToolResult = { role: 'toolResult'; toolCallId: string; toolName: string; content: Text[]; isError: boolean; timestamp: number; details?: { routeGeometry?: unknown; generatedImage?: AttachmentPart } }
 type User = { role: 'user'; content: ReturnType<typeof userContent>; timestamp: number }
 
 function source(model: ModelSettings) {
@@ -16,6 +16,8 @@ function source(model: ModelSettings) {
 
 export function recordMessage(message: Assistant | ToolResult, model: ModelSettings): Message {
   if (message.role === 'toolResult') {
+    // Store image bytes alongside the result for display and backup. Replay only sends tool_output.
+    const image = message.toolName === 'generate_image' && !message.isError && message.details?.generatedImage
     return {
       type: 'tool', created_time: message.timestamp,
       parts: [{ type: 'tool_output', payload: {
@@ -24,7 +26,7 @@ export function recordMessage(message: Assistant | ToolResult, model: ModelSetti
         // Keep exact geometry locally and out of the model's context on replay.
         ...(message.toolName === 'plan_world_route' && message.details?.routeGeometry
           ? { routeGeometry: message.details.routeGeometry } : {}),
-      } }],
+      } }, ...(image ? [image] : [])],
     }
   }
   const parts = message.content.map((block): MessagePart => {

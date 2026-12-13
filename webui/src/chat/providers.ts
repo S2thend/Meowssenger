@@ -5,6 +5,16 @@ export const deepSeekModelId = 'deepseek-flash'
 const openAI = 'https://api.openai.com/v1'
 const openRouter = 'https://openrouter.ai/api/v1'
 const openAIVoices = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer']
+const gptImages = ['gpt-image-2.5-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst']
+export const imageRatios = ['auto', '1:1', '3:2', '2:3'] as const
+export const imageQualities = ['auto', 'low', 'medium', 'high'] as const
+
+export interface ImageSettings {
+  enabled: boolean
+  model: string
+  ratio: typeof imageRatios[number]
+  quality: typeof imageQualities[number]
+}
 
 type SpeechModel = {
   id: string
@@ -19,6 +29,7 @@ interface Preset {
   asrEndpoint: string
   asrModels: string[]
   ttsModels: SpeechModel[]
+  images?: { endpoint: string; models: string[] }
 }
 
 export const providers = {
@@ -29,6 +40,7 @@ export const providers = {
   },
   'openai-official': {
     name: 'OpenAI', baseUrl: openAI, model: 'gpt-5.4-mini',
+    images: { endpoint: openAI + '/images/generations', models: gptImages },
     asrEndpoint: openAI + '/audio/transcriptions', asrModels: ['gpt-transcribe'],
     ttsModels: [
       { id: 'gpt-realtime-2.1-mini', transport: 'realtime', format: 'pcm', voices: [...openAIVoices, 'verse'] },
@@ -37,6 +49,10 @@ export const providers = {
   },
   openrouter: {
     name: 'OpenRouter', baseUrl: openRouter, model: 'openai/gpt-5.4-mini',
+    images: { endpoint: openRouter + '/images', models: [
+      'google/gemini-3.1-flash-image', ...gptImages.map(id => 'openai/' + id),
+      'black-forest-labs/flux.2-klein-4b', 'bytedance-seed/seedream-4.5',
+    ] },
     asrEndpoint: openRouter + '/audio/transcriptions',
     asrModels: ['openai/gpt-transcribe', 'openai/whisper-large-v3-turbo', 'elevenlabs/scribe-v2'],
     ttsModels: [
@@ -50,6 +66,22 @@ export type ProviderId = keyof typeof providers
 
 export function providerPreset(id?: string): Preset | undefined {
   return id && Object.hasOwn(providers, id) ? providers[id as ProviderId] : undefined
+}
+
+export function supportsImageQuality(model: string) {
+  return gptImages.includes(model.replace(/^openai\//, ''))
+}
+
+export function imagePreferences(preset: Preset, saved?: ImageSettings): ImageSettings | undefined {
+  if (!preset.images) return
+  const valid = saved && preset.images.models.includes(saved.model)
+  // Never silently bill a different model if a saved choice becomes unavailable.
+  return {
+    enabled: !!valid && saved.enabled === true,
+    model: valid ? saved.model : preset.images.models[0],
+    ratio: saved && imageRatios.includes(saved.ratio) ? saved.ratio : 'auto',
+    quality: valid && supportsImageQuality(saved.model) && imageQualities.includes(saved.quality) ? saved.quality : 'auto',
+  }
 }
 
 export function speechModel(provider: Preset, id?: string) {

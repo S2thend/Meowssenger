@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/useI18n'
-import { memo, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
@@ -25,9 +25,30 @@ function Reasoning({ text }: { text: string }) {
   </details>
 }
 
+const GeneratedImage = memo(function GeneratedImage({ id, mime, data }: { id: string; mime: string; data: string }) {
+  const { t } = useI18n()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const src = 'data:' + mime + ';base64,' + data
+  const filename = 'image-' + id.slice(0, 8) + '.' + mime.slice(6)
+  return <figure className="generated-image">
+    <button type="button" aria-label={t('View full image')} onClick={() => dialog.current?.showModal()}>
+      <img src={src} loading="lazy" alt={t('Generated image')} />
+    </button>
+    <figcaption><a href={src} download={filename}>{t('Download image')}</a></figcaption>
+    <dialog ref={dialog} aria-label={t('Generated image')}>
+      <img src={src} loading="lazy" alt={t('Generated image')} />
+      <form method="dialog"><button className="config-button">{t('Close')}</button></form>
+    </dialog>
+  </figure>
+})
+
 const MessageContent = memo(function MessageContent({ message, artifacts, onArtifact }: { message: MessageNode } & ArtifactActions) {
   const { t } = useI18n()
   return message.parts.map((part, index) => {
+    if (message.type === 'tool' && part.type === 'attachment' && !part.payload.omitted &&
+      ['image/png', 'image/jpeg', 'image/webp'].includes(part.payload.mime)) {
+      return <GeneratedImage key={part.payload.id} id={part.payload.id} mime={part.payload.mime} data={part.payload.data} />
+    }
     if (part.type === 'attachment') return <span key={part.payload.id} className="file-chip">
       <AttachmentThumbnail file={part.payload} /><span>{part.payload.name}</span>
       {part.payload.omitted && <span className="missing-file">{t('Attachment not included')}</span>}
@@ -84,6 +105,7 @@ export default function MessageBubble({ message, onRead, playing, siblings, onEd
   const [draft, setDraft] = useState<string | null>(null)
   const timestamp = new Date(message.created_time)
   const user = message.type === 'user'
+  const image = message.type === 'tool' && message.parts.some(part => part.type === 'attachment' && part.payload.mime.startsWith('image/'))
 
   const position = siblings.indexOf(message.id)
 
@@ -104,7 +126,7 @@ export default function MessageBubble({ message, onRead, playing, siblings, onEd
     <article className={compact ? 'compact-message' : user ? 'message user' : 'message assistant'}>
       {!compact && <header className="message-byline">
         {message.type === 'bot' && <span className="small-cat"><Icon name="cat" size={17} /></span>}
-        <strong>{user ? t('You') : message.type === 'tool' ? t('Tool') : t('Huajuan')}</strong>
+        <strong>{user ? t('You') : image ? t('Generated image') : message.type === 'tool' ? t('Tool') : t('Huajuan')}</strong>
         {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>}
       </header>}
       <div className="message-body">

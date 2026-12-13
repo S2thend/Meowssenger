@@ -4,7 +4,7 @@ import { validatePluginSettings, withPluginDefaults } from '../plugins/index.ts'
 import type { PluginSettings } from '../plugins/types'
 import { isDeepSeekAsr } from './deepseek-asr.ts'
 
-import { deepSeekBaseUrl, deepSeekModelId, providerPreset, providers, speechModel, transcriptionModel, voiceFor, type ProviderId } from './providers.ts'
+import { deepSeekBaseUrl, deepSeekModelId, imagePreferences, providerPreset, providers, speechModel, transcriptionModel, voiceFor, type ImageSettings, type ProviderId } from './providers.ts'
 
 export const defaultMaxRoundsPerReply = 160
 
@@ -17,6 +17,7 @@ export interface ModelSettings {
   maxRoundsPerReply?: number
   provider?: ProviderId
   speech?: SpeechSettings
+  imageGeneration?: ImageSettings
   api: 'openai-completions' | 'anthropic-messages'
   baseUrl: string
   id: string
@@ -122,11 +123,11 @@ export function selectProvider(value: ModelSettings, selection: ProviderId | Mod
   }
   if (preset) {
     const sameEndpoint = value.baseUrl.replace(/\/+$/, '') === preset.baseUrl
-    return { ...value, speech, provider: selection as ProviderId, api: 'openai-completions', baseUrl: preset.baseUrl,
+    return { ...value, speech, imageGeneration: undefined, provider: selection as ProviderId, api: 'openai-completions', baseUrl: preset.baseUrl,
       id: (sameEndpoint && value.id) || preset.model, apiKey: sameEndpoint ? value.apiKey : '' }
   }
   const api = selection as ModelSettings['api']
-  return { ...value, speech, api, provider: undefined, id: '', apiKey: '',
+  return { ...value, speech, imageGeneration: undefined, api, provider: undefined, id: '', apiKey: '',
     baseUrl: api === 'anthropic-messages' ? 'https://api.anthropic.com' : providers['openai-official'].baseUrl }
 }
 
@@ -157,10 +158,12 @@ export function validateModel(input: ModelSettings, requireOfficialKey = true): 
   const preset = providerPreset(input.provider)
   if (preset) {
     const apiKey = input.apiKey.trim()
-    if (requireOfficialKey && !apiKey) throw new Error('Enter your ' + preset.name + ' API key.')
+    const imageGeneration = input.imageGeneration && imagePreferences(preset, input.imageGeneration)
+    if ((requireOfficialKey || imageGeneration?.enabled) && !apiKey) throw new Error('Enter your ' + preset.name + ' API key.')
     const id = input.id.trim()
     if (!id) throw new Error('Enter a model ID.')
-    return { maxRoundsPerReply, provider: input.provider, api: 'openai-completions', baseUrl: preset.baseUrl, id, apiKey }
+    return { maxRoundsPerReply, provider: input.provider, api: 'openai-completions', baseUrl: preset.baseUrl, id, apiKey,
+      ...(imageGeneration && { imageGeneration }) }
   }
   if (input.provider) throw new Error('Set the model ID and API base URL in Settings → Model API.')
   if (!['openai-completions','anthropic-messages'].includes(input.api) || !input.id?.trim() || !input.baseUrl?.trim()) {

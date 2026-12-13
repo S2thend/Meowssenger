@@ -150,6 +150,13 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .message-body :is(ul, ol) { padding-left: 1.5em; list-style: revert; }
 .message-body blockquote, .reasoning { border-left: 2px solid var(--line); padding-left: .85em; color: var(--sub); }
 .message-body a { color: var(--accent); text-decoration: underline; }
+.generated-image > button { display: block; max-width: 100%; cursor: zoom-in; }
+.generated-image > button img { max-width: min(100%, 32rem); max-height: 58dvh; border-radius: 12px; }
+.generated-image figcaption { margin-top: 6px; font-size: 13px; }
+.generated-image dialog { margin: auto; background: var(--paper); color: var(--ink); border-radius: 12px; padding: 12px; }
+.generated-image dialog::backdrop { background: #101510c9; }
+.generated-image dialog img { max-height: 80dvh; max-width: 88vw; margin: auto; }
+.generated-image form { margin-top: 10px; text-align: right; }
 .message-body pre, .message-body :not(pre) > code { background: var(--rail); border-radius: 5px; }
 .message-body pre { overflow: auto; padding: 12px; }
 .message-body :not(pre) > code { padding: 2px 4px; }

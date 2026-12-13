@@ -2,7 +2,7 @@ import { useI18n } from '../i18n/useI18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { testModel } from '../chat/completions'
 import { defaultMaxRoundsPerReply, selectProvider, speechPreferences, useSetting, type ModelSettings, type Setting } from '../chat/settings'
-import { providerPreset, type ProviderId } from '../chat/providers'
+import { imagePreferences, providerPreset, supportsImageQuality, type ImageSettings, type ProviderId } from '../chat/providers'
 import SpeechSettingsFields from './SpeechSettingsFields'
 import { errorMessage } from '../chat/types'
 
@@ -11,6 +11,7 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
   const asr = useSetting('asr')
   const [value, setValue] = useState<ModelSettings>(() => ({ ...setting.record!.value, speech: speechPreferences(setting.record!.value, asr.record?.value) }))
   const preset = providerPreset(value.provider)
+  const images = preset && imagePreferences(preset, value.imageGeneration)
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState<'save' | 'test' | null>(null)
   const baseline = useRef(setting.record!.revision)
@@ -20,6 +21,10 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
   function update(patch: Partial<ModelSettings>) {
     setMessage('')
     setValue(previous => ({ ...previous, ...patch }))
+  }
+
+  function updateImages(patch: Partial<ImageSettings>) {
+    if (images) update({ imageGeneration: { ...images, ...patch } })
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -92,6 +97,39 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
           {preset && <p>{t('Use a personal key only on a trusted device. Chat, transcription and speech may be billed separately.')}</p>}
         </fieldset>
       </section>
+      {preset?.images && images && <section className="settings-card" aria-labelledby="image-heading">
+        <h2 id="image-heading">{t('Image generation')}</h2>
+        <div className="config-fields">
+          <label className="voice-option">
+            <input type="checkbox" checked={images.enabled} onChange={e => updateImages({ enabled: e.target.checked })} />
+            {t('Generate images with the same {provider} API key', { provider: preset.name })}
+          </label>
+          <p>{t('Ask for an image in chat. Your chat model needs tool support. Up to one image per reply, billed separately. Testing the model skips generation.')}</p>
+          {images.enabled && <>
+            <label>{t('Image model')}
+              <select value={images.model} onChange={e => updateImages({ model: e.target.value, quality: 'auto' })}>
+                {preset.images.models.map(id => <option key={id}>{id}</option>)}
+              </select>
+            </label>
+            <label>{t('Aspect ratio')}
+              <select value={images.ratio} onChange={e => updateImages({ ratio: e.target.value as ImageSettings['ratio'] })}>
+                <option value="auto">{t('Follow the prompt')}</option>
+                <option value="1:1">{t('Square · 1:1')}</option>
+                <option value="3:2">{t('Landscape · 3:2')}</option>
+                <option value="2:3">{t('Portrait · 2:3')}</option>
+              </select>
+            </label>
+            {supportsImageQuality(images.model) && <label>{t('Image quality')}
+              <select value={images.quality} onChange={e => updateImages({ quality: e.target.value as ImageSettings['quality'] })}>
+                <option value="auto">{t('Auto')}</option>
+                <option value="low">{t('Low')}</option>
+                <option value="medium">{t('Medium')}</option>
+                <option value="high">{t('High')}</option>
+              </select>
+            </label>}
+          </>}
+        </div>
+      </section>}
       <SpeechSettingsFields value={value.speech!} provider={value.provider} onChange={speech => update({ speech })} />
       <div className="config-actions settings-save">
         <button className="primary" type="submit" value="save" aria-busy={pending === 'save'}>

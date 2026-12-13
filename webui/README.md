@@ -20,6 +20,12 @@ Voice input requires HTTPS or localhost and microphone permission. Hold to recor
 
 DeepSeek Official streams reply text over WebSocket and plays incoming PCM frames as the model writes. A separate DeepSeek-compatible WebSocket endpoint also supports streaming. Custom HTTP TTS endpoints receive completed replies. Choose Stella or Tide and click **Read aloud** on an assistant reply. Enable **Automatically read replies aloud** for hands-free playback of new answers. Click **Stop reading** to interrupt playback.
 
+### Image generation
+
+Under **Settings → Model API**, select [OpenAI Official](https://developers.openai.com/api/docs/guides/image-generation/) or [OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/image-generation). Enable **Image generation** to reuse the chat key, choose a model and aspect ratio, and save. GPT Image models also offer quality controls. Use a chat model that supports tools and ask for a new image, such as “Draw a landscape watercolor postcard of a cat.” Click the picture to enlarge it or download it. Include attachments when backing up chats to keep the images.
+
+Generation is off by default and can incur separate charges. The app makes at most one text-to-image request per reply. **Test model** skips generation. Generated image bytes stay with the chat attachment and are excluded from subsequent model requests.
+
 ### Voice calls
 
 Enable both **Voice input** and **Read aloud**, save, then click the phone beside Send. Calls use the current conversation branch and read replies even when automatic reading is off. Hang up to continue typing. Your draft and attachments stay separate from voice turns. Hiding the page ends the call.
