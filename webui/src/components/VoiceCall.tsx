@@ -1,0 +1,160 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { preconnect } from 'react-dom'
+import { useI18n } from '../i18n/useI18n'
+import { readModel, validateModel, type AsrSettings } from '../chat/settings'
+import { errorMessage } from '../chat/types'
+import { spokenText } from '../chat/tts'
+import type { useChat } from '../chat/useChat'
+import type { useReplyAudio } from '../chat/useReplyAudio'
+import { startVoiceCall, type CallState } from '../chat/voice-call'
+import Icon from './Icon'
+import './VoiceCall.css'
+
+interface Props {
+  chat: ReturnType<typeof useChat>
+  audio: ReturnType<typeof useReplyAudio>
+  asr?: AsrSettings
+  onSend: () => void
+  onHangUp: () => void
+}
+
+function Duration() {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const start = performance.now()
+    const timer = setInterval(() => setSeconds(Math.floor((performance.now() - start) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return <time>{[Math.floor(seconds / 60), seconds % 60].map(part => String(part).padStart(2, '0')).join(':')}</time>
+}
+
+export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props) {
+  const { t, feedback } = useI18n()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const session = useRef<ReturnType<typeof startVoiceCall> | null>(null)
+  const [state, setState] = useState<CallState | null>(null)
+  const [setup, setSetup] = useState('')
+  const latest = useRef(chat)
+  const captions = useRef<HTMLDivElement>(null)
+  // Each turn must use the latest branch, including a fork selected before calling.
+  useLayoutEffect(() => { latest.current = chat })
+
+  function hangUp() {
+    session.current?.close()
+    session.current = null
+    dialog.current?.close()
+    setState(null)
+    setSetup('')
+    onHangUp()
+  }
+
+  function start() {
+    if (chat.busy || chat.loading) return
+    dialog.current?.showModal()
+    if (!asr?.endpoint || !audio.enabled) {
+      setSetup(t('Enable Voice input and Read aloud in Settings → Model API, then save your settings.'))
+      return
+    }
+    try {
+      const model = validateModel(readModel())
+      for (const url of [asr.endpoint, model.baseUrl]) {
+        preconnect(new URL(url).origin, { crossOrigin: 'anonymous' })
+      }
+    }
+    catch (cause) { setSetup(feedback(errorMessage(cause))); return }
+    audio.stop()
+    void import('../chat/browser-agent.js').catch(() => {})
+    session.current = startVoiceCall(asr, {
+      change: setState,
+      prepare: audio.onReplyStart,
+      send: (text, reader, accepted) => {
+        onSend()
+        return latest.current.send(text, [], accepted, reader)
+      },
+      interrupt: () => latest.current.stop(),
+    })
+  }
+
+  useEffect(() => {
+    if (state?.phase === 'replying' && !chat.busy && !audio.playing) session.current?.replyEnded()
+  }, [state?.phase, chat.busy, audio.playing])
+
+  useEffect(() => {
+    if (captions.current) captions.current.scrollTop = captions.current.scrollHeight
+  }, [chat.messages])
+
+  useEffect(() => {
+    const leave = () => {
+      if (!session.current) return
+      session.current.close()
+      dialog.current?.close()
+    }
+    const visibility = () => { if (document.hidden) leave() }
+    window.addEventListener('pagehide', leave)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      session.current?.close()
+      window.removeEventListener('pagehide', leave)
+      document.removeEventListener('visibilitychange', visibility)
+    }
+  }, [])
+
+  const replying = state?.phase === 'replying'
+  const speaking = state?.phase === 'speaking'
+  const error = state?.phase === 'error'
+  const status = error ? t('Call ended') : state?.phase === 'connecting' ? t('Waiting for microphone…')
+    : replying ? (state.latency ? t('Huajuan is speaking') : t('Thinking…'))
+    : state?.muted ? t('Microphone muted') : speaking ? t('Hearing you…')
+    : state?.phase === 'transcribing' ? t('Transcribing…') : t('Listening')
+  const last = chat.messages.at(-1)
+  const reply = state?.transcript && last?.type === 'bot' ? spokenText(last) : ''
+  const latency = state?.latency
+  const notice = state?.notice || (state?.transcript && (chat.error || audio.error))
+  return <>
+    <button type="button" className="call-button" aria-label={t('Voice call')} title={t('Voice call')}
+      disabled={chat.busy || chat.loading} onClick={start}><Icon name="phone" size={18} /></button>
+    <dialog ref={dialog} className="call-dialog" aria-label={t('Voice call')}
+      onCancel={event => { event.preventDefault(); hangUp() }}
+      onClose={() => { if (!dialog.current?.open && (session.current || setup)) hangUp() }}>
+      <header><Icon name="phone" size={16} />{t('Voice call')}{state && !error && <Duration />}</header>
+      {setup && <div className="call-setup"><p>{setup}</p><button type="button" className="primary" onClick={hangUp}>{t('Close')}</button></div>}
+      {state && <>
+        <div className="call-center">
+          <div className="call-orb" data-active={speaking || (replying && !!latency)} data-muted={state.muted || error}>
+            <Icon name={state.muted ? 'muted' : 'cat'} size={61} />
+          </div>
+          <h2 role="status">{status}</h2>
+          <div className="call-captions" ref={captions}>
+            {notice && <p className="chat-alert" role="alert">{feedback(notice)}</p>}
+            {state.transcript ? <>
+              <p><strong>{t('You')}</strong> {state.transcript}</p>
+              {reply && <p><strong>{t('Huajuan')}</strong> {reply}</p>}
+            </> : !notice && <p>{t('Speak naturally. Your messages will stay in this chat.')}</p>}
+          </div>
+        </div>
+        {latency && <details className="call-timing">
+          <summary>{t('Estimated time to first audio · {ms} ms', { ms: latency.total })}</summary>
+          {t('Pause {vad} · Transcription {asr} · First text {model} · Audio {tts} ms', latency)}
+        </details>}
+        {!error && <div className="call-options">
+          <label><input type="checkbox" checked={state.bargeIn} onChange={e => session.current?.setBargeIn(e.target.checked)} />{t('Interrupt by speaking')}</label>
+          <label><input type="checkbox" checked={state.longPause} onChange={e => session.current?.setLongPause(e.target.checked)} />{t('Allow longer pauses')}</label>
+        </div>}
+        <div className="call-controls">
+          {!error && <button type="button" disabled={state.phase === 'connecting'} aria-pressed={state.muted}
+            onClick={() => session.current?.mute()}>
+            <span><Icon name={state.muted ? 'muted' : 'microphone'} size={22} /></span>{state.muted ? t('Unmute') : t('Mute')}
+          </button>}
+          <button type="button" className="call-hangup" onClick={hangUp}>
+            <span><Icon name="phone" size={24} /></span>{error ? t('Close') : t('Hang up')}
+          </button>
+          {error ? <button type="button" onClick={start}><span><Icon name="phone" size={22} /></span>{t('Retry')}</button>
+            : <button type="button" disabled={!replying && !speaking}
+              onClick={() => speaking ? session.current?.sendNow() : session.current?.interrupt()}>
+              <span><Icon name={speaking ? 'arrow' : 'stop'} size={22} /></span>{speaking ? t('Send now') : t('Interrupt')}
+            </button>}
+        </div>
+      </>}
+    </dialog>
+  </>
+}

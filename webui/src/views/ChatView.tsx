@@ -2,9 +2,10 @@ import { useI18n } from '../i18n/useI18n'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { useReplyAudio } from '../chat/useReplyAudio'
 import type { Suggestion } from '../chat/auto-suggest'
-import type { Setting } from '../chat/settings'
+import { composerAsr, useSetting, type Setting } from '../chat/settings'
 import type { useChat } from '../chat/useChat'
 import ChatComposer from '../components/ChatComposer'
+import VoiceCall from '../components/VoiceCall'
 import ChatWelcome, { PromptSuggestions } from '../components/ChatWelcome'
 
 import { transcriptRows } from '../chat/transcriptRows'
@@ -27,6 +28,9 @@ function ToolActivity({ label, errorLabel, children }: {
 export default function ChatView({ chat, model, audio, suggestion }: { suggestion: Suggestion | null; audio: ReturnType<typeof useReplyAudio>; chat: ReturnType<typeof useChat>; model: Setting<'model'> }) {
   const { t, feedback } = useI18n()
   const [draft, setDraft] = useState('')
+  const legacyAsr = useSetting('asr')
+  const asr = composerAsr(model.record?.value, legacyAsr.record?.value)
+  const voiceRevision = model.revision + '-' + legacyAsr.revision
   const artifacts = useMemo(() => readArtifacts(chat.messages), [chat.messages])
   const [choice, setChoice] = useState<{ latest: string; id: string | null } | null>(null)
   const rows = useMemo(() => transcriptRows(chat.messages), [chat.messages])
@@ -86,7 +90,12 @@ export default function ChatView({ chat, model, audio, suggestion }: { suggestio
         {audio.error && <p role="alert" className="chat-alert">{feedback(audio.error)}</p>}
         {chat.error && <p role="alert" className="chat-alert">{feedback(chat.error)}</p>}
         {suggestion && <p className="composer-recap"><strong>{t('Recap')}</strong> {suggestion.recap}</p>}
-        <ChatComposer suggestion={suggestion?.prompt} model={model} temporary={chat.temporary} progress={chat.uploadProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
+        <ChatComposer suggestion={suggestion?.prompt} modelId={model.record?.value.id || t('Choose a model in Settings')}
+          settings={asr} voiceRevision={voiceRevision}
+          callButton={<VoiceCall key={voiceRevision} chat={chat} audio={audio} asr={asr}
+            onSend={() => { follow.current = true }}
+            onHangUp={() => requestAnimationFrame(() => textarea.current?.focus())} />}
+          temporary={chat.temporary} progress={chat.uploadProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}
           onSend={(files, accepted) => {
             follow.current = true
             chat.send(draft, files, () => { setDraft(''); accepted() })

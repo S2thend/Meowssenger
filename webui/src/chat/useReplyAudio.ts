@@ -4,6 +4,19 @@ import { errorMessage, messageText } from './types'
 import type { MessageNode } from './messageTree'
 import { speechChunks, spokenText, synthesize, type TtsConnection } from './tts'
 
+export interface CallPlayback {
+  context: AudioContext
+  output: AudioNode
+  onText: () => void
+  onAudio: (delayMs: number) => void
+}
+export interface ReplyReader {
+  update: (message: MessageNode) => void
+  finish: (message: MessageNode) => void
+  discard: () => void
+  cancel: () => void
+}
+
 export function useReplyAudio(connection: TtsConnection | undefined) {
   const context = useRef<AudioContext | null>(null)
   const active = useRef<AbortController | null>(null)
@@ -24,7 +37,7 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
   }, [stop, connection?.endpoint, connection?.apiKey, connection?.voice, connection?.autoRead])
 
   // Start the audio context during the send/play gesture so later auto-play is permitted.
-  function prepare() {
+  function prepare(call?: CallPlayback): ReplyReader | undefined {
     stop()
     if (!connection) return
     const controller = new AbortController()
@@ -33,7 +46,8 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
     let ready: Promise<boolean>
     let ctx: AudioContext
     try {
-      ctx = context.current ??= new AudioContext()
+      // A call already unlocked its capture context on the phone button click.
+      ctx = call?.context ?? (context.current ??= new AudioContext())
       ready = ctx.resume().then(() => true, () => false)
     } catch (cause) {
       setError(errorMessage(cause))
@@ -49,34 +63,43 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
     let useHttp = !url
     let finalMessage: MessageNode | undefined
     let stream: ReturnType<typeof streamSpeech> | undefined
-    function update(message: MessageNode, complete = false) {
-      if (!url || useHttp || signal.aborted || message.type !== 'bot') return
-      if (!stream) {
-        if (!messageText(message).trim()) return
-        setPlaying(message.id)
-        stream = streamSpeech(url, settings.apiKey, ctx, signal, (error, playedAudio) => {
-          if (active.current !== controller) return
-          setPlaying(null)
-          if (error && !playedAudio && /^https?:/i.test(settings.endpoint)) {
-            useHttp = true
-            if (finalMessage) void readFull(finalMessage)
-          } else if (error) {
-            setError(error.message)
-            controller.abort()
-          }
-        })
-        const started = stream
-        void ensureReady().catch(cause => {
-          if (signal.aborted || stream !== started) return
-          setError(errorMessage(cause))
+    function openStream(url: string) {
+      const started = streamSpeech(url, settings.apiKey, ctx, signal, (error, playedAudio) => {
+        if (active.current !== controller) return
+        setPlaying(null)
+        if (error && !playedAudio && /^https?:/i.test(settings.endpoint)) {
+          useHttp = true
+          if (finalMessage) void readFull(finalMessage)
+        } else if (error) {
+          setError(error.message)
           controller.abort()
-        })
-      }
-      stream.update(messageText(message), complete)
+        }
+      }, call)
+      void ensureReady().catch(cause => {
+        if (signal.aborted || stream !== started) return
+        setError(errorMessage(cause))
+        controller.abort()
+      })
+      return started
+    }
+    // Overlap the WebSocket handshake with ASR and time to first token.
+    if (call && url) {
+      stream = openStream(url)
+      stream.preconnect()
+    }
+    function update(message: MessageNode, complete = false) {
+      if (signal.aborted || message.type !== 'bot') return
+      const text = messageText(message)
+      if (text.trim()) call?.onText()
+      if (!url || useHttp || (!stream && !text.trim())) return
+      stream ??= openStream(url)
+      setPlaying(message.id)
+      stream.update(text, complete)
     }
     async function readFull(message: MessageNode) {
       const text = spokenText(message)
       if (!text || signal.aborted) return
+      call?.onText()
       setPlaying(message.id)
       try {
         await ensureReady()
@@ -88,13 +111,14 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
           signal.throwIfAborted()
           const source = ctx.createBufferSource()
           source.buffer = audio
-          source.connect(ctx.destination)
+          source.connect(call?.output ?? ctx.destination)
           let end: () => void = () => {}
           try {
             await new Promise<void>(resolve => {
               end = () => { source.stop(); resolve() }
               source.onended = () => resolve()
               source.start()
+              call?.onAudio(0)
               signal.addEventListener('abort', end, { once: true })
             })
           } finally {
@@ -120,8 +144,8 @@ export function useReplyAudio(connection: TtsConnection | undefined) {
     }
   }
 
-  function onReplyStart() {
-    if (connection?.autoRead) return prepare()
+  function onReplyStart(call?: CallPlayback) {
+    if (call || connection?.autoRead) return prepare(call)
     stop()
   }
   function read(message: MessageNode) {

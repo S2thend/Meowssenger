@@ -1,0 +1,48 @@
+.composer-tools .model-label { min-width: 0; margin-right: auto; }
+.model-label span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.composer-tools .send-button { margin-left: 0; flex: none; }
+.call-button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; background: var(--tint); color: var(--accent); border-radius: 50%; }
+.call-button:enabled:hover { background: var(--accent); color: var(--on-accent); }
+.call-button:disabled, .call-controls button:disabled { opacity: .45; }
+.call-dialog {
+  margin: auto; width: min(430px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  padding: 24px; border-radius: 26px; border: 1px solid var(--line); background: var(--paper);
+  color: var(--ink); box-shadow: var(--shadow); text-align: center; font-size: 14px;
+}
+.call-dialog::backdrop { background: #11191175; backdrop-filter: blur(6px); }
+.call-dialog header, .call-setup, .call-options, .call-options label, .call-controls { display: flex; align-items: center; gap: 8px; }
+.call-dialog header { font-weight: 600; color: var(--accent); }
+.call-dialog time { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.call-setup { padding-top: 24px; gap: 20px; flex-direction: column; }
+.call-center { padding: clamp(16px, 6dvh, 54px) 0 10px; }
+.call-orb {
+  display: grid; place-items: center; width: clamp(84px, 18dvh, 148px); aspect-ratio: 1; margin: 0 auto 24px;
+  background: radial-gradient(at 30% 24%, color-mix(in srgb, var(--accent) 70%, var(--paper)), var(--accent) 72%);
+  color: var(--on-accent); border-radius: 50%; box-shadow: 0 0 0 9px var(--tint);
+}
+.call-orb[data-muted=true] { background: var(--tint); color: var(--sub); box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .call-orb[data-active=true] { animation: call-pulse .95s ease-in-out infinite alternate; }
+}
+@keyframes call-pulse { to { transform: scale(1.05); box-shadow: 0 0 0 14px var(--tint); } }
+.call-center h2 { font-weight: 600; font-size: 21px; }
+.call-captions { margin-top: 10px; color: var(--sub); line-height: 1.6; overflow: auto; height: clamp(58px, 13dvh, 116px); overflow-wrap: anywhere; }
+.call-captions p + p { margin-top: 6px; }
+.call-captions strong { color: var(--ink); margin-right: 5px; font-weight: 600; }
+.call-timing { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.call-timing summary { cursor: pointer; }
+.call-options { flex-wrap: wrap; justify-content: center; gap: 8px 18px; padding: 14px 0; color: var(--sub); font-size: 13px; }
+.call-options label { cursor: pointer; gap: 6px; }
+.call-options input { accent-color: var(--accent); width: 15px; height: 15px; }
+.call-controls { border-top: 1px solid var(--line); padding-top: 18px; justify-content: space-evenly; }
+.call-controls button { display: grid; justify-items: center; gap: 7px; flex: 1; font-size: 13px; }
+.call-controls span { display: grid; place-items: center; background: var(--tint); width: 50px; height: 50px; border-radius: 50%; }
+.call-controls button:enabled:hover span { filter: brightness(.94); }
+.call-controls .call-hangup span { background: #bd423b; color: white; transform: rotate(135deg); }
+.call-controls [aria-pressed=true] span { background: var(--accent); color: var(--on-accent); }
+@media (max-height: 530px) {
+  .call-dialog { padding-block: 12px; }
+  .call-orb { display: none; }
+  .call-controls { padding-top: 8px; }
+  .call-center { padding: 6px 0; }
+}

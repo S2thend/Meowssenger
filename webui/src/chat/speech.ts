@@ -79,6 +79,8 @@ export function recordSpeech(signal: AbortSignal, onRecording: () => void, deepS
   return { result: capture(), finish: () => { released = true; stop() } }
 }
 
+export class NoSpeechError extends Error {}
+
 export async function transcribeSpeech(audio: Blob, settings: AsrSettings, signal: AbortSignal) {
   const deepSeek = isDeepSeekAsr(settings.endpoint)
   if (deepSeek && !(audio instanceof MonoPcmWav) && !/^audio\/ogg;\s*codecs="?opus"?$/i.test(audio.type)) {
@@ -95,6 +97,6 @@ export async function transcribeSpeech(audio: Blob, settings: AsrSettings, signa
   await checkResponse(response)
   const data = await response.json()
   if (typeof data?.text !== 'string') throw new Error('The ASR endpoint must return JSON with a text field.')
-  if (!data.text.trim()) throw new Error('No speech recognized. Try again.')
+  if (!data.text.trim()) throw new NoSpeechError('No speech recognized. Try again.')
   return data.text.trim()
 }

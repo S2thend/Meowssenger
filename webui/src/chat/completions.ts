@@ -2,10 +2,10 @@ import { readModel, readMcp, validateModel, validateMcp, type ModelSettings } fr
 import type { ReportUploadProgress } from './upload-progress'
 import { textParts, type Message } from './types'
 
-export async function* streamReply(messages: Message[], signal: AbortSignal, persistFileRefs: boolean, reportUploadProgress: ReportUploadProgress) {
+export async function* streamReply(messages: Message[], signal: AbortSignal, persistFileRefs: boolean, reportUploadProgress: ReportUploadProgress, voiceCall = false) {
   const model = validateModel(readModel())
   const { runAgent } = await import('./browser-agent.js')
-  yield* runAgent(messages, model, validateMcp(readMcp()), signal, undefined, persistFileRefs, reportUploadProgress)
+  yield* runAgent(messages, model, validateMcp(readMcp()), signal, undefined, persistFileRefs, reportUploadProgress, voiceCall)
 }
 
 export async function testModel(value: ModelSettings, signal: AbortSignal) {

@@ -7,7 +7,7 @@ import { pluginTools } from '../plugins/index.ts'
 import { getMaxRoundsPerReply, readOtherTools } from './settings.ts'
 import { connectMcp } from './mcp-client.js'
 
-export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportUploadProgress) {
+export async function* runAgent(history, model, mcp, signal, maxTokens, persistFileRefs = false, reportUploadProgress, voiceCall = false) {
   const maxRoundsPerReply = getMaxRoundsPerReply(model.maxRoundsPerReply)
   const connection = await connectMcp(mcp, signal)
   try {
@@ -19,8 +19,10 @@ export async function* runAgent(history, model, mcp, signal, maxTokens, persistF
     const messages = replayMessages(history, model, pdfRefs)
     let runs = 0
     const tools = maxTokens ? connection.tools : [...connection.tools, ...artifactTools(history), ...await pluginTools(readOtherTools())]
-    const loop = agentLoopContinue({ messages, tools, systemPrompt: '你是花卷，说话温柔俏皮，偶尔在合适的时候轻轻带一句「喵」。' }, { model, convertToLlm: m => m }, signal,
-      (target, context, options) => modelStream(target, context, { ...options, maxTokens, imageLabel, reportUploadProgress, roundLimitReached: ++runs > maxRoundsPerReply ? maxRoundsPerReply : undefined }))
+    const systemPrompt = '你是花卷，说话温柔俏皮，偶尔在合适的时候轻轻带一句「喵」。' +
+      (voiceCall ? '现在正在语音通话。先用一句短句直接回答，接着按需补充。用简短自然的口语，避免表格和复杂排版。' : '')
+    const loop = agentLoopContinue({ messages, tools, systemPrompt }, { model, convertToLlm: m => m }, signal,
+      (target, context, options) => modelStream(target, context, { ...options, voiceCall, maxTokens, imageLabel, reportUploadProgress, roundLimitReached: ++runs > maxRoundsPerReply ? maxRoundsPerReply : undefined }))
     for await (const event of loop) {
       if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') yield { type: 'text_delta', text: event.assistantMessageEvent.delta }
       if (event.type === 'message_end' && ['error','aborted'].includes(event.message.stopReason)) {

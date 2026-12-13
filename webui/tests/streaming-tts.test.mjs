@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { streamSpeech, streamingVoiceUrl } from '../src/chat/streaming-tts.ts'
 
-function fixture(t) {
+function fixture(t, call) {
   const sockets = [], sources = []
   class Socket {
     static OPEN = 1
@@ -26,7 +26,7 @@ function fixture(t) {
       return { duration: count/rate, getChannelData: () => pcm }
     },
     createBufferSource() {
-      const source = { connect() {}, disconnect() {}, stop: t.mock.fn(), start: t.mock.fn() }
+      const source = { connect: t.mock.fn(), disconnect() {}, stop: t.mock.fn(), start: t.mock.fn() }
       sources.push(source)
       return source
     },
@@ -37,9 +37,40 @@ function fixture(t) {
   assert.equal(streamingVoiceUrl({endpoint:'https://example.com/tts'}), undefined)
   const controller = new AbortController()
   const done = t.mock.fn()
-  const stream = streamSpeech(url, 'dummy', ctx, controller.signal, done)
+  const stream = streamSpeech(url, 'dummy', ctx, controller.signal, done, call)
   return { sockets, sources, done, stream, controller }
 }
+
+test('calls connect before ASR completes and send the first word without waiting for punctuation', t => {
+  const call = { output: {}, onAudio: t.mock.fn() }
+  const { stream, sockets, sources, done } = fixture(t, call)
+  stream.preconnect()
+  const socket = sockets[0]
+  socket.open()
+  assert.deepEqual(socket.events, [])
+  stream.update('<think>hidden', false)
+  assert.deepEqual(socket.events, [])
+  stream.update('<think>hidden</think>你好', false)
+  assert.deepEqual(socket.events, [{event: 'text', text: '你好'}])
+  socket.onmessage({data: new Int16Array([180, 250]).buffer})
+  socket.onmessage({data: new Int16Array([220, 160]).buffer})
+  assert.equal(sources[0].connect.mock.calls[0].arguments[0], call.output)
+  assert.equal(call.onAudio.mock.callCount(), 1)
+  assert.equal(Math.round(call.onAudio.mock.calls[0].arguments[0]), 15)
+  stream.update('<think>hidden</think>你好', true)
+  socket.finish()
+  assert.equal(done.mock.callCount(), 0)
+  sources.forEach(source => source.onended())
+  assert.equal(done.mock.callCount(), 1)
+})
+
+test('an unused call socket closes on cancellation before the connection opens', t => {
+  const { stream, sockets, controller } = fixture(t, { output: {}, onAudio() {} })
+  stream.preconnect()
+  controller.abort()
+  assert.equal(sockets[0].readyState, 3)
+  assert.deepEqual(sockets[0].events, [])
+})
 
 test('speaks incremental visible text before finish and drains scheduled PCM in order', t => {
   const { sockets, sources, done, stream } = fixture(t)

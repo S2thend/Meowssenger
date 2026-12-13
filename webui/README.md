@@ -12,6 +12,14 @@ Voice input requires HTTPS or localhost and microphone permission. Hold to recor
 
 DeepSeek Official streams reply text over WebSocket and plays incoming PCM frames as the model writes. A separate DeepSeek-compatible WebSocket endpoint also supports streaming. Custom HTTP TTS endpoints receive completed replies. Choose Stella or Tide and click **Read aloud** on an assistant reply. Enable **Automatically read replies aloud** for hands-free playback of new answers. Click **Stop reading** to interrupt playback.
 
+### Voice calls
+
+Enable both **Voice input** and **Read aloud**, save, then click the phone beside Send. Calls use the current conversation branch and read replies even when automatic reading is off. Hang up to continue typing. Your draft and attachments stay separate from voice turns. Hiding the page ends the call.
+
+The browser uses Web Audio to detect speech, reduce speaker echo and retain the start of short utterances. It uploads one 16 kHz mono WAV per utterance to the configured transcription endpoint, up to two minutes each. Only text is added to chat history. **Interrupt by speaking** is on by default. A short interruption stops the current reply and its transcript goes to the model as a new message. If speaker leakage causes unwanted interruptions, try headphones or turn off this option and use **Interrupt**. **Allow longer pauses** changes the silence threshold from 240 to 600 ms.
+
+Calls using DeepSeek Official disable thinking for the call turn and connect to streaming TTS during transcription. Expand the estimated time to first audio to see the pause, transcription, first text and playback timings. The estimate uses the browser's playback clock and available latency estimates. It cannot measure the exact instant sound reaches your ears.
+
 In **Settings → MCP servers**, add a Streamable HTTP or SSE endpoint, or paste a compatible `mcpServers` object in **Edit JSON**. Apply edits, then test or save the list. The built-in MCP clock runs in the page. A stdio-only server needs to offer a browser-accessible HTTP endpoint before it can be used here. Cross-origin endpoints must allow the page's origin and headers through CORS. For session-based Streamable HTTP, expose the `Mcp-Session-Id` response header.
 
 Model and voice settings, API keys and MCP configuration are stored in this site's localStorage. If the browser refuses persistent storage, the settings remain usable for the current tab. Clearing site data clears saved settings. Chat history and attachments use IndexedDB.

@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/useI18n'
-import { useRef, useState, type Dispatch, type SetStateAction, type RefObject } from 'react'
+import { useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type RefObject } from 'react'
 import { isDeepSeekFlash, readAttachment } from '../chat/attachments'
 import { errorMessage, type AttachmentPart } from '../chat/types'
 
@@ -7,13 +7,16 @@ import type { UploadProgress } from '../chat/upload-progress'
 import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
 import HoldToTalk from './HoldToTalk'
-import { composerAsr, useSetting, type Setting } from '../chat/settings'
+import type { AsrSettings } from '../chat/settings'
 
 interface Props {
   suggestion?: string
   temporary: boolean
   progress: UploadProgress | null
-  model: Setting<'model'>
+  modelId: string
+  settings?: AsrSettings
+  voiceRevision: string
+  callButton: ReactNode
   textarea: RefObject<HTMLTextAreaElement | null>
   value: string
   onChange: Dispatch<SetStateAction<string>>
@@ -23,17 +26,14 @@ interface Props {
   onStop: () => void
 }
 
-export default function ChatComposer({ model, suggestion, temporary, progress, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
+export default function ChatComposer({ modelId, settings, voiceRevision, callButton, suggestion, temporary, progress, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
   const { t, feedback } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<AttachmentPart[]>([])
   const [reading, setReading] = useState(false)
   const [errors, setErrors] = useState<{ name: string; message: string }[]>([])
 
-  const asr = useSetting('asr')
   const [voice, setVoice] = useState(false)
-  const modelId = model.record?.value.id || t('Choose a model in Settings')
-  const settings = composerAsr(model.record?.value, asr.record?.value)
   const voiceMode = voice && settings?.endpoint && !busy && !loading
   function resumeTyping() {
     setVoice(false)
@@ -84,7 +84,7 @@ export default function ChatComposer({ model, suggestion, temporary, progress, v
           <button type="button" aria-label={t('Remove {name}', { name: file.name })} disabled={busy} onClick={() => setFiles(previous => previous.filter(item => item.payload.id !== file.id))}><Icon name="close" size={13} /></button>
         </span>
       ))}</div>}
-      {voiceMode && settings ? <HoldToTalk key={model.revision + '-' + asr.revision} settings={settings} onTranscript={text => {
+      {voiceMode && settings ? <HoldToTalk key={voiceRevision} settings={settings} onTranscript={text => {
         onChange(previous => previous + (previous && !/\s$/.test(previous) ? '\n' : '') + text)
         resumeTyping()
       }} /> : <textarea ref={textarea} aria-label={t('Message')} rows={2} value={value}
@@ -109,7 +109,8 @@ export default function ChatComposer({ model, suggestion, temporary, progress, v
           onClick={() => voiceMode ? resumeTyping() : setVoice(true)}>
           <Icon name={voiceMode ? 'keyboard' : 'microphone'} />
         </button>}
-        <span className="model-label" title={modelId}><Icon name="chip" size={14} />{modelId}</span>
+        <span className="model-label" title={modelId}><Icon name="chip" size={14} /><span>{modelId}</span></span>
+        {!voiceMode && callButton}
         <button className="send-button" title={busy ? t('Stop reply') : t('Send message')} aria-label={busy ? t('Stop') : t('Send')}
           disabled={!busy && !canSend}><Icon name={busy ? 'stop' : 'arrow'} size={19} /></button>
       </div>

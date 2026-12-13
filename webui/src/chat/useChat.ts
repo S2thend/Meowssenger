@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { UploadProgress } from './upload-progress'
+import type { ReplyReader } from './useReplyAudio'
 import { streamReply } from './completions'
 import { checkHistoryStorage, deleteHistory, importHistory, listHistory, loadHistory, saveBranch, type BackupChat, type ConflictMode } from './storage'
 import { download, exportChats, type ExportFormat } from './chatBackup'
@@ -73,8 +74,8 @@ export function useChat(audio: ReplyAudio) {
     return saveBranch(id, leafId, node, writeNode, signal, current.current.nodes.length === 0)
   }
 
-  async function generate(prompt: MessageNode, savePrompt = false, onAccepted?: () => void) {
-    const reader = audio.onReplyStart()
+  async function generate(prompt: MessageNode, savePrompt = false, onAccepted?: () => void, callReader?: ReplyReader) {
+    const reader = callReader ?? audio.onReplyStart()
     const run = new AbortController()
     setCompletedReply(null)
     active.current = run
@@ -94,7 +95,7 @@ export function useChat(audio: ReplyAudio) {
       const report = (progress: UploadProgress | null) => {
         if (active.current === run && !run.signal.aborted) setUploadProgress(progress)
       }
-      for await (const event of streamReply(context, run.signal, !temporary, report)) {
+      for await (const event of streamReply(context, run.signal, !temporary, report, !!callReader)) {
         run.signal.throwIfAborted()
         answer = event.type === 'message' ? { ...answer, ...event.message }
           : { ...answer, parts: textParts(messageText(answer) + event.text) }
@@ -127,16 +128,17 @@ export function useChat(audio: ReplyAudio) {
     }
   }
 
-  function submit(parentId: string | null, content: string, files: AttachmentPart[], edited: boolean, onAccepted?: () => void) {
+  function submit(parentId: string | null, content: string, files: AttachmentPart[], edited: boolean, onAccepted?: () => void, callReader?: ReplyReader) {
     const prompt = newNode(parentId, 'user', content)
     prompt.parts.push(...files)
     if (edited) prompt.edited = true
-    void generate(prompt, true, onAccepted)
+    void generate(prompt, true, onAccepted, callReader)
   }
 
-  function send(content: string, files: AttachmentPart[], onAccepted: () => void) {
-    if ((!content.trim() && !files.length) || active.current || loading || availability === 'checking') return
-    submit(forkPoint ?? current.current.leafId, content, files, false, onAccepted)
+  function send(content: string, files: AttachmentPart[], onAccepted: () => void, callReader?: ReplyReader) {
+    if ((!content.trim() && !files.length) || active.current || loading || availability === 'checking') return false
+    submit(forkPoint ?? current.current.leafId, content, files, false, onAccepted, callReader)
+    return true
   }
 
   function edit(message: MessageNode, content: string) {

@@ -65,6 +65,7 @@ export function modelStream(model, context, options) {
       options.signal.throwIfAborted()
       if (options.roundLimitReached) throw new Error('The model exceeded ' + options.roundLimitReached + ' tool rounds for this reply.')
       const req = providerRequest(model, context, options.maxTokens)
+      if (options.voiceCall && model.provider === 'deepseek-official') req.body.thinking = { type: 'disabled' }
       const body = JSON.stringify(req.body)
       const response = options.imageLabel && options.reportUploadProgress
         ? await uploadWithProgress(req.url, req.headers, body, options.imageLabel, options.signal, options.reportUploadProgress)

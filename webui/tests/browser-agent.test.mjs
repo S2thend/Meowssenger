@@ -12,6 +12,27 @@ function stream(frames) {
 }
 function openai(delta, reason) { return { choices: [{ index: 0, delta, finish_reason: reason }] } }
 
+test('only official DeepSeek calls disable thinking, and a typed follow-up keeps the conversation', async t => {
+  const official = { ...settings, provider: 'deepseek-official', baseUrl: 'https://api.deepseek.com', id: 'deepseek-flash' }
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    requests.push(JSON.parse(options.body))
+    return stream([openai({content: '回答。'}, 'stop'), '[DONE]'])
+  })
+  const signal = new AbortController().signal
+  const mcp = { mcpServers: {} }
+  const voice = await Array.fromAsync(runAgent(prompt, official, mcp, signal, undefined, true, undefined, true))
+  assert.deepEqual(requests[0].thinking, { type: 'disabled' })
+  assert.match(requests[0].messages[0].content, /语音通话/)
+  const answer = voice.at(-1).message
+  await Array.fromAsync(runAgent([...prompt, answer, ...prompt], official, mcp, signal))
+  assert.equal(requests[1].thinking, undefined)
+  assert.doesNotMatch(requests[1].messages[0].content, /语音通话/)
+  assert.equal(requests[1].messages.at(-2).content, '回答。')
+  await Array.fromAsync(runAgent(prompt, settings, mcp, signal, undefined, true, undefined, true))
+  assert.equal(requests[2].thinking, undefined)
+})
+
 test('the browser Pi loop executes the MCP clock and streams a follow-up directly from OpenAI', async t => {
   let requests = 0
   t.mock.method(globalThis, 'fetch', async (url, options) => {
