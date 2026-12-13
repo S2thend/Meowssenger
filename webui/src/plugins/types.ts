@@ -1,3 +1,4 @@
+import type { MapSources } from '../chat/map.ts'
 import type { MessageKey } from '../i18n/messages'
 
 export interface PluginConfig {
@@ -32,5 +33,5 @@ export interface ToolPlugin {
     label: MessageKey
     run(config: PluginConfig, signal: AbortSignal): Promise<MessageKey>
   }
-  createTools?(config: PluginConfig, getPosition?: GetPosition): Promise<PluginTool[]>
+  createTools?(config: PluginConfig, getPosition?: GetPosition, sources?: MapSources): Promise<PluginTool[]>
 }

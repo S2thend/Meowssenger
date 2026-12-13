@@ -9,6 +9,7 @@ type ToolActivity = {
   calls: number
   results: number
   errors: number
+  sources: string[]
 }
 type Row = ToolActivity | { kind: 'message'; message: MessageNode; compact: boolean }
 
@@ -49,7 +50,7 @@ export function transcriptRows(messages: MessageNode[]): Row[] {
     }
     if (!records.length) continue
     if (!activity) {
-      activity = { kind: 'tools', id: message.id, entries: [], calls: 0, results: 0, errors: 0 }
+      activity = { kind: 'tools', id: message.id, entries: [], calls: 0, results: 0, errors: 0, sources: [] }
       rows.push(activity)
     }
     activity.entries.push({ message: { ...message, parts: records }, showActions: !hasBody, places: readPlaceList(message) })
@@ -58,6 +59,12 @@ export function transcriptRows(messages: MessageNode[]): Row[] {
       if (part.type === 'tool_output') {
         activity.results++
         if (part.payload.is_error) activity.errors++
+      else if (['search_world_places', 'plan_world_route'].includes(part.payload.tool_name)) {
+        try {
+          const { source } = JSON.parse(part.payload.content[0].text)
+          if (['Photon', 'Geoapify'].includes(source) && !activity.sources.includes(source)) activity.sources.push(source)
+        } catch { /* An imported result may be incomplete. */ }
+      }
       }
     }
   }

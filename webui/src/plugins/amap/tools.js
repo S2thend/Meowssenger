@@ -1,4 +1,4 @@
-import { request, resolvePlace } from './client.js'
+import { convertToAmap, request, resolvePlace } from './client.js'
 import { placeSearchTool } from './places.js'
 
 const endpoints = {
@@ -34,7 +34,7 @@ function transitLegs(segments = []) {
 export function createTools({ apiKey }, getPosition) {
   return [{
     name: 'plan_route',
-    description: 'Look up actual Amap routes in China and compare travel times, directions and transit transfers. Returns GCJ-02 endpoints for an amap_route artifact. Ask for the city if ambiguous.',
+    description: 'Look up actual Amap routes in mainland China and compare travel times, directions and transit transfers. Returns GCJ-02 endpoints for map or amap_route. Use one map with numbered marker pairs to switch routes. No geometry needed. Ask for the city if ambiguous.',
     parameters: { type: 'object', additionalProperties: false, required: ['origin', 'destination', 'modes'],
       properties: { origin: place, destination: place,
         modes: { type: 'array', minItems: 1, maxItems: 5, uniqueItems: true, items: { type: 'string', enum: Object.keys(endpoints) } },
@@ -72,5 +72,17 @@ export function createTools({ apiKey }, getPosition) {
       if (routes.every(route => route.error)) throw new Error(routes.map(route => route.mode + ': ' + route.error).join('\n'))
       return { content: [{ type: 'text', text: JSON.stringify({ origin, destination, routes }) }], details: {} }
     },
-  }, placeSearchTool(apiKey, getPosition)]
+  }, placeSearchTool(apiKey, getPosition), {
+    name: 'convert_to_amap',
+    description: 'Convert confirmed mainland China GPS WGS84 or Baidu BD-09 longitude,latitude strings to GCJ-02 in input order for Amap. Never convert an Amap result twice. Skip for world maps. search_places already converts GPS centers.',
+    parameters: { type: 'object', additionalProperties: false, required: ['source', 'points'], properties: {
+      source: { type: 'string', enum: ['WGS84', 'BD-09'] },
+      points: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'string', maxLength: 60 } },
+    } },
+    async execute(_id, { source, points }, signal) {
+      const locations = await convertToAmap(points, source, apiKey, AbortSignal.any([signal, AbortSignal.timeout(12000)]))
+      const result = { coordinateSystem: 'GCJ-02', locations }
+      return { content: [{ type: 'text', text: JSON.stringify(result) }], details: {} }
+    },
+  }]
 }

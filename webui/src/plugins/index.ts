@@ -1,3 +1,5 @@
+import { MapSources } from '../chat/map.ts'
+import { world } from './world/index.ts'
 import { amap } from './amap/index.ts'
 import { currentPosition, locationPlugin } from './location/index.ts'
 import type { PluginSettings, ToolPlugin } from './types'
@@ -6,7 +8,7 @@ export const plugins: readonly ToolPlugin[] = [
   { id: 'autoSuggest', title: 'Auto-suggest', enableLabel: 'Enable auto-suggest',
     description: 'After the second exchange, use a separate model request after each reply to suggest what to say next. The recap and suggestion appear only in the composer.',
     fields: [] },
-  amap, locationPlugin,
+  amap, world, locationPlugin,
 ]
 
 export function withPluginDefaults(stored: PluginSettings): PluginSettings {
@@ -31,11 +33,11 @@ export function validatePluginSettings(input: PluginSettings): PluginSettings {
   return settings
 }
 
-export async function pluginTools(settings: PluginSettings) {
+export async function pluginTools(settings: PluginSettings, sources = new MapSources()) {
   const enabled = plugins.filter(plugin => {
     const config = settings[plugin.id]
     return config?.enabled && plugin.fields.every(field => !field.requiredMessage || config[field.name])
   })
   const getPosition = enabled.includes(locationPlugin) ? currentPosition : undefined
-  return (await Promise.all(enabled.map(plugin => plugin.createTools?.(settings[plugin.id], getPosition) ?? []))).flat()
+  return (await Promise.all(enabled.map(plugin => plugin.createTools?.(settings[plugin.id], getPosition, sources) ?? []))).flat()
 }

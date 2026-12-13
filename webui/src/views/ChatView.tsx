@@ -4,6 +4,7 @@ import type { useReplyAudio } from '../chat/useReplyAudio'
 import type { Suggestion } from '../chat/auto-suggest'
 import { composerAsr, useSetting, type Setting } from '../chat/settings'
 import type { useChat } from '../chat/useChat'
+import MapCredit from '../components/MapCredit'
 import ChatComposer from '../components/ChatComposer'
 import VoiceCall from '../components/VoiceCall'
 import ChatWelcome, { PromptSuggestions } from '../components/ChatWelcome'
@@ -79,6 +80,7 @@ export default function ChatView({ chat, model, audio, suggestion }: { suggestio
                   errorLabel={row.errors ? t('{count} failed', { count: row.errors }) : ''}>
                   {row.entries.map(entry => bubble(entry.message, false, entry.showActions))}
                 </ToolActivity>
+                <MapCredit sources={row.sources} />
                 {row.entries.map(({ message, places }) => places && <Suspense key={message.id} fallback={null}>
                   <PlaceResults list={places} />
                 </Suspense>)}

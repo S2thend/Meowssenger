@@ -1,4 +1,4 @@
-import { coordinates, request, resolvePlace } from './client.js'
+import { coordinates, convertToAmap, request, resolvePlace } from './client.js'
 
 // Common broad categories. Free keywords also work across the entire POI catalog.
 const categories = {
@@ -53,9 +53,7 @@ async function searchCenter(args, getPosition, apiKey, signal) {
     return (await resolvePlace(center, false, apiKey, signal, args.city?.trim())).location
   }
   if (!gps) throw new Error('Expected WGS84 longitude,latitude.')
-  const data = await request('/v3/assistant/coordinate/convert', { locations: gps, coordsys: 'gps' }, apiKey, signal)
-  const location = coordinates(data.locations)
-  if (!location) throw new Error('Amap could not convert GPS coordinates.')
+  const [location] = await convertToAmap([gps], 'WGS84', apiKey, signal)
   return location
 }
 
@@ -149,9 +147,9 @@ async function search(args, apiKey, getPosition, signal) {
 export function placeSearchTool(apiKey, getPosition) {
   return {
     name: 'search_places',
-    description: 'Search Amap/高德 in China by city or near a specific center. Use a Chinese keyword for ANY place type, brand, landmark or cuisine. Ask for missing location; never invent coordinates. ' +
+    description: 'Search Amap/高德 in mainland China by city or near a specific center. Use a Chinese keyword for ANY place type, brand, landmark or cuisine. Ask for missing location; never invent coordinates. ' +
       (getPosition ? 'For places near the user, use center="current" to obtain and convert GPS in one call.' : 'Location disabled. Ask where to search for “near me”.') +
-      ' Filters and sorting apply to each page of 25 candidates. Use nextPage if needed. Missing fields are unknown. Hours are scheduled, prices are reference per-person costs, never live tickets, room rates or availability. Distance is straight-line. Use returned GCJ-02 center and location for plan_route or amap_route. The UI provides map links.',
+      ' Filters and sorting apply to each page of 25 candidates. Use nextPage if needed. Missing fields are unknown. Hours are scheduled, prices are reference per-person costs, never live tickets, room rates or availability. Distance is straight-line. For maps use create_artifact type map with coordinateSystem GCJ-02 and markers [{ref: id}] or verified coordinates. For plan_route use the returned locations.',
     parameters: {
       type: 'object', additionalProperties: false,
       properties: {

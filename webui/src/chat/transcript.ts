@@ -7,7 +7,7 @@ type ToolCall = { type: 'toolCall'; id: string; name: string; arguments: Record<
 type Reasoning = Extract<MessagePart, { type: 'metadata' }>['payload']
 type AssistantBlock = ToolCall | Text | Reasoning
 type Assistant = { role: 'assistant'; content: AssistantBlock[]; timestamp: number }
-type ToolResult = { role: 'toolResult'; toolCallId: string; toolName: string; content: Text[]; isError: boolean; timestamp: number }
+type ToolResult = { role: 'toolResult'; toolCallId: string; toolName: string; content: Text[]; isError: boolean; timestamp: number; details?: { routeGeometry?: unknown } }
 type User = { role: 'user'; content: ReturnType<typeof userContent>; timestamp: number }
 
 function source(model: ModelSettings) {
@@ -21,6 +21,9 @@ export function recordMessage(message: Assistant | ToolResult, model: ModelSetti
       parts: [{ type: 'tool_output', payload: {
         tool_call_id: message.toolCallId, tool_name: message.toolName,
         content: message.content, is_error: message.isError,
+        // Keep exact geometry locally and out of the model's context on replay.
+        ...(message.toolName === 'plan_world_route' && message.details?.routeGeometry
+          ? { routeGeometry: message.details.routeGeometry } : {}),
       } }],
     }
   }

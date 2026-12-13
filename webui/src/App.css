@@ -239,6 +239,19 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 .artifact-controls { font-size: 13px; color: var(--sub); }
 .artifact-controls [aria-pressed=true] { background: var(--tint); color: var(--ink); }
 .artifact-panel iframe { flex: 1; width: 100%; min-height: 190px; border: 1px solid var(--line); border-radius: 8px; background: white; color-scheme: light; }
+.world-map { flex: 1 0 235px; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--rail); color-scheme: light; }
+.map-list { display: grid; flex: 0 0 auto; max-height: min(30vh, 300px); overflow: auto; gap: 3px; font-size: 14px; }
+.map-list button { display: flex; align-items: center; gap: 10px; text-align: start; padding: 8px 10px; border-radius: 9px; overflow-wrap: anywhere; }
+.map-list button:hover { background: var(--hover); }
+.map-list button[aria-pressed=true] { background: var(--tint); }
+.map-list b, .world-map .map-pin { display: grid; place-items: center; width: 25px; height: 25px; flex: none; border-radius: 50%; color: var(--on-accent); background: var(--accent); font: 600 13px system-ui; }
+.world-map .map-pin { background: #354f39; color: white; border: 2px solid white; box-shadow: 0 1px 5px #19261c66; width: 30px; height: 30px; }
+.world-map .map-pin.current, .map-list b.current { background: #175dc2; color: white; }
+.world-map .map-pin[aria-pressed=true] { background: #a53d1c; outline: 4px solid #a53d1c55; z-index: 1; }
+.map-list small, .map-selection span, .map-credit { display: block; color: var(--sub); font-size: 12px; line-height: 1.5; }
+.map-selection { overflow-wrap: anywhere; max-height: 75px; overflow: auto; font-size: 14px; }
+.map-credit a { text-decoration: underline; text-underline-offset: 2px; }
+.transcript .map-credit { margin-bottom: 10px; }
 .artifact-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.55 ui-monospace, monospace; }
 .artifact-source, .artifact-output { padding: 12px; background: var(--rail); border-radius: 8px; }
 .artifact-output h3 { font-size: 13px; font-weight: 600; }

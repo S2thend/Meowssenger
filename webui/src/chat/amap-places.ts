@@ -69,8 +69,7 @@ export function placePreviewUrl(place: Place, origin?: string) {
     const [fromLng, fromLat] = origin.split(',').map(Number)
     return amapRouteUrl({ mode: 'walk', from: { lng: fromLng, lat: fromLat }, to: { lng, lat, name: label(place.name) } })
   }
-  if (!place.id) return
   const url = new URL('https://www.amap.com/ssr/embed/place')
-  url.search = new URLSearchParams({ id: place.id, name: place.name, lng: String(lng), lat: String(lat), platform: 'pc' }).toString()
+  url.search = new URLSearchParams({ ...(place.id && { id: place.id }), name: place.name, lng: String(lng), lat: String(lat), platform: 'pc' }).toString()
   return url.href
 }

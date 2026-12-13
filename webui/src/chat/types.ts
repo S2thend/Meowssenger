@@ -24,7 +24,7 @@ export type MessagePart =
   | { type: 'text'; payload: { text: string } }
   | { type: 'metadata'; source: string; payload: ReasoningBlock }
   | { type: 'tool_call'; payload: { tool_call_id: string; tool_name: string; arguments: Record<string, unknown> } }
-  | { type: 'tool_output'; payload: { tool_call_id: string; tool_name: string; content: TextBlock[]; is_error: boolean } }
+  | { type: 'tool_output'; payload: { tool_call_id: string; tool_name: string; content: TextBlock[]; is_error: boolean; routeGeometry?: unknown } }
 
 export interface Message {
   type: 'user' | 'bot' | 'tool'

@@ -185,3 +185,24 @@ test('map previews use only verified fields, fixed origins, and the saved search
     assert.equal(read({ ...data, places: [{ ...poi, ...invalid }] }), undefined)
   }
 })
+
+test('batch conversion preserves the order of GPS and Baidu points and rejects incomplete results', async t => {
+  const tool = (await pluginTools({ amap: { apiKey: key, enabled: true } })).find(item => item.name === 'convert_to_amap')
+  const points = ['116.1,39.9', '116.2,39.8']
+  let missing = false
+  const fetch = mockAmap(t, (path, params) => {
+    assert.equal(path, '/v3/assistant/coordinate/convert')
+    assert.equal(params.locations, '116.100000,39.900000|116.200000,39.800000')
+    return { locations: missing ? '116.1,39.9' : '116.11,39.91;116.21,39.81' }
+  })
+  for (const [source, sys] of [['BD-09', 'baidu'], ['WGS84', 'gps']]) {
+    assert.deepEqual(await search({ source, points }, tool), {
+      coordinateSystem: 'GCJ-02', locations: ['116.110000,39.910000', '116.210000,39.810000'],
+    })
+    assert.equal(new URL(fetch.mock.calls.at(-1).arguments[0]).searchParams.get('coordsys'), sys)
+  }
+  missing = true
+  await assert.rejects(search({ source: 'WGS84', points }, tool), /convert all/)
+  await assert.rejects(search({ source: 'GCJ-02', points }, tool))
+  assert.equal(fetch.mock.callCount(), 3)
+})
