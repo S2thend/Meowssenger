@@ -55,6 +55,14 @@ On first launch, version 1.0 migrates the previous chats, projects, attachments 
 
 Password protection requires Web Crypto in a secure context such as HTTPS or localhost. A random 256-bit data key is wrapped with a password-derived key using PBKDF2-HMAC-SHA256 with a random 16-byte salt and [600,000 iterations](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2). Each encrypted record uses [AES-GCM with a fresh 96-bit nonce](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams) and authenticates the user, store and record ID. Password changes rewrap the data key. Enabling or removing protection converts content and settings in a single transaction.
 
+## Copy or transfer settings
+
+After unlocking, choose **Copy or transfer settings** in Settings or the sidebar user menu. Save your edits first. Both options include the model, voice, images, tools, API keys, MCP headers, language and theme. Chats, projects, attachments, upload references, profile details, passwords and hints stay with their owner.
+
+- **Create user with these settings** copies saved preferences locally without touching the clipboard. Choose a separate name and optional new password. The new user starts with empty chats and projects. Later changes are independent. Identical provider keys still share the same provider account and quota.
+- **Export to clipboard** copies encrypted text and displays a separate transfer code. Keep them apart. Anyone with both can recover the API keys. Unlock the destination user, choose **Import from clipboard**, enter the code and review service origins and permissions before confirming. Manual copy and paste are available if clipboard access is blocked. Web encryption requires HTTPS or localhost.
+- Import replaces the destination’s full configuration, including defaults and unsaved settings edits. It preserves the destination’s profile and data. Only import trusted settings. Enabled MCP services can connect immediately. Set a password to protect imported API keys on disk.
+
 ## Projects and history search
 
 Choose **New project** in the sidebar. Add optional instructions and files, then send a message on the project page to start a chat. Use the project name in the top bar to return. Move chats individually or in bulk under **Manage**. Deleting a project removes its instructions and shared files and returns its conversations and branches to **Recent chats**.

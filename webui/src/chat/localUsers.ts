@@ -1,5 +1,5 @@
 import { newChatId } from './types.ts'
-import { decode, defaultId, encode, libraries, library, openDatabase, packSettings, protectLegacyFile, seal, transaction, unpackSettings, unseal,
+import { decode, defaultId, encode, libraries, library, openDatabase, packSettings, passwordKey, protectLegacyFile, seal, transaction, unpackSettings, unseal,
   type Cipher, type TransactionAction, type Library, type Preferences, type Protection, type Scope, type UserRecord } from './accountDB.ts'
 
 export type LocalUser = { id: string; name: string; protected: boolean; avatar?: string; passwordHint?: string }
@@ -57,11 +57,6 @@ function nameFields(input: string, id: string) {
 function accountError(error: unknown): never {
   if (error instanceof DOMException && error.name === 'ConstraintError') throw new Error(duplicate)
   throw error
-}
-async function passwordKey(password: string, salt: Uint8Array<ArrayBuffer>, iterations: number) {
-  if (!crypto.subtle) throw new Error('Password protection requires HTTPS or localhost.')
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
-  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', iterations, salt }, base, 256))
 }
 async function protect(id: string, password: string, key: Uint8Array): Promise<Protection> {
   if (!password.trim()) throw new Error('Enter a password.')
@@ -124,17 +119,24 @@ export async function unlockUser(id: string, password: string) {
   session = { ...scope, lifetime: new AbortController(), db: db(), generation: current.generation, prefs: unpackSettings(scope, current) }
   return summary(current)
 }
-export async function createUser(name: string, password: string, profile: Profile = {}) {
-  if (session) throw new Error(stale)
+async function newUser(name: string, password: string, profile: Profile) {
   const id = newChatId()
   const fields = { ...nameFields(name, id), ...profileFields(profile, password) }
-  const prefs = withBio({}, profile.bio)
   const key = password ? crypto.getRandomValues(new Uint8Array(32)) : undefined
   const protection = key && await protect(id, password, key)
-  const user: UserRecord = { id, ...fields, generation: newChatId(), protection, prefs: packSettings({ id, key }, prefs) }
+  const record = { id, ...fields, generation: newChatId(), protection }
+  return { record, key }
+}
+
+export async function createUser(name: string, password: string, profile: Profile = {}) {
+  if (session) throw new Error(stale)
+  const { record, key } = await newUser(name, password, profile)
+  const prefs = withBio({}, profile.bio)
+  const scope = { id: record.id, key }
+  const user: UserRecord = { ...record, prefs: packSettings(scope, prefs) }
   await transaction<void>(db(), [], 'readwrite', tx => tx.objectStore('users').add(user)).catch(accountError)
-  notify('users', id)
-  session = { id, lifetime: new AbortController(), db: db(), key, generation: user.generation, prefs }
+  notify('users', user.id)
+  session = { ...scope, lifetime: new AbortController(), db: db(), generation: user.generation, prefs }
   return summary(user)
 }
 
@@ -270,6 +272,71 @@ export async function writePreference(name: string, value: string, expected?: st
   return false
 }
 
+// Explicitly enumerate portable settings. Profile fields and future private
+// preferences must never be copied just because they share the same store.
+export const configKeys = ['meow-language', 'meow-theme', 'meow-model-id', 'meow-model-port',
+  'meow-settings-v1-model', 'meow-settings-v1-asr', 'meow-settings-v1-tools', 'meow-settings-v1-mcp'] as const
+export type Configuration = Record<typeof configKeys[number], string | null>
+function configuration(prefs: Preferences): Configuration {
+  return Object.fromEntries(configKeys.map(key => [key, prefs[key] ?? null])) as Configuration
+}
+function applySettings(prefs: Preferences, values: Configuration) {
+  for (const key of configKeys) {
+    const value = values[key]
+    if (value === null) delete prefs[key]
+    else prefs[key] = value
+  }
+  return prefs
+}
+
+export async function copyUserSettings(name: string, password: string, profile: Profile = {}) {
+  const source = active()
+  const { record, key } = await newUser(name, password, profile)
+  try {
+    await checked<void>(source, [], 'readwrite', (original, tx) => {
+      const values = configuration(unpackSettings(source, original))
+      const prefs = withBio(applySettings({}, values), profile.bio)
+      tx.objectStore('users').add({ ...record, prefs: packSettings({ id: record.id, key }, prefs) })
+    }).catch(accountError)
+    notify('users', record.id)
+    return record.name
+  } finally { key?.fill(0) }
+}
+
+// Bind a preview to its unlocked session and the exact configuration it showed.
+// Confirm in one transaction, retaining any unrelated preferences.
+export async function configurationSnapshot() {
+  const current = active()
+  const values = await checked<Configuration>(current, [], 'readonly', (record, _tx, _watch, done) => {
+    done(configuration(unpackSettings(current, record)))
+  })
+  const signal = current.lifetime.signal
+  async function replace(next: Configuration) {
+    const prefs = await checked<Preferences>(current, [], 'readwrite', (record, tx, _watch, done) => {
+      const latest = unpackSettings(current, record)
+      if (configKeys.some(key => (latest[key] ?? null) !== values[key])) {
+        throw new Error('Settings changed in another tab. Reload before saving.')
+      }
+      applySettings(latest, next)
+      tx.objectStore('users').put({ ...record, prefs: packSettings(current, latest) })
+      done(latest)
+    })
+    signal.throwIfAborted()
+    syncPreferences(current, prefs)
+    notify('settings', current.id)
+  }
+  return { values, signal, replace }
+}
+
+function syncPreferences(current: Session, next: Preferences) {
+  const previous = current.prefs
+  current.prefs = next
+  if (typeof window === 'undefined') return
+  for (const key of new Set([...Object.keys(next), ...Object.keys(previous)])) {
+    if (previous[key] !== next[key]) window.dispatchEvent(new StorageEvent('storage', { key }))
+  }
+}
+
 // Only signal changes across tabs. Never broadcast credentials or decrypted values.
 export function observeUsers(onLock: () => void, onListChanged: () => void) {
   let bus: BroadcastChannel | undefined
@@ -282,12 +349,7 @@ export function observeUsers(onLock: () => void, onListChanged: () => void) {
       const record = await getUser(current.id)
       if (current !== session) return
       if (record.generation !== current.generation) return onLock()
-      const next = unpackSettings(current, record)
-      const previous = current.prefs
-      current.prefs = next
-      for (const key of new Set([...Object.keys(next), ...Object.keys(previous)])) {
-        if (previous[key] !== next[key]) window.dispatchEvent(new StorageEvent('storage', { key }))
-      }
+      syncPreferences(current, unpackSettings(current, record))
     } catch { if (session === current) onLock() }
   }
   if (bus) bus.onmessage = ({ data }) => {

@@ -184,7 +184,7 @@ export function validateAsr(input: AsrSettings): AsrSettings {
   else if (url.pathname.replace(/\/$/, '').endsWith('/v1')) url.pathname = url.pathname.replace(/\/$/, '') + '/audio/transcriptions'
   return { endpoint: url.href, model, apiKey: input.apiKey.trim() }
 }
-function validateModelPreferences(input: ModelSettings): ModelSettings {
+export function validateModelPreferences(input: ModelSettings): ModelSettings {
   const speech = input.speech
   // Standalone voice settings can also be saved before choosing a chat model.
   const needsModelKey = !speech || speech.input === 'shared' || speech.output === 'shared'

@@ -20,6 +20,12 @@ export const defaultId = 'default'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
+export async function passwordKey(password: string, salt: Uint8Array<ArrayBuffer>, iterations: number) {
+  if (!crypto.subtle) throw new Error('Password protection requires HTTPS or localhost.')
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', iterations, salt }, base, 256))
+}
+
 // Use synchronous authenticated encryption inside IndexedDB request callbacks.
 // Awaiting Web Crypto there would let the browser auto-commit a partial update.
 export function seal(key: Uint8Array, label: string, data: Uint8Array): Cipher {

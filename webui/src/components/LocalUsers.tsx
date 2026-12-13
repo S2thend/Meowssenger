@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { defaultId } from '../chat/accountDB'
-import { createUser, deleteUser, maxBio, maxHint, readBio, unlockUser, updateUser, type LocalUser } from '../chat/localUsers'
+import { copyUserSettings, createUser, deleteUser, maxBio, maxHint, readBio, unlockUser, updateUser, type LocalUser } from '../chat/localUsers'
 import { errorMessage } from '../chat/types'
 import { useI18n } from '../i18n/useI18n'
+import SettingsTransfer from './SettingsTransfer'
 import Icon from './Icon'
 import UserAvatar from './UserAvatar'
 import { avatarThumbnail } from '../chat/avatar'
@@ -10,7 +11,9 @@ import { avatarThumbnail } from '../chat/avatar'
 type UserAction = (user: LocalUser) => void
 type EditorProps = { user?: LocalUser; onSave: UserAction; onClose: () => void }
 
-function UserEditor({ user, onSave, onClose }: EditorProps) {
+function UserEditor({ user, onSave, onClose, copy }: EditorProps & {
+  copy?: { source: LocalUser; complete: (name: string) => void }
+}) {
   const { t, feedback } = useI18n()
   const [name, setName] = useState(user?.name ?? '')
   const filePicker = useRef<HTMLInputElement>(null)
@@ -19,7 +22,7 @@ function UserEditor({ user, onSave, onClose }: EditorProps) {
   const [hint, setHint] = useState(user?.passwordHint ?? '')
   const [newHint, setNewHint] = useState('')
   const [processing, setProcessing] = useState(false)
-  const [mode, setMode] = useState<'keep' | 'set' | 'remove'>('keep')
+  const [mode, setMode] = useState<'keep' | 'set' | 'remove'>(copy?.source.protected ? 'set' : 'keep')
   const [password, setPassword] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -43,6 +46,10 @@ function UserEditor({ user, onSave, onClose }: EditorProps) {
     try {
       const replacement = mode === 'set' ? next : mode === 'remove' ? '' : undefined
       const profile = { avatar, bio, passwordHint: mode === 'set' ? newHint : hint }
+      if (copy) {
+        copy.complete(await copyUserSettings(name, replacement ?? '', profile))
+        return
+      }
       const saved = user ? await updateUser(name, password, replacement, profile) : await createUser(name, replacement ?? '', profile)
       onSave(saved)
     } catch (cause) {
@@ -52,6 +59,7 @@ function UserEditor({ user, onSave, onClose }: EditorProps) {
   }
   return <form onSubmit={submit}>
     <fieldset className="config-fields" disabled={pending}>
+      {copy && <p>{t('Copy saved settings and API keys from {name}. The new user starts with empty chats and projects and a separate profile.', { name: copy.source.name || t('Default user') })}</p>}
       <div className="avatar-editor">
         <UserAvatar src={avatar} size={62} />
         <div className="config-actions">
@@ -92,7 +100,7 @@ function UserEditor({ user, onSave, onClose }: EditorProps) {
         <small className="profile-note">{t('Anyone can read this hint before unlocking. Leave out passwords and private details.')}</small>
       </label>}
       <p>{protectedAfterSave
-        ? t('Your chats, files and settings are encrypted on this device. A forgotten password cannot be recovered. Exports are not encrypted.')
+        ? t('Your chats, files and settings are encrypted on this device. A forgotten password cannot be recovered. Chat exports are not encrypted.')
         : t('Anyone using this browser or app can open this user’s chats and settings, including API keys.')}</p>
       {error && <p role="alert">{error}</p>}
       <div className="config-actions">
@@ -131,28 +139,39 @@ function DeleteUser({ user, onCancel, onDeleted }: { user: LocalUser; onCancel: 
   </form>
 }
 
-export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted }: EditorProps & {
-  user: LocalUser; onSwitch: () => void; onDeleted?: () => void
+export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted, onImported, initial }: EditorProps & {
+  user: LocalUser; onSwitch: () => void; onDeleted?: () => void; onImported: () => void; initial: 'profile' | 'transfer'
 }) {
   const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
-  const [editing, setEditing] = useState(false)
-  const [deleting, setDeleting] = useState(false)
+  const [page, setPage] = useState<'profile' | 'edit' | 'delete' | 'transfer' | 'copy' | 'created'>(initial)
+  const [created, setCreated] = useState('')
+  const titles = { profile: 'Local user', edit: 'Edit profile and password', delete: 'Delete local user',
+    transfer: 'Copy or transfer settings', copy: 'Create user with these settings', created: 'User created' } as const
   useEffect(() => { ref.current?.showModal() }, [])
   return <dialog ref={ref} className="leave-dialog user-card" aria-labelledby="user-title" onClose={onClose}
     onCancel={event => { if (ref.current?.querySelector('fieldset:disabled')) event.preventDefault() }}>
-    <h2 id="user-title">{deleting ? t('Delete local user') : t('Local user')}</h2>
-    {deleting && onDeleted ? <DeleteUser user={user} onCancel={() => setDeleting(false)} onDeleted={onDeleted} />
-      : editing ? <UserEditor user={user} onSave={onSave} onClose={() => setEditing(false)} /> : <>
+    <h2 id="user-title">{t(titles[page])}</h2>
+    {page === 'transfer' ? <SettingsTransfer user={user} onClose={onClose} onCopyUser={() => setPage('copy')} onImported={onImported} />
+      : page === 'copy' ? <UserEditor onSave={onSave} onClose={() => setPage('transfer')}
+        copy={{ source: user, complete: name => { setCreated(name); setPage('created') } }} />
+      : page === 'created' ? <div className="config-fields">
+        <p role="status">{t('Created {name} with independent settings. You are still signed in as {current}.', { name: created, current: user.name || t('Default user') })}</p>
+        <button className="primary" onClick={onSwitch}>{t('Switch or create user')}</button>
+        <button className="config-button" onClick={onClose}>{t('Stay here')}</button>
+      </div>
+      : page === 'delete' && onDeleted ? <DeleteUser user={user} onCancel={() => setPage('profile')} onDeleted={onDeleted} />
+      : page === 'edit' ? <UserEditor user={user} onSave={onSave} onClose={() => setPage('profile')} /> : <>
       <div className="user-identity"><UserAvatar src={user.avatar} size={44} /><strong>{user.name || t('Default user')}</strong>
         <small>{user.protected ? t('Password protected') : t('No password')}</small></div>
       {readBio() && <p className="profile-bio">{readBio()}</p>}
       <p>{t('Each local user has separate chats, projects, API keys and settings on this device.')}</p>
       {!user.protected && <p>{t('Anyone using this browser or app can open this user’s chats and settings, including API keys.')}</p>}
       <div className="config-fields">
-        <button className="primary" onClick={() => setEditing(true)}>{t('Edit profile and password')}</button>
+        <button className="primary" onClick={() => setPage('edit')}>{t('Edit profile and password')}</button>
+        <button className="config-button" onClick={() => setPage('transfer')}>{t('Copy or transfer settings')}</button>
         <button className="config-button" onClick={onSwitch}>{t('Switch or create user')}</button>
-        {user.id !== defaultId && onDeleted && <button className="config-button user-delete" onClick={() => setDeleting(true)}>{t('Delete local user')}</button>}
+        {user.id !== defaultId && onDeleted && <button className="config-button user-delete" onClick={() => setPage('delete')}>{t('Delete local user')}</button>}
         <button className="config-button" onClick={onClose}>{t('Close')}</button>
       </div>
     </>}

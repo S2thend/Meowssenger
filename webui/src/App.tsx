@@ -22,7 +22,8 @@ type Destination = { mode: 'saved'; id?: string; projectId?: string; nodeId?: st
 export default function App({ user, onUserChanged, onSwitch }: {
   user?: LocalUser; onUserChanged: (user: LocalUser) => void; onSwitch: () => void
 }) {
-  const [managingUser, setManagingUser] = useState(false)
+  const [managingUser, setManagingUser] = useState<'profile' | 'transfer'>()
+  const [settingsRevision, setSettingsRevision] = useState(0)
   const { t } = useI18n()
   const [dark, setDark] = useState(() => readPreference('meow-theme') === 'dark')
   const [settings, setSettings] = useState(false)
@@ -108,8 +109,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
   function search(within?: string) { closeDrawer(); setSearching({ within }) }
   function openProject(projectId: string) { requestChat({ mode: 'saved', projectId }) }
   const sidebar = {
-    user, onUser: () => { closeDrawer(); setManagingUser(true) },
-    onSwitch: () => { setManagingUser(false); closeDrawer(); requestChat({ mode: 'users' }) },
+    user, onUser: () => { closeDrawer(); setManagingUser('profile') },
+    onSwitch: () => { setManagingUser(undefined); closeDrawer(); requestChat({ mode: 'users' }) },
     project: chat.project, projects: chat.projects, onProject: openProject, onEditProject: editProject,
     onSearch: () => search(chat.project?.id), onMove: (item: HistoryItem) => { closeDrawer(); setMoving(item) },
     mcpStatus: mcp.label, history: chat.history, current: chat.id, settings,
@@ -159,8 +160,10 @@ export default function App({ user, onUserChanged, onSwitch }: {
           }}>{chat.temporary ? t('Leave chat') : chat.busy ? t('Stop and switch') : destination.mode === 'users' ? t('Switch or create user') : t('Switch chats')}</button>
         </div>
       </dialog>
-      {managingUser && user && <UserDialog user={user} onDeleted={chat.busy || chat.needsExport ? undefined : onSwitch} onSwitch={sidebar.onSwitch} onClose={() => setManagingUser(false)}
-        onSave={next => { setManagingUser(false); onUserChanged(next) }} />}
+      {managingUser && user && <UserDialog user={user} initial={managingUser}
+        onImported={() => setSettingsRevision(revision => revision + 1)}
+        onDeleted={chat.busy || chat.needsExport ? undefined : onSwitch} onSwitch={sidebar.onSwitch} onClose={() => setManagingUser(undefined)}
+        onSave={next => { setManagingUser(undefined); onUserChanged(next) }} />}
       {editing && <ProjectEditor chat={chat} project={editing.project} onClose={() => setEditing(undefined)} onCreate={openProject} />}
       {moving && <MoveChat chat={chat} item={moving} onClose={() => setMoving(undefined)} />}
       {searching && <HistorySearch chat={chat} within={searching.within} onClose={() => setSearching(undefined)}
@@ -180,7 +183,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
           <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
-        {settings ? <SettingsView tools={tools} mcp={mcp} model={model} /> : <ChatView avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
+        {settings ? <SettingsView key={settingsRevision} tools={tools} mcp={mcp} model={model}
+          onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
           suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
     </div>

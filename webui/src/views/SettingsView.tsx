@@ -7,13 +7,16 @@ import McpSettingsForm from './McpSettingsForm'
 import PluginSettingsForm from './PluginSettingsForm'
 import { plugins } from '../plugins'
 
-export default function SettingsView({ mcp, model, tools }: { tools: Setting<'tools'>; mcp: ReturnType<typeof useMcpStatus>; model: Setting<'model'> }) {
+export default function SettingsView({ mcp, model, tools, onTransfer }: { onTransfer?: () => void; tools: Setting<'tools'>; mcp: ReturnType<typeof useMcpStatus>; model: Setting<'model'> }) {
   const { t, feedback } = useI18n()
   const servers = useSetting('mcp')
   const [tab, setTab] = useState<'model' | 'mcp' | 'tools'>('model')
   const current = { model, mcp: servers, tools }[tab]
   return <main className="settings-page">
-    <h1>{t('Settings')}</h1>
+    <div className="settings-heading">
+      <h1>{t('Settings')}</h1>
+      {onTransfer && <button className="config-button" onClick={onTransfer}>{t('Copy or transfer settings')}</button>}
+    </div>
     <nav className="settings-tabs" aria-label={t('Connection settings')}>
       <button aria-current={tab === 'model' ? 'page' : undefined} onClick={() => setTab('model')}>{t('Model API')}</button>
       <button aria-current={tab === 'mcp' ? 'page' : undefined} onClick={() => setTab('mcp')}>{t('MCP servers')}</button>

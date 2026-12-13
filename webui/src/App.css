@@ -449,3 +449,9 @@ dialog.user-card { max-width: calc(100% - 2rem); max-height: calc(100dvh - 2rem)
 .user-card .profile-bio { white-space: pre-wrap; color: var(--ink); max-height: 25dvh; overflow: auto; }
 .password-hint summary { color: var(--accent); cursor: pointer; font-weight: 600; }
 .password-hint p { padding: 8px 12px; border-radius: 8px; background: var(--rail); }
+.settings-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.transfer-code { display: grid; gap: 4px; padding: 14px; text-align: center; border-radius: 12px; background: var(--rail); }
+.transfer-code strong { font: 600 clamp(16px, 5vw, 22px)/1.4 ui-monospace, monospace; letter-spacing: .045em; color: var(--accent); user-select: all; }
+.user-card .settings-transfer textarea { font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
+.transfer-origins { max-height: 18dvh; overflow: auto; margin-top: 6px; padding: 10px; border-radius: 8px; background: var(--rail); overflow-wrap: anywhere; }
+.user-card .transfer-warning { color: var(--alert); }
