@@ -1,0 +1,160 @@
+name: Package Meowssenger
+run-name: Package Meowssenger from ${{ github.ref_name }}
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+      - name: Check native version numbers
+        id: version
+        run: |
+          tag=$(node app-shell/scripts/version.mjs)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+        working-directory: webui
+      - run: npm run lint
+        working-directory: webui
+      - run: node --test --test-isolation=none tests/*.test.mjs
+        working-directory: webui
+
+  package:
+    needs: check
+    name: Build ${{ matrix.platform }} • ${{ needs.check.outputs.tag }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+          - platform: linux
+            runner: ubuntu-24.04
+          - platform: windows
+            runner: windows-latest
+          - platform: macos
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            app-shell/package-lock.json
+            webui/package-lock.json
+      - name: Install Linux dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2t64 xdg-utils
+      - uses: actions/setup-java@v5
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Set up Android SDK and Rust target
+        if: matrix.platform == 'android'
+        run: |
+          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.3.13750724'
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android
+      - name: Restore Rust dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            app-shell/src-tauri/target
+          key: native-v1-${{ matrix.platform }}-${{ runner.arch }}-${{ hashFiles('app-shell/src-tauri/Cargo.lock') }}
+          restore-keys: native-v1-${{ matrix.platform }}-${{ runner.arch }}-
+      - name: Install locked dependencies
+        run: |
+          npm --prefix webui ci
+          npm --prefix app-shell ci
+          cargo metadata --manifest-path app-shell/src-tauri/Cargo.toml --locked --format-version 1 > /dev/null
+      - name: Desktop installers
+        if: matrix.platform != 'android'
+        working-directory: app-shell
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
+        run: bash scripts/desktop-package.sh "${{ matrix.platform }}"
+      - name: Generate Android project and build release APK
+        if: matrix.platform == 'android'
+        working-directory: app-shell
+        run: |
+          npm run tauri -- android init --ci --skip-targets-install
+          node scripts/android-manifest.mjs
+          npm run tauri -- icon src-tauri/icons/icon.png
+          npm run tauri -- android build --ci --apk --target aarch64
+      - name: Sign and verify Android APK
+        if: matrix.platform == 'android'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: bash app-shell/scripts/sign-android.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-${{ matrix.platform }}
+          path: packages/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    name: Prepare GitHub Release
+    needs: [check, package]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: packages
+      - name: Verify packages, write checksums and create a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: bash app-shell/scripts/draft-release.sh

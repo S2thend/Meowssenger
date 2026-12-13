@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Meowssenger uses the microphone for voice input and voice calls.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>Meowssenger uses your location when you ask about nearby places or directions.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Meowssenger uses your location when you ask about nearby places or directions.</string>
+</dict>
+</plist>

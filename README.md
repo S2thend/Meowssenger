@@ -144,6 +144,20 @@ MCP 设置页默认显示跨域访问提醒。Android 或 Tauri 等宿主可以�
 
 访客打开网页后，进入 **设置 → 模型 API** 填写自己的密钥即可聊天。模型密钥由访客的浏览器保存。使用独立模型服务或 MCP 服务时，服务端需要允许 Pages 站点的 HTTPS 来源跨域访问。
 
+### 从 main 发布应用
+
+[应用打包工作流](.github/workflows/release.yml) 在推送 `main` 后运行。也可从 Actions 的 **Package Meowssenger** 手动选择分支。手动构建非 `main` 分支只提供测试产物。网页仍由 `nightly` 独立部署。
+
+1. 在开发分支运行 `node app-shell/scripts/version.mjs 0.29.0`（示例），同步壳工程 npm、Cargo 和 Tauri 版本。直接运行 `node app-shell/scripts/version.mjs` 可以校验版本并查看标签。首版 [v0.28.0](docs/releases/v0.28.0.md) 记录了 28 项功能基线。以后增加独立功能时递增次版本号并将修订号归零，仅修复时递增修订号。在 `docs/releases/v版本号.md` 中添加本次说明。
+2. 提交改动，将要发版的提交合入 `main`。工作流先检查版本、代码和测试，再并行构建 Android ARM64 APK、Linux x64 DEB 和 AppImage、Windows x64 NSIS 安装包、macOS 通用 DMG（Intel 和 Apple 芯片）。可在 Actions 的 Artifacts 中下载各端产物，保留 14 天。
+3. 四端全部通过后，工作流为新版本创建指向这次 `main` 提交的 GitHub Release 草稿，附带安装包和 `SHA256SUMS.txt`。先检查签名和真机运行情况，再从 Releases 发布草稿。已有同名标签或 Release 时只保留本次 Actions 产物，不覆盖旧版。新标签在发布草稿时生效。
+
+**签名和更新**
+
+- Android 的正式签名使用 GitHub Actions 仓库 Secrets 中的 `ANDROID_KEYSTORE_BASE64`（密钥库文件的 Base64）、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`，以及可选的 `ANDROID_KEY_PASSWORD`（默认与密钥库同密码）。保留原始密钥库的安全备份。仅签名步骤读取这些值。未配置时生成一次性签名的 `-test.apk`，仅供测试，无法用下次构建直接覆盖安装。卸载前请先导出对话并另存项目资料。配置不完整时签名步骤会报错。
+- Windows 安装包未签署 Authenticode。macOS 使用 ad-hoc 签名，未使用 Apple Developer ID 或公证。操作系统可能提示发布者未验证。
+- 原生应用与网页版各自保存数据。Android 工程在 CI 中自动初始化，声明录音和前台定位权限。手动初始化后可在 `app-shell` 运行 `node scripts/android-manifest.mjs` 应用相同声明。运行时权限和设备 WebView 支持仍需在目标设备上验证。
+
 ## 开源许可
 
 喵呜传书采用 [Apache License 2.0](LICENSE)，版权信息见 [NOTICE](NOTICE)。第三方组件保留各自的许可，浏览器端的 [Pi 组件](webui/src/chat/pi/NOTICE.md) 使用 MIT 许可证。
