@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Setting } from '../chat/settings'
 import { errorMessage } from '../chat/types'
 import { useI18n } from '../i18n/useI18n'
@@ -8,12 +8,32 @@ export default function PluginSettingsForm({ plugin, setting }: { plugin: ToolPl
   const { t, feedback } = useI18n()
   const [draft, setDraft] = useState<{ baseline: PluginConfig; value: PluginConfig } | null>(null)
   const [message, setMessage] = useState('')
+  const [testing, setTesting] = useState(false)
+  const active = useRef<AbortController | null>(null)
+  useEffect(() => () => active.current?.abort(), [])
   const record = setting.record!
   const savedConfig = record.value[plugin.id]
   const value = draft?.value ?? savedConfig
   function edit(field: string, next: string | boolean) {
+    active.current?.abort()
+    setTesting(false)
     setDraft({ baseline: draft?.baseline ?? savedConfig, value: { ...value, [field]: next } })
     setMessage('')
+  }
+  async function test() {
+    if (!plugin.test) return
+    const controller = new AbortController()
+    active.current = controller
+    setTesting(true)
+    setMessage('')
+    try {
+      const result = await plugin.test.run(value, controller.signal)
+      if (!controller.signal.aborted) setMessage(result)
+    } catch (cause) {
+      if (!controller.signal.aborted) setMessage(errorMessage(cause))
+    } finally {
+      if (!controller.signal.aborted) setTesting(false)
+    }
   }
   return <section className="settings-card">
     <h2>{t(plugin.title)}</h2>
@@ -36,7 +56,12 @@ export default function PluginSettingsForm({ plugin, setting }: { plugin: ToolPl
         <input type={field.type} spellCheck={false} autoComplete={field.type === 'password' ? 'new-password' : 'off'}
           value={String(value[field.name] ?? '')} onChange={event => edit(field.name, event.target.value)} />
       </label>)}
-      <div className="config-actions"><button className="primary" type="submit" disabled={!draft}>{t('Save')}</button></div>
+      <div className="config-actions">
+        <button className="primary" type="submit" disabled={!draft || testing}>{t('Save')}</button>
+        {plugin.test && <button className="config-button" type="button" disabled={testing} onClick={test}>
+          {testing ? t('Checking…') : t(plugin.test.label)}
+        </button>}
+      </div>
       {message && <p role="status">{feedback(message)}</p>}
     </form>
   </section>

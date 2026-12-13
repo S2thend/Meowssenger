@@ -84,7 +84,7 @@ test('plugin registration preserves saved configs and only exposes configured, e
   assert.deepEqual(withPluginDefaults(existing), { ...existing, autoSuggest: { enabled: false }, location: { enabled: false } })
   assert.deepEqual(validatePluginSettings(existing).other, existing.other)
   assert.ok(plugins.some(plugin => plugin.id === 'amap' && plugin.fields.some(field => field.name === 'apiKey')))
-  assert.deepEqual((await pluginTools(existing)).map(tool => tool.name), ['plan_route'])
+  assert.deepEqual((await pluginTools(existing)).map(tool => tool.name), ['plan_route', 'search_places'])
   assert.deepEqual(await pluginTools({ amap: { apiKey: 'example', enabled: false } }), [])
   assert.deepEqual(await pluginTools({ amap: { apiKey: '', enabled: true } }), [])
 })

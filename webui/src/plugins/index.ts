@@ -1,5 +1,5 @@
 import { amap } from './amap/index.ts'
-import { locationPlugin } from './location/index.ts'
+import { currentPosition, locationPlugin } from './location/index.ts'
 import type { PluginSettings, ToolPlugin } from './types'
 
 export const plugins: readonly ToolPlugin[] = [
@@ -36,5 +36,6 @@ export async function pluginTools(settings: PluginSettings) {
     const config = settings[plugin.id]
     return config?.enabled && plugin.fields.every(field => !field.requiredMessage || config[field.name])
   })
-  return (await Promise.all(enabled.map(plugin => plugin.createTools?.(settings[plugin.id]) ?? []))).flat()
+  const getPosition = enabled.includes(locationPlugin) ? currentPosition : undefined
+  return (await Promise.all(enabled.map(plugin => plugin.createTools?.(settings[plugin.id], getPosition) ?? []))).flat()
 }

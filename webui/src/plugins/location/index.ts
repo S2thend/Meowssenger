@@ -1,6 +1,6 @@
 import type { ToolPlugin } from '../types'
 
-async function currentPosition(signal: AbortSignal) {
+export async function currentPosition(signal: AbortSignal) {
   signal.throwIfAborted()
   const geo = navigator.geolocation
   if (!geo) throw new Error('Location requires a supported browser on HTTPS or localhost.')

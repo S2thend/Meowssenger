@@ -1,10 +1,11 @@
 import { isArtifactTool } from './artifacts.ts'
+import { readPlaceList, type PlaceList } from './amap-places.ts'
 import type { MessageNode } from './messageTree'
 
 type ToolActivity = {
   kind: 'tools'
   id: string
-  entries: { message: MessageNode; showActions: boolean }[]
+  entries: { message: MessageNode; showActions: boolean; places?: PlaceList }[]
   calls: number
   results: number
   errors: number
@@ -51,7 +52,7 @@ export function transcriptRows(messages: MessageNode[]): Row[] {
       activity = { kind: 'tools', id: message.id, entries: [], calls: 0, results: 0, errors: 0 }
       rows.push(activity)
     }
-    activity.entries.push({ message: { ...message, parts: records }, showActions: !hasBody })
+    activity.entries.push({ message: { ...message, parts: records }, showActions: !hasBody, places: readPlaceList(message) })
     for (const part of records) {
       if (part.type === 'tool_call') activity.calls++
       if (part.type === 'tool_output') {

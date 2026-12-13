@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runAgent } from '../src/chat/browser-agent.js'
 import { connectMcp } from '../src/chat/mcp-client.js'
+import { transcriptRows } from '../src/chat/transcriptRows.ts'
 
 const clock = { mcpServers: { clock: { type: 'clock' } } }
 const prompt = [{ type: 'user', parts: [{ type: 'text', payload: { text: 'Use the clock.' } }], created_time: 1 }]
@@ -299,6 +300,39 @@ test('an invalid Amap key and a mismatched RPC response have distinct errors', a
     try { assert.match(c.servers[0].error, diagnostic); assert.equal(c.tools.length, 0) }
     finally { await c.close() }
   }
+})
+
+test('a voice search reaches the model and the saved map list without disclosing the Amap key', async t => {
+  const key = 'secret-amap-voice-fixture'
+  const storage = { getItem: name => name === 'meow-settings-v1-tools' ? JSON.stringify({ amap: { enabled: true, apiKey: key } }) : null }
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
+  t.after(() => { if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor); else delete globalThis.localStorage })
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const endpoint = new URL(url)
+    if (endpoint.hostname === 'restapi.amap.com') {
+      assert.equal(endpoint.pathname, '/v5/place/text')
+      assert.equal(endpoint.searchParams.get('key'), key)
+      assert.equal(endpoint.searchParams.get('keywords'), '博物馆')
+      return Response.json({ status: '1', pois: [{ id: 'B123', name: '杭州博物馆', location: '120.16,30.23' }] })
+    }
+    assert.ok(!options.body.includes(key))
+    const { tools, messages } = JSON.parse(options.body)
+    assert.ok(tools.some(item => item.function.name === 'search_places'))
+    if (messages.at(-1).role === 'tool') {
+      assert.equal(JSON.parse(messages.at(-1).content).places[0].name, '杭州博物馆')
+      return stream([openai({ content: '找到杭州博物馆。' }, 'stop'), '[DONE]'])
+    }
+    const args = { city: '杭州市', keyword: '博物馆' }
+    return stream([openai({ tool_calls: [{ index: 0, id: 'places', function: { name: 'search_places', arguments: JSON.stringify(args) } }] }, 'tool_calls'), '[DONE]'])
+  })
+  const input = [{ type: 'user', parts: [{ type: 'text', payload: { text: '杭州有哪些博物馆？' } }], created_time: 1 }]
+  const events = await Array.fromAsync(runAgent(input, settings, { mcpServers: {} }, new AbortController().signal, undefined, false, undefined, true))
+  const messages = events.filter(e => e.type === 'message').map(e => e.message)
+  const tools = transcriptRows(messages).find(row => row.kind === 'tools')
+  assert.equal(tools.entries.find(entry => entry.places).places.places[0].id, 'B123')
+  assert.ok(!JSON.stringify(messages).includes(key))
+  assert.equal(events.at(-1).naturalEnd, true)
 })
 
 test('an enabled Amap tool compares modes directly and keeps the key out of the model exchange', async t => {

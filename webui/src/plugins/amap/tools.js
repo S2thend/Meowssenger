@@ -1,4 +1,5 @@
-import { browserFetch } from '../../chat/events.js'
+import { request, resolvePlace } from './client.js'
+import { placeSearchTool } from './places.js'
 
 const endpoints = {
   transit: 'transit/integrated', driving: 'driving', walking: 'walking', cycling: 'bicycling', ebike: 'electrobike',
@@ -6,32 +7,11 @@ const endpoints = {
 const strategies = { recommended: '0', fewest_transfers: '2', least_walking: '3', fastest: '8' }
 const place = { type: 'string', minLength: 1, description: 'City-qualified place/address, or confirmed GCJ-02 longitude,latitude. Never guess coordinates.' }
 
-async function request(path, params, apiKey, signal) {
-  const url = new URL(path, 'https://restapi.amap.com')
-  url.search = new URLSearchParams({ ...params, key: apiKey }).toString()
-  const response = await browserFetch(url.href, { signal, referrerPolicy: 'no-referrer' })
-  if (!response.ok) throw new Error('Amap HTTP ' + response.status)
-  const data = await response.json()
-  if (data.status !== '1') throw new Error('Amap: ' + data.info + ' (' + data.infocode + ')')
-  return data
-}
-
-async function resolvePlace(input, needsCity, apiKey, signal) {
-  const name = input.trim()
-  if (/^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(name)) {
-    const [lng, lat] = name.split(',').map(Number)
-    if (Math.abs(lng) > 180 || Math.abs(lat) > 90) throw new Error('Invalid GCJ-02 coordinates')
-    const location = [lng.toFixed(6), lat.toFixed(6)].join(',')
-    if (!needsCity) return { name, location }
-    const data = await request('/v3/geocode/regeo', { location }, apiKey, signal)
-    return { name, location, citycode: data.regeocode?.addressComponent?.citycode }
-  }
-  const data = await request('/v3/geocode/geo', { address: name }, apiKey, signal)
-  const [match] = data.geocodes ?? []
-  if (data.geocodes?.length !== 1 || !match?.location || ['国家', '省', '市', '区县'].includes(match.level)) {
-    throw new Error('Amap needs a more specific address or confirmed GCJ-02 coordinates for ' + name)
-  }
-  return { name: match.formatted_address || name, location: match.location, citycode: match.citycode }
+export async function testPlaceSearch(apiKey, signal) {
+  const data = await request('/v5/place/around', {
+    location: '116.397428,39.909230', radius: 3000, keywords: '公园', show_fields: 'business', page_size: 1,
+  }, apiKey, AbortSignal.any([signal, AbortSignal.timeout(12000)]))
+  if (!data.pois?.[0]?.name) throw new Error('Amap returned no places for the test search.')
 }
 
 function transitLegs(segments = []) {
@@ -51,7 +31,7 @@ function transitLegs(segments = []) {
   })
 }
 
-export function createTools({ apiKey }) {
+export function createTools({ apiKey }, getPosition) {
   return [{
     name: 'plan_route',
     description: 'Look up actual Amap routes in China and compare travel times, directions and transit transfers. Returns GCJ-02 endpoints for an amap_route artifact. Ask for the city if ambiguous.',
@@ -92,5 +72,5 @@ export function createTools({ apiKey }) {
       if (routes.every(route => route.error)) throw new Error(routes.map(route => route.mode + ': ' + route.error).join('\n'))
       return { content: [{ type: 'text', text: JSON.stringify({ origin, destination, routes }) }], details: {} }
     },
-  }]
+  }, placeSearchTool(apiKey, getPosition)]
 }

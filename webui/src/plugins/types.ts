@@ -5,6 +5,7 @@ export interface PluginConfig {
   [key: string]: string | boolean
 }
 export type PluginSettings = Record<string, PluginConfig>
+export type GetPosition = (signal: AbortSignal) => Promise<GeolocationPosition>
 
 export interface PluginTool {
   name: string
@@ -27,5 +28,9 @@ export interface ToolPlugin {
     type: 'text' | 'password'
     requiredMessage?: MessageKey
   }>
-  createTools?(config: PluginConfig): Promise<PluginTool[]>
+  test?: {
+    label: MessageKey
+    run(config: PluginConfig, signal: AbortSignal): Promise<MessageKey>
+  }
+  createTools?(config: PluginConfig, getPosition?: GetPosition): Promise<PluginTool[]>
 }

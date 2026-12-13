@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 
 export default tseslint.config(
-  { ignores: ['dist', 'web-dist', '.vite-cache'] },
+  { ignores: ['dist', 'out', 'web-dist', '.vite-cache'] },
   js.configs.recommended,
   { files: ['tests/**/*.mjs'], languageOptions: { globals: globals.node } },
   { files: ['src/**/*.js'], languageOptions: { globals: globals.browser } },

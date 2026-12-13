@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/useI18n'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { useReplyAudio } from '../chat/useReplyAudio'
 import type { Suggestion } from '../chat/auto-suggest'
 import { composerAsr, useSetting, type Setting } from '../chat/settings'
@@ -13,6 +13,7 @@ import type { MessageNode } from '../chat/messageTree'
 import { readArtifacts } from '../chat/artifacts'
 
 const ArtifactPanel = lazy(() => import('../components/ArtifactPanel'))
+const PlaceResults = lazy(() => import('../components/PlaceResults'))
 const MessageBubble = lazy(() => import('../components/MessageBubble'))
 
 function ToolActivity({ label, errorLabel, children }: {
@@ -73,11 +74,15 @@ export default function ChatView({ chat, model, audio, suggestion }: { suggestio
             {rows.map(row => {
               if (row.kind === 'message') return bubble(row.message, row.compact)
               const count = Math.max(row.calls, row.results)
-              return <ToolActivity key={'tools-' + row.id}
-                label={count === 1 ? t('1 tool call') : t('{count} tool calls', { count })}
-                errorLabel={row.errors ? t('{count} failed', { count: row.errors }) : ''}>
-                {row.entries.map(entry => bubble(entry.message, false, entry.showActions))}
-              </ToolActivity>
+              return <Fragment key={'tools-' + row.id}>
+                <ToolActivity label={count === 1 ? t('1 tool call') : t('{count} tool calls', { count })}
+                  errorLabel={row.errors ? t('{count} failed', { count: row.errors }) : ''}>
+                  {row.entries.map(entry => bubble(entry.message, false, entry.showActions))}
+                </ToolActivity>
+                {row.entries.map(({ message, places }) => places && <Suspense key={message.id} fallback={null}>
+                  <PlaceResults list={places} />
+                </Suspense>)}
+              </Fragment>
             })}
           </Suspense>
           {chat.busy && !chat.uploadProgress && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">{t('Thinking…')}</p>}
