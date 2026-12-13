@@ -6,6 +6,7 @@ import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
+import UserAvatar from './UserAvatar'
 import { spokenText } from '../chat/tts'
 import { messageText } from '../chat/types'
 import type { MessageNode } from '../chat/messageTree'
@@ -93,6 +94,7 @@ interface Props extends ArtifactActions {
   playing: boolean
   focused?: boolean
   compact?: boolean
+  avatar?: string
   showActions?: boolean
   message: MessageNode
   siblings: string[]
@@ -101,7 +103,7 @@ interface Props extends ArtifactActions {
   onSwitch: (id: string) => void
 }
 
-export default function MessageBubble({ focused, message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact, compact, showActions = true }: Props) {
+export default function MessageBubble({ avatar, focused, message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact, compact, showActions = true }: Props) {
   const { t, locale } = useI18n()
   const [draft, setDraft] = useState<string | null>(null)
   const article = useRef<HTMLElement>(null)
@@ -130,6 +132,7 @@ export default function MessageBubble({ focused, message, onRead, playing, sibli
   return (
     <article ref={article} data-search-hit={focused || undefined} className={compact ? 'compact-message' : user ? 'message user' : 'message assistant'}>
       {!compact && <header className="message-byline">
+        {user && avatar && <UserAvatar src={avatar} size={24} />}
         {message.type === 'bot' && <span className="small-cat"><Icon name="cat" size={17} /></span>}
         <strong>{user ? t('You') : image ? t('Generated image') : message.type === 'tool' ? t('Tool') : t('Huajuan')}</strong>
         {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>}

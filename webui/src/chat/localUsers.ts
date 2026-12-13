@@ -2,7 +2,11 @@ import { newChatId } from './types.ts'
 import { decode, defaultId, encode, libraries, library, openDatabase, packSettings, protectLegacyFile, seal, transaction, unpackSettings, unseal,
   type Cipher, type TransactionAction, type Library, type Preferences, type Protection, type Scope, type UserRecord } from './accountDB.ts'
 
-export type LocalUser = { id: string; name: string; protected: boolean }
+export type LocalUser = { id: string; name: string; protected: boolean; avatar?: string; passwordHint?: string }
+type Profile = { avatar?: string; bio?: string; passwordHint?: string }
+export const maxBio = 500
+export const maxHint = 120
+const bioKey = 'meow-profile-bio'
 type Session = Scope & { lifetime: AbortController; db: IDBDatabase; generation: string; prefs: Preferences }
 let session: Session | undefined
 let database: IDBDatabase | undefined
@@ -10,7 +14,38 @@ let channel: BroadcastChannel | undefined
 const stale = 'Local user changed. Sign in again.'
 const duplicate = 'That user name is already taken.'
 const wrong = 'Incorrect password.'
-const summary = (user: UserRecord): LocalUser => ({ id: user.id, name: user.name, protected: !!user.protection })
+function validAvatar(value: string) {
+  return value.length <= 128 * 1024 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+}
+// The picker may only see the public fields. A bio lives in private preferences.
+function summary(user: UserRecord): LocalUser {
+  const result: LocalUser = { id: user.id, name: user.name, protected: !!user.protection }
+  if (user.avatar && validAvatar(user.avatar)) result.avatar = user.avatar
+  if (user.protection && user.passwordHint) result.passwordHint = user.passwordHint
+  return result
+}
+export function readBio() { return session?.prefs[bioKey] ?? '' }
+function profileFields(profile: Profile, password: string, previous = '') {
+  const { avatar, bio = '' } = profile
+  const passwordHint = password ? profile.passwordHint?.trim() : undefined
+  if (avatar && !validAvatar(avatar)) throw new Error('Choose a valid avatar image.')
+  if (bio.length > maxBio) throw new Error('The introduction is too long.')
+  if (passwordHint) {
+    if (passwordHint.length > maxHint) throw new Error('The password hint is too long.')
+    const normalize = (text: string) => text.normalize('NFKC').trim().toLowerCase()
+    if ([password, previous].some(secret => normalize(secret) && normalize(passwordHint).includes(normalize(secret)))) {
+      throw new Error('Choose a hint that does not contain your password.')
+    }
+  }
+  return { avatar: avatar || undefined, passwordHint: passwordHint || undefined }
+}
+function withBio(prefs: Preferences, bio?: string) {
+  if (bio !== undefined) {
+    if (bio.trim()) prefs[bioKey] = bio.trim()
+    else delete prefs[bioKey]
+  }
+  return prefs
+}
 
 function nameFields(input: string, id: string) {
   const name = input.trim()
@@ -89,16 +124,17 @@ export async function unlockUser(id: string, password: string) {
   session = { ...scope, lifetime: new AbortController(), db: db(), generation: current.generation, prefs: unpackSettings(scope, current) }
   return summary(current)
 }
-export async function createUser(name: string, password: string) {
+export async function createUser(name: string, password: string, profile: Profile = {}) {
   if (session) throw new Error(stale)
   const id = newChatId()
-  const fields = nameFields(name, id)
+  const fields = { ...nameFields(name, id), ...profileFields(profile, password) }
+  const prefs = withBio({}, profile.bio)
   const key = password ? crypto.getRandomValues(new Uint8Array(32)) : undefined
   const protection = key && await protect(id, password, key)
-  const user: UserRecord = { id, ...fields, generation: newChatId(), protection, prefs: packSettings({ id, key }, {}) }
+  const user: UserRecord = { id, ...fields, generation: newChatId(), protection, prefs: packSettings({ id, key }, prefs) }
   await transaction<void>(db(), [], 'readwrite', tx => tx.objectStore('users').add(user)).catch(accountError)
   notify('users', id)
-  session = { id, lifetime: new AbortController(), db: db(), key, generation: user.generation, prefs: {} }
+  session = { id, lifetime: new AbortController(), db: db(), key, generation: user.generation, prefs }
   return summary(user)
 }
 
@@ -162,10 +198,13 @@ export async function deleteUser(confirmation: string, password: string) {
 }
 
 // undefined keeps the password, an explicit empty string removes protection.
-export async function updateUser(name: string, password: string, replacement?: string) {
+export async function updateUser(name: string, password: string, replacement?: string, profile: Profile = {}) {
   const current = active()
   const fields = nameFields(name, current.id)
   const before = await authorizeEdit(current, password)
+  const visible = profileFields({
+    avatar: before.avatar, passwordHint: replacement === undefined ? before.passwordHint : undefined, ...profile,
+  }, replacement ?? password, password)
   const key = replacement === undefined ? current.key : replacement ? current.key ?? crypto.getRandomValues(new Uint8Array(32)) : undefined
   const protection = replacement === undefined ? before.protection : key && await protect(current.id, replacement, key)
   const next = { id: current.id, key }
@@ -192,7 +231,8 @@ export async function updateUser(name: string, password: string, replacement?: s
         cursor.continue()
       })
     }
-    const updated = { ...record, ...fields, protection, generation, prefs: packSettings(next, unpackSettings(current, record)) }
+    const prefs = withBio(unpackSettings(current, record), profile.bio)
+    const updated = { ...record, ...fields, ...visible, protection, generation, prefs: packSettings(next, prefs) }
     tx.objectStore('users').put(updated)
     done(updated)
   }).catch(accountError)

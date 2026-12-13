@@ -180,7 +180,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
           <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
-        {settings ? <SettingsView tools={tools} mcp={mcp} model={model} /> : <ChatView onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
+        {settings ? <SettingsView tools={tools} mcp={mcp} model={model} /> : <ChatView avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
           suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
     </div>

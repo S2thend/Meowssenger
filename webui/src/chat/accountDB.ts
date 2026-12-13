@@ -8,6 +8,7 @@ export type Preferences = Record<string, string>
 export type Protection = { salt: Uint8Array<ArrayBuffer>; iterations: number; wrapped: Cipher }
 export type UserRecord = {
   id: string; name: string; normalized: string; generation: string
+  avatar?: string; passwordHint?: string
   protection?: Protection; prefs: Box<Preferences>
 }
 export type Scope = { id: string; key?: Uint8Array }

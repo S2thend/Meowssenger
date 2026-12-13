@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { localFixture } from './user-fixture.mjs'
-import { createUser, deleteUser, updateUser, listUsers, lockUser, closeAccounts, openAccounts, unlockUser, readPreference, writePreference } from '../src/chat/localUsers.ts'
+import { createUser, deleteUser, updateUser, listUsers, lockUser, closeAccounts, openAccounts, unlockUser, readBio, readPreference, writePreference } from '../src/chat/localUsers.ts'
 import { readModel, readMcp, readOtherTools, readAsr, saveSetting } from '../src/chat/settings.ts'
 import { saveBranch, listHistory, loadHistory, deleteHistory, importHistory, saveProject, listProjects, deleteProject, readFileReference, writeFileReference } from '../src/chat/storage.ts'
 import { newNode } from '../src/chat/messageTree.ts'
@@ -237,4 +237,56 @@ test('deleting an extra user requires confirmation and only erases that user’s
   }
   await unlockUser('default', '')
   assert.equal((await listProjects())[0].name, folder.name)
+})
+
+test('local profile keeps the bio private and displays only the avatar and hint before unlock', async t => {
+  const factory = await localFixture(t)
+  const avatar = 'data:image/jpeg;base64,/9j/2Q=='
+  const bio = 'A private introduction'
+  const passwordHint = 'The old library'
+  await updateUser('Alice', '', 'orange orchard', { bio, passwordHint, avatar })
+  assert.equal(readBio(), bio)
+  assert.equal(JSON.stringify(await inspect(factory, 'users')).includes(bio), false)
+  closeAccounts()
+  const [alice] = await openAccounts()
+  assert.deepEqual(alice, { id: 'default', name: 'Alice', protected: true, passwordHint, avatar })
+  assert.equal(readBio(), '')
+  await assert.rejects(unlockUser(alice.id, passwordHint), /Incorrect password/)
+  const guest = await createUser('Visitor', '', { bio: 'Visitor bio', passwordHint: 'Discard this' })
+  assert.equal(guest.passwordHint, undefined)
+  assert.equal(guest.avatar, undefined)
+  assert.equal(readBio(), 'Visitor bio')
+  lockUser()
+  await unlockUser(alice.id, 'orange orchard')
+  assert.equal(readBio(), bio)
+  await assert.rejects(updateUser('Alice', 'wrong', undefined, { bio: 'overwrite' }), /Incorrect password/)
+  await assert.rejects(updateUser('Alice', 'orange orchard', undefined, { passwordHint: 'My ORANGE ORCHARD' }), /does not contain/)
+  assert.equal(readBio(), bio)
+  const changed = await updateUser('Alice', 'orange orchard', 'different', { avatar: '', bio: 'Edited bio' })
+  assert.equal(changed.avatar, undefined)
+  assert.equal(changed.passwordHint, undefined)
+  lockUser()
+  await unlockUser(alice.id, 'different')
+  assert.equal(readBio(), 'Edited bio')
+  const edited = await updateUser('Alice', 'different', undefined, { passwordHint: 'Third shelf' })
+  assert.equal(edited.passwordHint, 'Third shelf')
+  await updateUser('Alice', 'different', '', { bio: '', passwordHint: 'Third shelf' })
+  assert.equal(readBio(), '')
+  assert.equal((await listUsers())[0].passwordHint, undefined)
+})
+
+test('profile creation validates optional fields and never accepts a remote avatar URL', async t => {
+  await localFixture(t)
+  lockUser()
+  await assert.rejects(createUser('Pat', 'pass', { passwordHint: 'pass' }), /does not contain/)
+  await assert.rejects(createUser('Pat', '', { avatar: 'https://example.org/track.png' }), /valid avatar/)
+  await assert.rejects(createUser('Pat', '', { avatar: 'data:image/svg+xml;base64,SGVsbG8=' }), /valid avatar/)
+  await assert.rejects(createUser('Pat', '', { bio: 'x'.repeat(501) }), /too long/)
+  await assert.rejects(createUser('Pat', 'pass', { passwordHint: 'x'.repeat(121) }), /too long/)
+  assert.equal((await listUsers()).length, 1)
+  const user = await createUser('Pat', 'pass', { passwordHint: 'What was the title?', bio: 'Private text' })
+  assert.equal(user.passwordHint, 'What was the title?')
+  assert.equal(readBio(), 'Private text')
+  lockUser()
+  assert.equal(readBio(), '')
 })

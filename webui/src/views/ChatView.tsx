@@ -30,6 +30,7 @@ function ToolActivity({ label, errorLabel, children }: {
 }
 
 interface Props {
+  avatar?: string
   chat: ReturnType<typeof useChat>
   model: Setting<'model'>
   audio: ReturnType<typeof useReplyAudio>
@@ -39,7 +40,7 @@ interface Props {
   onSelectChat: (id: string) => void
 }
 
-export default function ChatView({ chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat }: Props) {
+export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat }: Props) {
   const { t, feedback, locale } = useI18n()
   const project = chat.project
   const [draft, setDraft] = useState('')
@@ -65,7 +66,7 @@ export default function ChatView({ chat, model, audio, suggestion, onEditProject
   }, [chat.messages, chat.focus])
 
   function bubble(message: MessageNode, compact: boolean, showActions = true) {
-    return <MessageBubble key={message.id} message={message} focused={chat.focus?.nodeId === message.id && showActions} compact={compact} showActions={showActions}
+    return <MessageBubble avatar={avatar} key={message.id} message={message} focused={chat.focus?.nodeId === message.id && showActions} compact={compact} showActions={showActions}
       onRead={audio.enabled && (!chat.busy || audio.playing === message.id) ? audio.read : undefined}
       playing={audio.playing === message.id} siblings={chat.siblings.get(message.parentId) ?? []}
       artifacts={artifacts} onArtifact={selectArtifact} onEdit={chat.edit} onSwitch={chat.switchBranch}

@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useI18n } from '../i18n/useI18n'
 import type { HistoryItem, Project } from '../chat/types'
 import Icon from './Icon'
+import UserAvatar from './UserAvatar'
+import type { LocalUser } from '../chat/localUsers'
 
 interface Props {
-  user?: { name: string; protected: boolean }
+  user?: LocalUser
   onUser: () => void
   onSwitch: () => void
   mcpStatus: string
@@ -96,7 +98,7 @@ export default function ChatHistorySideBar({ user, onUser, onSwitch, projects, p
       </section>}
       <footer className="side-footer">
         {user && <div className="local-user-row">
-          <button className="settings-link" onClick={onUser} title={t('Local user')}><Icon name="user" />
+          <button className="settings-link" onClick={onUser} title={t('Local user')}><UserAvatar src={user.avatar} size={26} />
             <span>{user.name || t('Default user')}</span></button>
           <button className="icon-button" onClick={onSwitch} title={user.protected ? t('Lock and switch user') : t('Switch or create user')}
             aria-label={user.protected ? t('Lock and switch user') : t('Switch or create user')}><Icon name={user.protected ? 'lock' : 'right'} /></button>
