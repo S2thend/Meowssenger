@@ -1,5 +1,5 @@
 import { newChatId } from './types.ts'
-import { decode, defaultId, encode, libraries, library, openDatabase, packSettings, passwordKey, protectLegacyFile, seal, transaction, unpackSettings, unseal,
+import { decode, defaultId, defaultUserRecord, encode, libraries, library, openDatabase, packSettings, passwordKey, protectLegacyFile, seal, transaction, unpackSettings, unseal,
   type Cipher, type TransactionAction, type Library, type Preferences, type Protection, type Scope, type UserRecord } from './accountDB.ts'
 
 export type LocalUser = { id: string; name: string; protected: boolean; avatar?: string; passwordHint?: string }
@@ -14,6 +14,7 @@ let channel: BroadcastChannel | undefined
 const stale = 'Local user changed. Sign in again.'
 const duplicate = 'That user name is already taken.'
 const wrong = 'Incorrect password.'
+const defaultNames = ['Default user', '默认用户']
 function validAvatar(value: string) {
   return value.length <= 128 * 1024 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
 }
@@ -51,7 +52,7 @@ function nameFields(input: string, id: string) {
   const name = input.trim()
   const normalized = name.normalize('NFKC').toLowerCase()
   if ((!name && id !== defaultId) || name.length > 48) throw new Error('Enter a user name of up to 48 characters.')
-  if (['default user', '默认用户'].includes(normalized)) throw new Error(duplicate)
+  if (defaultNames.some(label => label.toLowerCase() === normalized)) throw new Error(duplicate)
   return { name, normalized }
 }
 function accountError(error: unknown): never {
@@ -119,6 +120,21 @@ export async function unlockUser(id: string, password: string) {
   session = { ...scope, lifetime: new AbortController(), db: db(), generation: current.generation, prefs: unpackSettings(scope, current) }
   return summary(current)
 }
+// Deleting the last account leaves an empty database. Creating a fresh
+// default user is explicit, never a side effect of opening the picker.
+export async function createDefaultUser() {
+  if (session) throw new Error(stale)
+  await transaction<void>(db(), [], 'readwrite', (tx, watch) => {
+    const users = tx.objectStore('users')
+    watch(users.getKey(defaultId), existing => {
+      if (existing !== undefined) throw new Error('A default user already exists.')
+      users.add(defaultUserRecord())
+    })
+  })
+  notify('users', defaultId)
+  return unlockUser(defaultId, '')
+}
+
 async function newUser(name: string, password: string, profile: Profile) {
   const id = newChatId()
   const fields = { ...nameFields(name, id), ...profileFields(profile, password) }
@@ -180,9 +196,9 @@ async function authorizeEdit(current: Session, password: string) {
 
 export async function deleteUser(confirmation: string, password: string) {
   const current = active()
-  if (current.id === defaultId) throw new Error('The default user cannot be deleted.')
   const before = await authorizeEdit(current, password)
-  if (confirmation !== before.name) throw new Error('The user name does not match.')
+  const matches = before.name ? confirmation === before.name : before.id === defaultId && defaultNames.includes(confirmation)
+  if (!matches) throw new Error('The user name does not match.')
   await checked<void>(current, libraries, 'readwrite', (record, tx, watch) => {
     if (record.generation !== before.generation) throw new Error(stale)
     for (const name of libraries) {

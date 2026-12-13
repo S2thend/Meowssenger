@@ -8,7 +8,7 @@ import { closeAccounts, listUsers, lockUser, observeUsers, openAccounts, unlockU
 import { errorMessage } from './chat/types'
 import { UserPicker } from './components/LocalUsers'
 
-type Boot = { users: LocalUser[]; user?: LocalUser; error?: string }
+type Boot = { users: LocalUser[]; user?: LocalUser; error?: string; temporary?: boolean }
 async function boot(): Promise<Boot> {
   const showPicker = location.hash === '#local-users'
   try {
@@ -75,8 +75,8 @@ export default function AccountRoot() {
   if (!state) return null
   const enter = (user: LocalUser) => setState({ users: [], user })
   return <LanguageProvider key={state.user?.id ?? 'picker'}>
-    {state.error ? <Unavailable error={state.error} proceed={() => setState({ users: [] })} />
-      : !state.user && state.users.length ? <UserPicker users={state.users} onEnter={enter} />
+    {state.error ? <Unavailable error={state.error} proceed={() => setState({ users: [], temporary: true })} />
+      : !state.user && !state.temporary ? <UserPicker users={state.users} onEnter={enter} />
       : <App user={state.user} onUserChanged={enter} onSwitch={() => leave(!!state.user?.protected)} />}
   </LanguageProvider>
 }

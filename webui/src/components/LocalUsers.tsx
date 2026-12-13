@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { defaultId } from '../chat/accountDB'
-import { copyUserSettings, createUser, deleteUser, maxBio, maxHint, readBio, unlockUser, updateUser, type LocalUser } from '../chat/localUsers'
+import { copyUserSettings, createDefaultUser, createUser, deleteUser, maxBio, maxHint, readBio, unlockUser, updateUser, type LocalUser } from '../chat/localUsers'
 import { errorMessage } from '../chat/types'
 import { useI18n } from '../i18n/useI18n'
 import SettingsTransfer from './SettingsTransfer'
@@ -112,70 +112,87 @@ function UserEditor({ user, onSave, onClose, copy }: EditorProps & {
   </form>
 }
 
-function DeleteUser({ user, onCancel, onDeleted }: { user: LocalUser; onCancel: () => void; onDeleted: () => void }) {
+function DeleteUser({ user, activeChat, onCancel, onDeleted }: {
+  user: LocalUser; activeChat: boolean; onCancel: () => void; onDeleted: () => void
+}) {
   const { t, feedback } = useI18n()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const expected = user.name || t('Default user')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  return <form onSubmit={async event => {
-    event.preventDefault()
-    setPending(true)
-    try { await deleteUser(name, password); onDeleted() }
-    catch (cause) { setError(feedback(errorMessage(cause))); setPending(false) }
-  }}>
-    <fieldset className="config-fields" disabled={pending}>
-      <p>{t('This permanently deletes this local user, including all chats, projects, files and settings. Export any chats you want to keep first.')}</p>
-      <label>{t('Type {name} to confirm', { name: user.name })}
-        <input required autoComplete="off" value={name} onChange={event => setName(event.target.value)} /></label>
-      {user.protected && <label>{t('Current password')}<input required autoComplete="current-password" type="password"
-        value={password} onChange={event => setPassword(event.target.value)} /></label>}
-      {error && <p role="alert">{error}</p>}
-      <div className="leave-actions">
-        <button type="button" onClick={onCancel}>{t('Cancel')}</button>
-        <button type="submit" disabled={name !== user.name} className="delete-confirm">{t('Delete local user')}</button>
-      </div>
-    </fieldset>
-  </form>
+  const ready = name === expected && (!user.protected || password.length > 0)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="leave-dialog user-card delete-user-dialog" aria-labelledby="delete-user-title"
+    aria-describedby="delete-user-scope" onClose={onCancel} onCancel={event => { if (pending) event.preventDefault() }}>
+    <h2 id="delete-user-title">{t('Permanently delete {name}?', { name: expected })}</h2>
+    <form onSubmit={async event => {
+      event.preventDefault()
+      if (!ready || pending) return
+      setPending(true)
+      try { await deleteUser(name, password); onDeleted() }
+      catch (cause) { setError(feedback(errorMessage(cause))); setPassword(''); setPending(false) }
+    }}>
+      <fieldset className="config-fields" disabled={pending}>
+        <p id="delete-user-scope">{t('This will permanently delete this user’s profile, chats, projects, attachments, settings and API keys on this device. Other users are unaffected.')}</p>
+        <p className="delete-user-warning">{t('This cannot be undone. Export any chats and settings you want to keep first.')}</p>
+        {activeChat && <p>{t('Current activity will stop and any temporary chat will be lost.')}</p>}
+        <label>{t('Type {name} to confirm', { name: expected })}
+          <input required autoFocus autoComplete="off" autoCapitalize="none" spellCheck={false} value={name}
+            onChange={event => { setName(event.target.value); setError('') }} /></label>
+        {user.protected && <label>{t('Current password')}<input required autoComplete="current-password" type="password"
+          value={password} onChange={event => { setPassword(event.target.value); setError('') }} /></label>}
+        {error && <p role="alert">{error}</p>}
+        <div className="leave-actions">
+          <button type="button" onClick={() => dialog.current?.close()}>{t('Cancel')}</button>
+          <button type="submit" disabled={!ready || pending} className="delete-confirm">{pending ? t('Processing…') : t('Delete permanently')}</button>
+        </div>
+      </fieldset>
+    </form>
+  </dialog>
 }
 
-export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted, onImported, initial }: EditorProps & {
-  user: LocalUser; onSwitch: () => void; onDeleted?: () => void; onImported: () => void; initial: 'profile' | 'transfer'
+export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted, activeChat, onImported, initial }: EditorProps & {
+  user: LocalUser; onSwitch: () => void; onDeleted: () => void; activeChat: boolean; onImported: () => void; initial: 'profile' | 'transfer'
 }) {
   const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
-  const [page, setPage] = useState<'profile' | 'edit' | 'delete' | 'transfer' | 'copy' | 'created'>(initial)
+  const [deleting, setDeleting] = useState(false)
+  const [page, setPage] = useState<'profile' | 'edit' | 'transfer' | 'copy' | 'created'>(initial)
   const [created, setCreated] = useState('')
-  const titles = { profile: 'Local user', edit: 'Edit profile and password', delete: 'Delete local user',
+  const titles = { profile: 'Local user', edit: 'Edit profile and password',
     transfer: 'Copy or transfer settings', copy: 'Create user with these settings', created: 'User created' } as const
   useEffect(() => { ref.current?.showModal() }, [])
-  return <dialog ref={ref} className="leave-dialog user-card" aria-labelledby="user-title" onClose={onClose}
-    onCancel={event => { if (ref.current?.querySelector('fieldset:disabled')) event.preventDefault() }}>
-    <h2 id="user-title">{t(titles[page])}</h2>
-    {page === 'transfer' ? <SettingsTransfer user={user} onClose={onClose} onCopyUser={() => setPage('copy')} onImported={onImported} />
-      : page === 'copy' ? <UserEditor onSave={onSave} onClose={() => setPage('transfer')}
-        copy={{ source: user, complete: name => { setCreated(name); setPage('created') } }} />
-      : page === 'created' ? <div className="config-fields">
-        <p role="status">{t('Created {name} with independent settings. You are still signed in as {current}.', { name: created, current: user.name || t('Default user') })}</p>
-        <button className="primary" onClick={onSwitch}>{t('Switch or create user')}</button>
-        <button className="config-button" onClick={onClose}>{t('Stay here')}</button>
-      </div>
-      : page === 'delete' && onDeleted ? <DeleteUser user={user} onCancel={() => setPage('profile')} onDeleted={onDeleted} />
-      : page === 'edit' ? <UserEditor user={user} onSave={onSave} onClose={() => setPage('profile')} /> : <>
-      <div className="user-identity"><UserAvatar src={user.avatar} size={44} /><strong>{user.name || t('Default user')}</strong>
-        <small>{user.protected ? t('Password protected') : t('No password')}</small></div>
-      {readBio() && <p className="profile-bio">{readBio()}</p>}
-      <p>{t('Each local user has separate chats, projects, API keys and settings on this device.')}</p>
-      {!user.protected && <p>{t('Anyone using this browser or app can open this user’s chats and settings, including API keys.')}</p>}
-      <div className="config-fields">
-        <button className="primary" onClick={() => setPage('edit')}>{t('Edit profile and password')}</button>
-        <button className="config-button" onClick={() => setPage('transfer')}>{t('Copy or transfer settings')}</button>
-        <button className="config-button" onClick={onSwitch}>{t('Switch or create user')}</button>
-        {user.id !== defaultId && onDeleted && <button className="config-button user-delete" onClick={() => setPage('delete')}>{t('Delete local user')}</button>}
-        <button className="config-button" onClick={onClose}>{t('Close')}</button>
-      </div>
-    </>}
-  </dialog>
+  return <>
+    <dialog ref={ref} className="leave-dialog user-card" aria-labelledby="user-title" onClose={onClose}
+      onCancel={event => { if (ref.current?.querySelector('fieldset:disabled')) event.preventDefault() }}>
+      <h2 id="user-title">{t(titles[page])}</h2>
+      {page === 'transfer' ? <SettingsTransfer user={user} onClose={onClose} onCopyUser={() => setPage('copy')} onImported={onImported} />
+        : page === 'copy' ? <UserEditor onSave={onSave} onClose={() => setPage('transfer')}
+          copy={{ source: user, complete: name => { setCreated(name); setPage('created') } }} />
+        : page === 'created' ? <div className="config-fields">
+          <p role="status">{t('Created {name} with independent settings. You are still signed in as {current}.', { name: created, current: user.name || t('Default user') })}</p>
+          <button className="primary" onClick={onSwitch}>{t('Switch or create user')}</button>
+          <button className="config-button" onClick={onClose}>{t('Stay here')}</button>
+        </div>
+        : page === 'edit' ? <UserEditor user={user} onSave={onSave} onClose={() => setPage('profile')} /> : <>
+        <div className="user-identity"><UserAvatar src={user.avatar} size={44} /><strong>{user.name || t('Default user')}</strong>
+          <small>{user.protected ? t('Password protected') : t('No password')}</small></div>
+        {readBio() && <p className="profile-bio">{readBio()}</p>}
+        <p>{t('Each local user has separate chats, projects, API keys and settings on this device.')}</p>
+        {!user.protected && <p>{t('Anyone using this browser or app can open this user’s chats and settings, including API keys.')}</p>}
+        <div className="config-fields">
+          <button className="primary" onClick={() => setPage('edit')}>{t('Edit profile and password')}</button>
+          <button className="config-button" onClick={() => setPage('transfer')}>{t('Copy or transfer settings')}</button>
+          <button className="config-button" onClick={onSwitch}>{t('Switch or create user')}</button>
+          <button className="config-button user-delete" onClick={() => setDeleting(true)}>{t('Delete user and all records')}</button>
+          <button className="config-button" onClick={onClose}>{t('Close')}</button>
+        </div>
+      </>}
+    </dialog>
+    {deleting && <DeleteUser user={user} activeChat={activeChat} onCancel={() => setDeleting(false)} onDeleted={onDeleted} />}
+  </>
 }
 
 export function UserPicker({ users, onEnter }: { users: LocalUser[]; onEnter: UserAction }) {
@@ -186,10 +203,10 @@ export function UserPicker({ users, onEnter }: { users: LocalUser[]; onEnter: Us
   const [password, setPassword] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  async function enter(user: LocalUser) {
+  async function enter(user?: LocalUser) {
     if (pending) return
     setPending(true)
-    try { onEnter(await unlockUser(user.id, password)) }
+    try { onEnter(user ? await unlockUser(user.id, password) : await createDefaultUser()) }
     catch (cause) {
       setPassword('')
       setError(feedback(errorMessage(cause)))
@@ -214,12 +231,14 @@ export function UserPicker({ users, onEnter }: { users: LocalUser[]; onEnter: Us
           <button type="submit" disabled={pending} className="primary">{t('Unlock')}</button>
         </div>
       </form> : <>
-        <p>{t('Each local user has separate chats, projects, API keys and settings on this device.')}</p>
+        <p>{users.length ? t('Each local user has separate chats, projects, API keys and settings on this device.') : t('There are no local users on this device.')}</p>
         <div className="user-list">{users.map(user => <button key={user.id} className="user-identity" disabled={pending}
           onClick={() => { setError(''); if (user.protected) setSelectedId(user.id); else void enter(user) }}>
           <UserAvatar src={user.avatar} size={38} /><strong>{user.name || t('Default user')}</strong>
           <small>{user.protected && <Icon name="lock" size={13} />}{user.protected ? t('Password protected') : t('No password')}</small>
         </button>)}</div>
+        {!users.some(user => user.id === defaultId) && <button className="config-button fresh-default" disabled={pending}
+          onClick={() => void enter()}>{t('Recreate passwordless default user')}</button>}
         <button className="primary" disabled={pending} onClick={() => { setCreating(true); setError('') }}><Icon name="new" />{t('Create user')}</button>
       </>}
     {error && <p role="alert">{error}</p>}

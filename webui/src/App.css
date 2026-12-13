@@ -455,3 +455,8 @@ dialog.user-card { max-width: calc(100% - 2rem); max-height: calc(100dvh - 2rem)
 .user-card .settings-transfer textarea { font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }
 .transfer-origins { max-height: 18dvh; overflow: auto; margin-top: 6px; padding: 10px; border-radius: 8px; background: var(--rail); overflow-wrap: anywhere; }
 .user-card .transfer-warning { color: var(--alert); }
+.delete-user-dialog h2 { font-family: inherit; font-size: 21px; font-weight: 600; }
+.delete-user-dialog .delete-user-warning { color: var(--alert); font-weight: 600; }
+.delete-user-dialog .delete-confirm:disabled { opacity: .45; }
+.delete-user-dialog .leave-actions { flex-wrap: wrap; }
+.user-card > .fresh-default { width: 100%; margin-bottom: 10px; }

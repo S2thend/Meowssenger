@@ -107,6 +107,10 @@ function migrateEntry(store: Library, item: Entry & { tree?: { nodes: Message[] 
 const legacyKeys = ['meow-theme', 'meow-language', 'meow-model-id', 'meow-model-port',
   ...['model', 'tools', 'asr', 'mcp'].map(name => 'meow-settings-v1-' + name)]
 
+export function defaultUserRecord(prefs: Preferences = {}): UserRecord {
+  return { id: defaultId, name: '', normalized: '', generation: newChatId(), prefs: { plain: prefs } }
+}
+
 function upgrade(db: IDBDatabase, tx: IDBTransaction) {
   const users = db.createObjectStore('users', { keyPath: 'id' })
   users.createIndex('normalized', 'normalized', { unique: true })
@@ -117,7 +121,7 @@ function upgrade(db: IDBDatabase, tx: IDBTransaction) {
       if (saved != null) prefs[key] = saved
     } catch { /* Some browser contexts have IndexedDB but no localStorage. */ }
   }
-  users.add({ id: defaultId, name: '', normalized: '', generation: newChatId(), prefs: { plain: prefs } })
+  users.add(defaultUserRecord(prefs))
   const previous = { chats: 'chatHistory', folders: 'projects', references: 'files' }
   for (const name of libraries) {
     const store = db.createObjectStore(name, { keyPath: ['owner', 'key'] })

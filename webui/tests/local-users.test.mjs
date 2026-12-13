@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { localFixture } from './user-fixture.mjs'
-import { createUser, deleteUser, updateUser, listUsers, lockUser, closeAccounts, openAccounts, unlockUser, readBio, readPreference, writePreference } from '../src/chat/localUsers.ts'
+import { createDefaultUser, createUser, deleteUser, updateUser, listUsers, lockUser, closeAccounts, openAccounts, unlockUser, readBio, readPreference, writePreference } from '../src/chat/localUsers.ts'
 import { readModel, readMcp, readOtherTools, readAsr, saveSetting } from '../src/chat/settings.ts'
 import { saveBranch, listHistory, loadHistory, deleteHistory, importHistory, saveProject, listProjects, deleteProject, readFileReference, writeFileReference } from '../src/chat/storage.ts'
 import { newNode } from '../src/chat/messageTree.ts'
@@ -220,7 +220,7 @@ test('locking cancels already queued writes and never exposes preferences while 
 
 test('deleting an extra user requires confirmation and only erases that user’s rows', async t => {
   const factory = await localFixture(t)
-  await assert.rejects(deleteUser('', ''), /default user/)
+  await assert.rejects(deleteUser('', ''), /does not match/)
   await saveProject({ ...folder, revision: 0 })
   lockUser()
   const bob = await createUser('Bob', 'current password')
@@ -289,4 +289,61 @@ test('profile creation validates optional fields and never accepts a remote avat
   assert.equal(readBio(), 'Private text')
   lockUser()
   assert.equal(readBio(), '')
+})
+
+test('deleting the last default user requires a typed name, clears all stores and stays empty until explicit recreation', async t => {
+  const factory = await localFixture(t, { legacy: new Map([['meow-settings-v1-model', JSON.stringify(model)]]) })
+  await saveProject({ ...folder, revision: 0 })
+  await writeFileReference(ref, { fileId: 'private-handle', expiresAt: null }, 'pdf')
+  const node = newNode(null, 'user', 'private chat')
+  await saveBranch('chat', node.id, node, true)
+  await updateUser('', '', 'secret', { passwordHint: 'hint', bio: 'intro' })
+  await assert.rejects(deleteUser('', 'secret'), /does not match/)
+  await assert.rejects(deleteUser('wrong', 'secret'), /does not match/)
+  await assert.rejects(deleteUser('默认用户', 'wrong'), /Incorrect password/)
+  assert.equal((await listHistory()).length, 1)
+  assert.equal(readModel().apiKey, 'private-key')
+  const [old] = await inspect(factory, 'users')
+  await deleteUser('默认用户', 'secret')
+  await assert.rejects(listHistory(), /Sign in/)
+  for (const name of ['users', 'chats', 'folders', 'references']) assert.deepEqual(await inspect(factory, name), [])
+  closeAccounts()
+  assert.deepEqual(await openAccounts(), [])
+  await assert.rejects(unlockUser('default', 'secret'), /Sign in/)
+  assert.deepEqual(await createDefaultUser(), { id: 'default', name: '', protected: false })
+  assert.equal(readBio(), '')
+  assert.equal(readModel().apiKey, '')
+  assert.deepEqual(await listHistory(), [])
+  const [fresh] = await inspect(factory, 'users')
+  assert.notEqual(fresh.generation, old.generation)
+  await deleteUser('Default user', '')
+  assert.deepEqual(await listUsers(), [])
+})
+
+test('default can be recreated alongside other users without stale tabs restoring the old settings', async t => {
+  await localFixture(t)
+  await updateUser('First', '')
+  await writePreference('meow-language', 'en')
+  const tab = await import('../src/chat/localUsers.ts?old-default')
+  t.after(tab.closeAccounts)
+  await tab.openAccounts()
+  await tab.unlockUser('default', '')
+  lockUser()
+  const other = await createUser('Second', 'second-password')
+  await saveSetting('model', model, null)
+  await saveProject({ ...folder, revision: 0 })
+  lockUser()
+  await assert.rejects(createDefaultUser(), /already exists/)
+  await unlockUser('default', '')
+  await assert.rejects(deleteUser('Default user', ''), /does not match/)
+  await deleteUser('First', '')
+  assert.deepEqual(await listUsers(), [other])
+  await createDefaultUser()
+  await assert.rejects(tab.writePreference('meow-language', 'en'), /Sign in/)
+  assert.equal(readPreference('meow-language'), null)
+  assert.deepEqual(await listProjects(), [])
+  lockUser()
+  await unlockUser(other.id, 'second-password')
+  assert.equal(readModel().apiKey, model.apiKey)
+  assert.equal((await listProjects())[0].name, folder.name)
 })

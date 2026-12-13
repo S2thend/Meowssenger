@@ -7,7 +7,10 @@ import McpSettingsForm from './McpSettingsForm'
 import PluginSettingsForm from './PluginSettingsForm'
 import { plugins } from '../plugins'
 
-export default function SettingsView({ mcp, model, tools, onTransfer }: { onTransfer?: () => void; tools: Setting<'tools'>; mcp: ReturnType<typeof useMcpStatus>; model: Setting<'model'> }) {
+export default function SettingsView({ mcp, model, tools, onTransfer, onManageUser }: {
+  onTransfer?: () => void; onManageUser?: () => void
+  tools: Setting<'tools'>; model: Setting<'model'>; mcp: ReturnType<typeof useMcpStatus>
+}) {
   const { t, feedback } = useI18n()
   const servers = useSetting('mcp')
   const [tab, setTab] = useState<'model' | 'mcp' | 'tools'>('model')
@@ -15,7 +18,10 @@ export default function SettingsView({ mcp, model, tools, onTransfer }: { onTran
   return <main className="settings-page">
     <div className="settings-heading">
       <h1>{t('Settings')}</h1>
-      {onTransfer && <button className="config-button" onClick={onTransfer}>{t('Copy or transfer settings')}</button>}
+      <div className="config-actions">
+        {onManageUser && <button className="config-button" onClick={onManageUser}>{t('Manage local user')}</button>}
+        {onTransfer && <button className="config-button" onClick={onTransfer}>{t('Copy or transfer settings')}</button>}
+      </div>
     </div>
     <nav className="settings-tabs" aria-label={t('Connection settings')}>
       <button aria-current={tab === 'model' ? 'page' : undefined} onClick={() => setTab('model')}>{t('Model API')}</button>

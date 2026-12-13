@@ -162,7 +162,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
       </dialog>
       {managingUser && user && <UserDialog user={user} initial={managingUser}
         onImported={() => setSettingsRevision(revision => revision + 1)}
-        onDeleted={chat.busy || chat.needsExport ? undefined : onSwitch} onSwitch={sidebar.onSwitch} onClose={() => setManagingUser(undefined)}
+        activeChat={chat.busy || chat.needsExport} onDeleted={() => { chat.stop(); onSwitch() }} onSwitch={sidebar.onSwitch} onClose={() => setManagingUser(undefined)}
         onSave={next => { setManagingUser(undefined); onUserChanged(next) }} />}
       {editing && <ProjectEditor chat={chat} project={editing.project} onClose={() => setEditing(undefined)} onCreate={openProject} />}
       {moving && <MoveChat chat={chat} item={moving} onClose={() => setMoving(undefined)} />}
@@ -184,6 +184,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
           <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
         {settings ? <SettingsView key={settingsRevision} tools={tools} mcp={mcp} model={model}
+          onManageUser={user ? sidebar.onUser : undefined}
           onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
           suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
