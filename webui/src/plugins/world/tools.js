@@ -1,5 +1,6 @@
+import { makePlanner } from './routes.js'
 import { browserFetch } from '../../chat/events.js'
-import { isPosition, isTrack, positionSchema } from '../../chat/map.ts'
+import { isPosition, positionSchema } from '../../chat/map.ts'
 import { newChatId } from '../../chat/types.ts'
 
 const categories = {
@@ -52,7 +53,7 @@ function toPlace(feature, center) {
     distanceMeters: center ? distance(center, [lng, lat]) : undefined }
 }
 
-export function createWorldTools({ apiKey }, getPosition, sources) {
+export function createWorldTools({ apiKey, motisUrl }, getPosition, sources) {
   const key = String(apiKey || '').trim()
   const source = key ? 'Geoapify' : 'Photon'
   const resolve = async (input, signal) => {
@@ -76,7 +77,7 @@ export function createWorldTools({ apiKey }, getPosition, sources) {
     name: 'search_world_places',
     description: 'Find places outside mainland China. For a named landmark, address or city use query including city and country. For nearby POIs use category and center (a previous ref or WGS84 pair). Check ambiguous matches. ' +
       (getPosition ? 'Use current only on user request. ' : 'Location disabled. Ask for a landmark for near me. ') +
-      (key ? 'Geoapify. Use refs for plan_world_route. ' : 'Photon public demo for occasional explicit searches only. No bulk queries, retries or routing. ') +
+      (key ? 'Geoapify. Use refs for plan_world_route. ' : 'Photon public demo for occasional explicit searches only. No bulk queries or retries. Use refs for plan_world_route. ') +
       'Distance is straight-line. Never infer ratings, prices or hours. For maps use create_artifact type map with coordinateSystem WGS84 and markers [{ref}].',
     parameters: { type: 'object', additionalProperties: false,
       properties: {
@@ -108,35 +109,35 @@ export function createWorldTools({ apiKey }, getPosition, sources) {
       return result({ center: origin, places: places.slice(0, limit) })
     },
   }
-  if (!key) return [search]
+  const motis = String(motisUrl || '').trim()
+  const planner = makePlanner(key, motis, request)
   return [search, {
     name: 'plan_world_route',
-    description: 'Geoapify routing outside mainland China. Supply ordered search_world_places refs or verified WGS84 pairs. Time is estimated, no live navigation. Compare routes with separate calls. Use each returned ref and a name in one WGS84 map artifact routes array. Include instructions only when requested.',
+    description: 'Outside mainland China use ordered search_world_places refs or verified WGS84 pairs. Choose auto unless a provider is requested. ' +
+      (key ? 'Geoapify by default. ' : 'OSRM by default. ') +
+      'OSRM and Valhalla are keyless for occasional interactive walking, cycling and driving only. Avoid preferences auto-select Valhalla and are not guarantees. No bulk calls or automatic retries. ' +
+      (motis ? 'Transit defaults to configured MOTIS. ' : 'Transitous for occasional noncommercial transit on explicit user request only. ') +
+      'MOTIS/Transitous needs two endpoints, leaving now. If unavailable show destination pins with Apple or Google Maps. ' +
+      'Estimated times only. Compare requested routes by putting each returned ref and name in one WGS84 map artifact. Request instructions only when needed.',
     parameters: { type: 'object', additionalProperties: false, required: ['waypoints', 'mode'], properties: {
       waypoints: { type: 'array', minItems: 2, maxItems: 10, items: point },
-      mode: { type: 'string', enum: ['walk', 'bicycle', 'drive', 'transit'] },
+      provider: { type: 'string', enum: planner.providers },
+      mode: { type: 'string', enum: planner.modes },
+      avoid: { type: 'array', uniqueItems: true, maxItems: 2, items: { type: 'string', enum: ['highways', 'tolls'] }, description: 'Driving only.' },
       instructions: { type: 'boolean' },
     } },
-    async execute(_id, { waypoints, mode, instructions }, signal) {
+    async execute(_id, args, signal) {
       signal.throwIfAborted()
+      const provider = planner.select(args)
       const timeout = AbortSignal.any([signal, AbortSignal.timeout(40000)])
       const points = []
       let current
-      for (const item of waypoints) {
+      for (const item of args.waypoints) {
         if (item === 'current') current ??= await resolve(item, timeout)
         points.push(item === 'current' ? current : await resolve(item, timeout))
       }
-      // Geoapify's request uses lat,lon. Its GeoJSON response uses lon,lat.
-      const [route] = await request(key, '/v1/routing', {
-        waypoints: points.map(([lng, lat]) => [lat, lng].join(',')).join('|'), mode, format: 'geojson', units: 'metric',
-      }, timeout)
-      const lines = route?.geometry?.coordinates
-      const { time, distance: meters, legs } = route?.properties ?? {}
-      if (route?.geometry?.type !== 'MultiLineString' || !isTrack(lines) ||
-          !Number.isFinite(time) || time < 0 || !Number.isFinite(meters) || meters < 0) throw new Error('No usable route returned.')
-      const directions = instructions ? legs?.flatMap(leg => leg.steps?.map(s => s.instruction?.text) ?? []).filter(Boolean) : undefined
-      return result({ ref: 'r_' + newChatId().slice(0, 12), mode, waypoints: points, distanceMeters: meters,
-        durationSeconds: time, directions }, { routeGeometry: lines })
+      const { lines, ...summary } = await planner.plan(provider, points, args, timeout)
+      return result({ ref: 'r_' + newChatId().slice(0, 12), mode: args.mode, waypoints: points, ...summary }, { routeGeometry: lines })
     },
   }]
 }

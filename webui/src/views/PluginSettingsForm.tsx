@@ -50,6 +50,10 @@ export default function PluginSettingsForm({ plugin, setting }: { plugin: ToolPl
       } catch (cause) { setMessage(errorMessage(cause)) }
     }}>
       <p>{t(plugin.description)}</p>
+      {plugin.id === 'world' && <small className="map-credit">
+        <a target="_blank" rel="noopener noreferrer" href="https://transitous.org/sources/">Transitous</a> · <a
+          target="_blank" rel="noopener noreferrer" href="https://github.com/S2thend/Meowssenger/issues">{t('Project contact')}</a>
+      </small>}
       <label className="voice-option"><input type="checkbox" checked={value.enabled}
         onChange={event => edit('enabled', event.target.checked)} />{t(plugin.enableLabel)}</label>
       {plugin.fields.map(field => <label key={field.name}>{t(field.label)}

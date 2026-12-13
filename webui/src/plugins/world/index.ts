@@ -3,9 +3,12 @@ import type { ToolPlugin } from '../types'
 export const world: ToolPlugin = {
   id: 'world',
   title: 'World places and routes',
-  description: 'Leave the key blank for occasional Photon searches. Add a Geoapify key for regular searches and route planning. Nearby searches share your location with the provider and model only when Current location is enabled.',
-  enableLabel: 'Enable world place search',
-  fields: [{ name: 'apiKey', type: 'password', label: 'Geoapify API key (optional)' }],
+  description: 'Without a key, occasional noncommercial searches use Photon, OSRM, Valhalla and Transitous. A Geoapify key makes it the default. A custom MOTIS server overrides transit. Addresses and coordinates go to the selected service and model. GPS requires Current location.',
+  enableLabel: 'Enable world places and routes',
+  fields: [
+    { name: 'apiKey', type: 'password', label: 'Geoapify API key (optional)' },
+    { name: 'motisUrl', type: 'text', label: 'MOTIS server root (optional, without /api)' },
+  ],
   test: {
     label: 'Test place search',
     async run(config, signal) {

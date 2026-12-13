@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Map as MapView, Marker, LngLatBounds, NavigationControl, type GeoJSONSource } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import type { MapContent, Position } from '../chat/map'
+import { navigationLinks, type MapContent, type Position } from '../chat/map'
 import { useI18n } from '../i18n/useI18n'
 
 type Data = Extract<MapContent, { coordinateSystem: 'WGS84' }>
@@ -16,6 +16,8 @@ export default function WorldMap({ data }: { data: Data }) {
   const [group, setGroup] = useState('')
   const [route, setRoute] = useState<number>()
   const [pin, setPin] = useState<number>()
+  const navigation = pin != null ? navigationLinks({ waypoints: [[data.markers[pin].lng, data.markers[pin].lat]] })
+    : route != null && data.routes[route]?.navigation ? navigationLinks(data.routes[route].navigation) : undefined
   const groups = [...new Set([...data.markers, ...data.routes].flatMap(item => item.group ? [item.group] : []))]
 
   useEffect(() => {
@@ -96,11 +98,16 @@ export default function WorldMap({ data }: { data: Data }) {
     </p> : !view && <p role="status">{t('Loading map…')}</p>}
     {pin != null && <div className="map-selection" aria-live="polite"><strong>{data.markers[pin].name}</strong>
       <span>{data.markers[pin].detail}</span></div>}
+    {navigation && <div className="artifact-controls">
+      <span>{t('Open directions in')}</span>
+      {navigation.google && <a className="config-button" target="_blank" rel="noopener noreferrer" href={navigation.google}>Google Maps ↗</a>}
+      <a className="config-button" target="_blank" rel="noopener noreferrer" href={navigation.apple}>Apple Maps ↗</a>
+    </div>}
     <div className="map-list">
       {data.routes.map((r, i) => group && r.group && r.group !== group ? null :
         <button key={'r' + i} aria-pressed={route === i} onClick={() => { setRoute(route === i ? undefined : i); setPin(undefined) }}>
           <b style={{ background: colors[i] }}>↝</b><span>{r.name}
-            <small>{[r.group, r.distanceMeters != null && (r.distanceMeters / 1000).toFixed(2) + ' km',
+            <small>{[r.group, r.source, r.distanceMeters != null && (r.distanceMeters / 1000).toFixed(2) + ' km',
               r.durationSeconds != null && t('{minutes} min', { minutes: Math.ceil(r.durationSeconds / 60) }), r.detail].filter(Boolean).join(' · ')}</small>
           </span>
         </button>)}

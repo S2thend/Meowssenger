@@ -1,3 +1,4 @@
+import { worldSources } from './map.ts'
 import { isArtifactTool } from './artifacts.ts'
 import { readPlaceList, type PlaceList } from './amap-places.ts'
 import type { MessageNode } from './messageTree'
@@ -59,12 +60,12 @@ export function transcriptRows(messages: MessageNode[]): Row[] {
       if (part.type === 'tool_output') {
         activity.results++
         if (part.payload.is_error) activity.errors++
-      else if (['search_world_places', 'plan_world_route'].includes(part.payload.tool_name)) {
-        try {
-          const { source } = JSON.parse(part.payload.content[0].text)
-          if (['Photon', 'Geoapify'].includes(source) && !activity.sources.includes(source)) activity.sources.push(source)
-        } catch { /* An imported result may be incomplete. */ }
-      }
+        else if (['search_world_places', 'plan_world_route'].includes(part.payload.tool_name)) {
+          try {
+            const { source } = JSON.parse(part.payload.content[0].text)
+            if (worldSources.includes(source) && !activity.sources.includes(source)) activity.sources.push(source)
+          } catch { /* An imported result may be incomplete. */ }
+        }
       }
     }
   }

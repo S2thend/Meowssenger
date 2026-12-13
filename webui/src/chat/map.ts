@@ -5,16 +5,43 @@ import type { AmapRoute } from './amap-route.ts'
 
 export type Position = [number, number]
 type System = 'GCJ-02' | 'WGS84'
-type Source = 'Geoapify' | 'Photon' | 'Amap'
+const routingSources = ['Geoapify', 'OSRM', 'Valhalla', 'Transitous', 'MOTIS'] as const
+export const worldSources: readonly string[] = ['Photon', ...routingSources]
+type RouteSource = typeof routingSources[number]
+type Source = RouteSource | 'Photon' | 'Amap'
+const travelModes = { drive: 'driving', walk: 'walking', bicycle: 'bicycling', transit: 'transit' }
+type Navigation = { waypoints: Position[]; mode?: keyof typeof travelModes }
+
+export function navigationLinks({ waypoints, mode }: Navigation) {
+  const points = waypoints.map(([lng, lat]) => lat + ',' + lng)
+  const destination = points.at(-1)!
+  const stops = points.slice(1, -1)
+  const google = new URL('https://www.google.com/maps/dir/')
+  const apple = new URL('https://maps.apple.com/directions')
+  google.search = new URLSearchParams({ api: '1', destination, dir_action: 'navigate' }).toString()
+  apple.searchParams.set('destination', destination)
+  if (points.length > 1) {
+    google.searchParams.set('origin', points[0])
+    apple.searchParams.set('source', points[0])
+  }
+  if (mode) {
+    google.searchParams.set('travelmode', travelModes[mode])
+    apple.searchParams.set('mode', mode === 'bicycle' ? 'cycling' : travelModes[mode])
+  }
+  if (stops.length) google.searchParams.set('waypoints', stops.join('|'))
+  for (const stop of stops) apple.searchParams.append('waypoint', stop)
+  // Mobile Google Maps supports up to three intermediate stops.
+  return { google: stops.length <= 3 ? google.href : undefined, apple: apple.href }
+}
 type Label = { name: string; detail?: string; group?: string }
 export type Pin = Label & { lng: number; lat: number; current?: boolean }
 type StoredPin = Pin & { coordinateSystem: System; source: Source }
-type Track = { lines: Position[][]; distanceMeters: number; durationSeconds: number }
+type Track = { source: RouteSource; lines: Position[][]; distanceMeters?: number; durationSeconds: number; navigation?: Navigation }
 export type MapContent = {
   markers: Pin[]
   sources: Source[]
 } & (
-  | { coordinateSystem: 'WGS84'; routes: (Label & { lines: Position[][]; distanceMeters?: number; durationSeconds?: number })[] }
+  | { coordinateSystem: 'WGS84'; routes: (Label & Partial<Track> & { lines: Position[][] })[] }
   | { coordinateSystem: 'GCJ-02'; routes: (Label & { directions: AmapRoute })[] }
 )
 
@@ -82,10 +109,13 @@ export class MapSources {
       const data = JSON.parse(content[0].text)
       if (data.coordinateSystem !== 'WGS84') return
       if (tool_name === 'plan_world_route') {
-        const { ref, distanceMeters, durationSeconds } = data
-        if (data.source === 'Geoapify' && typeof ref === 'string' && Number.isFinite(distanceMeters) && distanceMeters >= 0
+        const { ref, source, distanceMeters, durationSeconds, waypoints, mode } = data
+        const omitted = (source === 'Transitous' || source === 'MOTIS') && distanceMeters === undefined
+        if (routingSources.includes(source) && typeof ref === 'string' && (omitted || (Number.isFinite(distanceMeters) && distanceMeters >= 0))
           && Number.isFinite(durationSeconds) && durationSeconds >= 0 && isTrack(routeGeometry)) {
-          this.tracks.set(ref, { lines: routeGeometry, distanceMeters, durationSeconds })
+          const navigation = Array.isArray(waypoints) && waypoints.length >= 2 && waypoints.length <= 10 && waypoints.every(isPosition)
+            && typeof mode === 'string' && Object.hasOwn(travelModes, mode) ? { waypoints, mode: mode as keyof typeof travelModes } : undefined
+          this.tracks.set(ref, { source, lines: routeGeometry, distanceMeters, durationSeconds, navigation })
         }
       } else if (['Geoapify', 'Photon'].includes(data.source) && Array.isArray(data.places)) {
         for (const p of data.places.slice(0, 10)) {
@@ -139,7 +169,7 @@ export function resolveMap(value: unknown, sources: MapSources): MapContent {
     }
     const track = ref && sources.tracks.get(ref)
     if (!track) throw new Error('Use a plan_world_route ref from this branch or omit routes.')
-    used.add('Geoapify')
+    used.add(track.source)
     return { ...info, ...track }
   })
   return { markers: pins, coordinateSystem, routes: tracks, sources: [...used] }

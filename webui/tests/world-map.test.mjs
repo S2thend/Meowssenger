@@ -47,7 +47,7 @@ function resultMessage(name, data) {
 test('keyless Photon resolves names and nearby categories with a WGS84 ref and filters outliers', async t => {
   const sources = new MapSources()
   const tools = await pluginTools(settings, sources)
-  assert.deepEqual(tools.map(t => t.name), ['search_world_places'])
+  assert.deepEqual(tools.map(t => t.name), ['search_world_places', 'plan_world_route'])
   const [search] = tools
   const request = mockMap(t, (origin, path, params) => {
     assert.equal(origin, 'https://photon.komoot.io')
