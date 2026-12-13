@@ -17,10 +17,12 @@ case "$1" in
     ;;
   macos)
     rustup target add aarch64-apple-darwin x86_64-apple-darwin
-    npm run build -- --ci --target universal-apple-darwin --bundles dmg --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+    # Explicitly retain the .app for verification. DMG-only builds remove it.
+    npm run build -- --ci --target universal-apple-darwin --bundles app dmg --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
     bundle=src-tauri/target/universal-apple-darwin/release/bundle
     app="$bundle/macos/Meowssenger.app"
-    lipo -verify_arch arm64 x86_64 "$app"/Contents/MacOS/meowssenger
+    binary=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+    lipo "$app/Contents/MacOS/$binary" -verify_arch arm64 x86_64
     codesign --verify --deep --strict "$app"
     cp "$bundle"/dmg/*.dmg "$prefix-macos-universal.dmg"
     ;;

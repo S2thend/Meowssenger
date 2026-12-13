@@ -87,8 +87,12 @@ jobs:
       - name: Set up Android SDK and Rust target
         if: matrix.platform == 'android'
         run: |
-          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.3.13750724'
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ndk="$ANDROID_HOME/ndk/27.3.13750724"
+          [[ -f "$ANDROID_HOME/platforms/android-37/android.jar" || -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]] || "$sdkmanager" 'platforms;android-37.0'
+          [[ -x "$ANDROID_HOME/build-tools/37.0.0/apksigner" ]] || "$sdkmanager" 'build-tools;37.0.0'
+          [[ -x "$ndk/ndk-build" ]] || "$sdkmanager" 'ndk;27.3.13750724'
+          echo "NDK_HOME=$ndk" >> "$GITHUB_ENV"
           rustup target add aarch64-linux-android
       - name: Restore Rust dependencies
         uses: actions/cache@v5
