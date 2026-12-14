@@ -104,6 +104,7 @@ export default function ChatManager({ chat, onClose }: Props) {
         <p>{confirm === 'delete'
           ? t('Permanently delete {count} chats and all their branches?', { count: chosen.length })
           : t('Replace {count} existing chats and all their branches? This cannot be undone.', { count: conflicts })}</p>
+        <p>{t('Deleting a chat also removes its works and bookmarks.')}</p>
         <ul className="removal-list">{chosen.filter(item => confirm === 'delete' || existing.has(item.id))
           .map(item => <li key={item.id}>{item.name}</li>)}</ul>
         <footer>

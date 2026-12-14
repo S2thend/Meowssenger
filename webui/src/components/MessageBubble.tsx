@@ -1,21 +1,27 @@
 import { useI18n } from '../i18n/useI18n'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import 'katex/dist/katex.min.css'
 import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
+import CatFace from './CatFace'
+import BookmarkButton from './BookmarkButton'
 import UserAvatar from './UserAvatar'
 import { spokenText } from '../chat/tts'
 import { messageText } from '../chat/types'
 import type { MessageNode } from '../chat/messageTree'
 
-import { isArtifactTool, type Artifact } from '../chat/artifacts'
+import { isArtifactTool, type Artifact, type ArtifactRevisions } from '../chat/artifacts'
 
 interface ArtifactActions {
-  artifacts: Map<string, Artifact>
-  onArtifact: (id: string) => void
+  artifacts: ArtifactRevisions
+  onArtifact: (artifact: Artifact) => void
+}
+
+export function MessageMarkdown({ text }: { text: string }) {
+  return <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>{text}</ReactMarkdown>
 }
 
 function Reasoning({ text }: { text: string }) {
@@ -43,7 +49,7 @@ const GeneratedImage = memo(function GeneratedImage({ id, mime, data }: { id: st
   </figure>
 })
 
-const MessageContent = memo(function MessageContent({ message, artifacts, onArtifact }: { message: MessageNode } & ArtifactActions) {
+export const MessageContent = memo(function MessageContent({ message, artifacts, onArtifact }: { message: MessageNode } & ArtifactActions) {
   const { t } = useI18n()
   return message.parts.map((part, index) => {
     if (message.type === 'tool' && part.type === 'attachment' && !part.payload.omitted &&
@@ -62,13 +68,13 @@ const MessageContent = memo(function MessageContent({ message, artifacts, onArti
     if (part.type === 'tool_call' || part.type === 'tool_output') {
       if (isArtifactTool(part.payload.tool_name)) {
         if (part.type === 'tool_call') return null
-        const artifact = artifacts.get(part.payload.content[0]?.text)
+        const artifact = artifacts.get(part)
         if (part.payload.is_error || !artifact) {
           const missing = part.payload.content[0]?.text === 'Unknown artifact ID on this branch.'
           return <p key={index} className="artifact-feedback">{missing ? t('Artifact not found on this branch.')
             : part.payload.is_error ? t('Could not complete the artifact.') : t('Artifact unavailable.')}</p>
         }
-        return <button key={index} className="artifact-link" onClick={() => onArtifact(artifact.id)}
+        return <button key={index} className="artifact-link" onClick={() => onArtifact(artifact)}
           aria-label={t('Open artifact · {title}', { title: artifact.title })}>
           <Icon name="panel" size={16} /><span>{artifact.title}</span><Icon name="right" size={13} />
         </button>
@@ -85,7 +91,7 @@ const MessageContent = memo(function MessageContent({ message, artifacts, onArti
     const segments = message.type === 'bot' ? text.split(/(<think>[\s\S]*?<\/think>)/g) : [text]
     return segments.map((segment, i) => message.type === 'bot' && segment.startsWith('<think>') && segment.endsWith('</think>')
       ? <Reasoning key={i} text={segment.slice(7, -8)} />
-      : <ReactMarkdown key={i} remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>{segment}</ReactMarkdown>)
+      : <MessageMarkdown key={i} text={segment} />)
   })
 })
 
@@ -96,6 +102,12 @@ interface Props extends ArtifactActions {
   compact?: boolean
   avatar?: string
   showActions?: boolean
+  answerActions?: ReactNode
+  locked?: boolean
+  addressedTo?: string
+  onMention?: (id: string) => void
+  onBookmark?: (save: boolean) => Promise<void>
+  onConnect?: () => void
   message: MessageNode
   siblings: string[]
   onEdit: (message: MessageNode, content: string) => void
@@ -103,7 +115,8 @@ interface Props extends ArtifactActions {
   onSwitch: (id: string) => void
 }
 
-export default function MessageBubble({ avatar, focused, message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact, compact, showActions = true }: Props) {
+export default function MessageBubble({ avatar, focused, message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact, compact, showActions = true,
+  locked, onConnect, onBookmark, answerActions, addressedTo, onMention }: Props) {
   const { t, locale } = useI18n()
   const [draft, setDraft] = useState<string | null>(null)
   const article = useRef<HTMLElement>(null)
@@ -124,17 +137,21 @@ export default function MessageBubble({ avatar, focused, message, onRead, playin
   }
 
   const versions = siblings.length > 1 && position >= 0 && <div className="branch-switch" role="group" aria-label={t('Message versions')}>
-    <button aria-label={t('Previous branch')} disabled={position === 0} onClick={() => onSwitch(siblings[position - 1])}>‹</button>
+    <button aria-label={t('Previous branch')} disabled={locked || position === 0} onClick={() => onSwitch(siblings[position - 1])}>‹</button>
     <span>{position + 1} / {siblings.length}</span>
-    <button aria-label={t('Next branch')} disabled={position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
+    <button aria-label={t('Next branch')} disabled={locked || position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
   </div>
-  if (compact && !message.parts.length) return versions || null
+  if (compact && !message.parts.length && !answerActions) return versions || null
   return (
     <article ref={article} data-search-hit={focused || undefined} className={compact ? 'compact-message' : user ? 'message user' : 'message assistant'}>
       {!compact && <header className="message-byline">
-        {user && avatar && <UserAvatar src={avatar} size={24} />}
-        {message.type === 'bot' && <span className="small-cat"><Icon name="cat" size={17} /></span>}
+        {user && (avatar || addressedTo) && <UserAvatar src={avatar} size={24} />}
+        {message.type === 'bot' && <CatFace id={message.assistantId} name={message.assistantName} size={28} />}
         <strong title={message.assistantName}>{user ? t('You') : image ? t('Generated image') : message.type === 'tool' ? t('Tool') : message.assistantName ?? t('Huajuan')}</strong>
+        {addressedTo && <span className="addressed-to" title={t('Addressed to {name}', { name: addressedTo })}>@{addressedTo}</span>}
+        {onMention && message.assistantId && <button className="byline-mention" disabled={locked}
+          onClick={() => onMention(message.assistantId!)} title={t('Ask {name} to reply', { name: message.assistantName ?? '' })}
+          aria-label={t('Ask {name} to reply', { name: message.assistantName ?? '' })}>@</button>}
         {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>}
       </header>}
       <div className="message-body">
@@ -143,7 +160,7 @@ export default function MessageBubble({ avatar, focused, message, onRead, playin
             <textarea autoFocus aria-label={t('Edit message')} rows={3} value={draft} onChange={event => setDraft(event.target.value)} />
             <div className="edit-actions">
               <button onClick={() => setDraft(null)}>{t('Cancel')}</button>
-              <button disabled={!canSave} className="primary" onClick={save}>{t('Save')}</button>
+              <button disabled={!canSave || locked} className="primary" onClick={onConnect ?? save}>{t('Save')}</button>
             </div>
           </>
         )}
@@ -153,10 +170,13 @@ export default function MessageBubble({ avatar, focused, message, onRead, playin
         {onRead && spokenText(message) && <button className="edit-message" onClick={() => onRead(message)}>
           {playing ? t('Stop reading') : t('Read aloud')}
         </button>}
-        {user && <button className="edit-message" onClick={() => setDraft(messageText(message))}><Icon name="pen" size={12} />{t('Edit')}</button>}
-        <button className="edit-message" aria-label={compact ? t('Branch from here') : undefined} title={compact ? t('Branch from here') : undefined} onClick={() => onFork(message)}>
-          <Icon name="fork" size={13} />{!compact && (user ? t('New reply') : t('Branch from here'))}
+        {user && <button className="edit-message" disabled={locked} onClick={() => setDraft(messageText(message))}><Icon name="pen" size={12} />{t('Edit')}</button>}
+        <button className="edit-message" disabled={locked} aria-label={compact ? t('Branch from here') : undefined}
+          title={compact ? t('Branch from here') : undefined} onClick={() => user && onConnect ? onConnect() : onFork(message)}>
+          <Icon name="fork" size={13} />{!compact && (user ? t('New reply') : t('Continue with this version'))}
         </button>
+        {onBookmark && <BookmarkButton disabled={locked} saved={!!message.bookmarked} onChange={onBookmark} />}
+        {answerActions}
       </div>}
     </article>
   )

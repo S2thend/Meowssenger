@@ -177,6 +177,11 @@ export function validateModel(input: ModelSettings, requireOfficialKey = true): 
   if (input.api === 'anthropic-messages' && url.hostname === 'api.anthropic.com' && url.pathname === '/v1') url.pathname = '/'
   return { maxRoundsPerReply, api: input.api, id: input.id.trim(), apiKey: input.apiKey.trim(), baseUrl: url.href.replace(/\/+$/, '') }
 }
+export function modelConfigured(model?: ModelSettings) {
+  if (!model) return false
+  try { validateModel(model); return true } catch { return false }
+}
+
 export function validateAsr(input: AsrSettings): AsrSettings {
   const endpoint = input.endpoint.trim()
   const model = input.model.trim() || 'whisper-1'

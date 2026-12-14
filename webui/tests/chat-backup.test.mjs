@@ -142,6 +142,31 @@ test('invalid links, cycles, duplicate nodes, malformed parts and broken prefere
   }
 })
 
+test('Markdown shows the selected group speaker and pending mentions without exposing local IDs or hidden branches', async () => {
+  const conversation = tree()
+  Object.assign(conversation.nodes[0], { group: true, recipient: { id: 'private-id', name: '原先的猫' } })
+  for (const index of [2, 4]) Object.assign(conversation.nodes[index], {
+    group: true, assistantId: 'custom-id', assistantName: '墨墨[猫]',
+  })
+  conversation.nodes.push({ id: 'p', parentId: 'c', type: 'user', created_time: 7, group: true,
+    recipient: { id: 'another-id', name: '花卷' }, parts: [text('next')] })
+  conversation.leafId = 'p'
+  const item = { ...source('group'), load: async () => conversation }
+  const doc = await exportChats([item], 'markdown', false)
+  const content = await doc.blob.text()
+  assert.ok(content.includes('## User → @墨墨\\[猫\\]'))
+  assert.ok(content.includes('## Assistant · 墨墨\\[猫\\]'))
+  assert.match(content, /## User → @花卷/)
+  assert.doesNotMatch(content, /原先的猫|跳跳|private-id|custom-id|another-id/)
+  for (const format of ['backup', 'zip']) {
+    const [entry] = await previewBackups([asFile(await exportChats([item], format, false))])
+    const { tree: saved } = await entry.read()
+    assert.deepEqual(saved.nodes.at(-1).recipient, conversation.nodes.at(-1).recipient)
+    assert.equal(saved.nodes[2].group, true)
+    assert.equal(saved.nodes[2].assistantId, 'custom-id')
+  }
+})
+
 test('readable Markdown contains only the active branch and uses relative links inside a ZIP', async () => {
   const plain = await exportChats([source('one')], 'markdown', false)
   assert.match(plain.filename, /\.md$/)

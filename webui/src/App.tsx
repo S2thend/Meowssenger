@@ -1,13 +1,13 @@
 import { readPreference, writePreference, type LocalUser } from './chat/localUsers'
 import { UserDialog } from './components/LocalUsers'
 import { useI18n } from './i18n/useI18n'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import './App.css'
-import SettingsView from './views/SettingsView'
+import SettingsView, { type SettingsTab } from './views/SettingsView'
 import ChatView from './views/ChatView'
 import ChatManager from './components/ChatManager'
 import ChatHistorySideBar from './components/ChatHistorySideBar'
-import AppTopNavBar from './components/AppTopNavBar'
+import AppTopNavBar, { Appearance } from './components/AppTopNavBar'
 import { useAutoSuggest } from './chat/useAutoSuggest'
 import { useChat } from './chat/useChat'
 import { HistorySearch, MoveChat, ProjectEditor } from './components/ProjectDialogs'
@@ -16,6 +16,11 @@ import type { HistoryItem, Project } from './chat/types'
 import { useReplyAudio } from './chat/useReplyAudio'
 import { replyTts, useSetting } from './chat/settings'
 import { useMcpStatus } from './chat/mcp'
+import './components/Conversation.css'
+import './components/Sheets.css'
+
+const LetterDemo = lazy(() => import('./components/LetterDemo'))
+const WorksLibrary = lazy(() => import('./components/WorksLibrary'))
 
 type Destination = { mode: 'saved'; id?: string; projectId?: string; nodeId?: string } | { mode: 'temporary' } | { mode: 'users' }
 
@@ -27,6 +32,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
   const { t } = useI18n()
   const [dark, setDark] = useState(() => readPreference('meow-theme') === 'dark')
   const [settings, setSettings] = useState(false)
+  const [tab, setTab] = useState<SettingsTab>('model')
+  const [library, setLibrary] = useState<'demo' | 'works'>()
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
@@ -41,6 +48,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
   const model = useSetting('model')
   const audio = useReplyAudio(settings ? undefined : replyTts(model.record?.value))
   const chat = useChat(audio)
+  const hasDrafts = useSyncExternalStore(chat.drafts.subscribe, chat.drafts.hasAny)
   const tools = useSetting('tools')
   const suggestion = useAutoSuggest(chat, tools.record?.value.autoSuggest.enabled === true, model.revision)
   const mcp = useMcpStatus()
@@ -64,14 +72,14 @@ export default function App({ user, onUserChanged, onSwitch }: {
   }, [drawerOpen])
 
   useEffect(() => {
-    if (!chat.busy && !chat.needsExport) return
+    if (!chat.busy && !chat.needsExport && !hasDrafts) return
     const warnOnLeave = (event: BeforeUnloadEvent) => {
       event.preventDefault()
       event.returnValue = true
     }
     window.addEventListener('beforeunload', warnOnLeave)
     return () => window.removeEventListener('beforeunload', warnOnLeave)
-  }, [chat.busy, chat.needsExport])
+  }, [chat.busy, chat.needsExport, hasDrafts])
 
   useEffect(() => {
     if (chatToDelete) deleteDialog.current?.showModal()
@@ -98,7 +106,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
   }
   function requestChat(target: Destination) {
     const sameChat = target.mode === 'saved' && target.id === chat.id && !target.nodeId
-    if ((chat.busy || chat.needsExport) && !sameChat) {
+    const discard = (target.mode === 'users' && hasDrafts) || (chat.temporary && chat.drafts.has(chat.id))
+    if ((chat.busy || chat.needsExport || discard) && !sameChat) {
       setDestination(target)
       leaveDialog.current?.showModal()
       return
@@ -113,19 +122,32 @@ export default function App({ user, onUserChanged, onSwitch }: {
     onSwitch: () => { setManagingUser(undefined); closeDrawer(); requestChat({ mode: 'users' }) },
     project: chat.project, projects: chat.projects, onProject: openProject, onEditProject: editProject,
     onSearch: () => search(chat.project?.id), onMove: (item: HistoryItem) => { closeDrawer(); setMoving(item) },
-    mcpStatus: mcp.label, history: chat.history, current: chat.id, settings,
+    mcpStatus: !mcp.loading && (mcp.error || mcp.servers.some(server => server.error)) ? mcp.label : undefined,
+    onMcp: () => { closeDrawer(); setTab('mcp'); setSettings(true) },
+    onWorks: () => { closeDrawer(); setLibrary('works') },
+    history: chat.history, current: chat.id, settings,
     savedChatsAvailable: chat.availability === 'available', temporary: chat.temporary,
     onNew: () => requestChat({ mode: 'saved' }),
     onTemporary: () => requestChat({ mode: 'temporary' }),
     onSelect: (id: string) => requestChat({ mode: 'saved', id }),
     onRemove: setChatToDelete,
     onManage: () => { closeDrawer(); setManaging(true) },
-    onSettings: () => { setSettings(true); closeDrawer() },
+    onSettings: () => { if (!settings) setTab('model'); setSettings(true); closeDrawer() },
   }
   const title = settings ? t('Settings') : chat.temporary ? t('Temporary chat') : chat.history.find(item => item.id === chat.id)?.name || t('New chat')
 
+  const appearance = <Appearance dark={dark} onTheme={() => {
+    setDark(!dark)
+    void writePreference('meow-theme', dark ? 'light' : 'dark').catch(() => {})
+  }} />
+
   return (
     <div className="workspace-shell">
+      <Suspense fallback={<p role="status">{t('Loading artifact…')}</p>}>
+        {library === 'demo' && <LetterDemo temporary={chat.temporary} onClose={() => setLibrary(undefined)} />}
+        {library === 'works' && <WorksLibrary chat={chat} onClose={() => setLibrary(undefined)}
+          onSource={(id, nodeId) => { setLibrary(undefined); requestChat({ mode: 'saved', id, nodeId }) }} />}
+      </Suspense>
       {!collapsed && <div className="desktop-sidebar"><ChatHistorySideBar {...sidebar} onCollapse={() => setCollapsed(true)} /></div>}
       <dialog ref={drawer} className="mobile-drawer" aria-label={t('Workspace navigation')} onClose={() => setDrawerOpen(false)}
         onClick={event => { if (event.target === event.currentTarget) closeDrawer() }}>
@@ -135,7 +157,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
         onClose={() => setChatToDelete(null)}>
         <h2 id="delete-title">{t('Delete chat?')}</h2>
         <p className="delete-chat-name" id="delete-name">{chatToDelete?.name}</p>
-        <p id="delete-description">{t('This permanently deletes the conversation and all its branches from this browser.')}</p>
+        <p id="delete-description">{t('This permanently deletes the conversation and all its branches from this browser.')} {t('Deleting a chat also removes its works and bookmarks.')}</p>
         <div className="leave-actions">
           <button autoFocus onClick={() => deleteDialog.current?.close()}>{t('Cancel')}</button>
           <button className="delete-confirm" onClick={() => {
@@ -150,7 +172,10 @@ export default function App({ user, onUserChanged, onSwitch }: {
           ? t('Leaving clears this temporary chat. Export it first to keep a copy.')
           : chat.busy
           ? t('The agent runs in this tab. Switching now will stop the current reply immediately. Saved messages stay in your history.')
+          : destination.mode === 'users' ? t('Switching users clears unsent drafts and attachments in this tab.')
           : t('The reply has ended. Your messages are saved in this chat.')}</p>
+        {chat.temporary && chat.drafts.has(chat.id) && <p>{t('Leaving this temporary chat or switching users clears unsent drafts and attachments.')}</p>}
+        {(chat.busy || chat.temporary) && destination.mode === 'users' && hasDrafts && <p>{t('Switching users clears unsent drafts and attachments in this tab.')}</p>}
         <div className="leave-actions">
           {chat.temporary && chat.hasContent && <button onClick={() => setManaging(true)}>{t('Export chat')}</button>}
           <button autoFocus onClick={() => leaveDialog.current?.close()}>{t('Stay here')}</button>
@@ -160,7 +185,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
           }}>{chat.temporary ? t('Leave chat') : chat.busy ? t('Stop and switch') : destination.mode === 'users' ? t('Switch or create user') : t('Switch chats')}</button>
         </div>
       </dialog>
-      {managingUser && user && <UserDialog user={user} initial={managingUser}
+      {managingUser && user && <UserDialog appearance={appearance} user={user} initial={managingUser}
         onImported={() => setSettingsRevision(revision => revision + 1)}
         activeChat={chat.busy || chat.needsExport} onDeleted={() => { chat.stop(); onSwitch() }} onSwitch={sidebar.onSwitch} onClose={() => setManagingUser(undefined)}
         onSave={next => { setManagingUser(undefined); onUserChanged(next) }} />}
@@ -170,10 +195,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
         onSelect={hit => { setSearching(undefined); requestChat({ mode: 'saved', id: hit.id, nodeId: hit.nodeId }) }} />}
       {managing && <ChatManager chat={chat} onClose={() => setManaging(false)} />}
       <div className="workspace-main">
-        <AppTopNavBar title={title} dark={dark} onTheme={() => {
-          setDark(!dark)
-          void writePreference('meow-theme', dark ? 'light' : 'dark').catch(() => {})
-        }} collapsed={collapsed}
+        <AppTopNavBar title={title} settings={settings} collapsed={collapsed}
+          onNew={!settings && !chat.temporary && sidebar.savedChatsAvailable ? sidebar.onNew : undefined}
           project={!settings ? chat.project?.name : undefined} onProject={() => { if (chat.project) openProject(chat.project.id) }}
           onWorkspace={() => settings ? setSettings(false) : chat.project && sidebar.onNew()} onSidebar={() => {
             if (window.matchMedia('(max-width: 760px)').matches) setDrawerOpen(true)
@@ -183,9 +206,9 @@ export default function App({ user, onUserChanged, onSwitch }: {
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
           <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
-        {settings ? <SettingsView key={settingsRevision} tools={tools} mcp={mcp} model={model}
+        {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={!user ? appearance : undefined} tools={tools} mcp={mcp} model={model}
           onManageUser={user ? sidebar.onUser : undefined}
-          onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
+          onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView onDemo={() => setLibrary('demo')} avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
           suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
     </div>

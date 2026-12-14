@@ -5,10 +5,10 @@ import { amapRouteUrl } from '../chat/amap-route'
 import type { Artifact } from '../chat/artifacts'
 import { previewHtml, runProgram, type RunResult } from '../chat/artifact-runtime'
 
-export default function ArtifactPanel({ artifact, onClose }: { artifact: Artifact; onClose: () => void }) {
+export default function ArtifactPanel({ artifact, onClose }: { artifact: Artifact; onClose?: () => void }) {
   const { t } = useI18n()
   return <aside className="artifact-panel" aria-label={t('Artifact')}>
-    <header><h2>{artifact.title}</h2><button className="config-button" onClick={onClose}>{t('Close')}</button></header>
+    {onClose && <header><h2>{artifact.title}</h2><button className="config-button" onClick={onClose}>{t('Close')}</button></header>}
     {artifact.type === 'map' ? <MapArtifact content={artifact.content} /> : artifact.type === 'amap_route' ? <>
       <a className="config-button" target="_blank" rel="noopener noreferrer" href={amapRouteUrl(artifact.content)}>{t('Open in Amap ↗')}</a>
       <iframe title={artifact.title} src={amapRouteUrl(artifact.content)}

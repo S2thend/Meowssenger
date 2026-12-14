@@ -70,9 +70,9 @@ export default function SpeechSettingsFields({ value, provider, onChange }: Prop
         </>}
       </div>
     </section>
-    <section className="settings-card" aria-labelledby="interrupt-heading">
-      <h2 id="interrupt-heading">{t('Smart interruption (experimental)')}</h2>
+    <details className="settings-card config-disclosure">
+      <summary>{t('Smart interruption (experimental)')}</summary>
       <InterruptOptionsFields value={value} change={(key, enabled) => update({ [key]: enabled })} />
-    </section>
+    </details>
   </>
 }

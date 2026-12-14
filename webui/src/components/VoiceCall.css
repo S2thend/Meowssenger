@@ -1,6 +1,3 @@
-.composer-tools .model-label { min-width: 0; margin-right: auto; }
-.model-label span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.composer-tools .send-button { margin-left: 0; flex: none; }
 .call-button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; background: var(--tint); color: var(--accent); border-radius: 50%; }
 .call-button:enabled:hover { background: var(--accent); color: var(--on-accent); }
 .call-button:disabled, .call-controls button:disabled { opacity: .45; }
@@ -23,6 +20,13 @@
 .call-orb[data-muted=true] { background: var(--tint); color: var(--sub); box-shadow: none; }
 @media (prefers-reduced-motion: no-preference) {
   .call-orb[data-active=true] { animation: call-pulse .95s ease-in-out infinite alternate; }
+  .call-orb[data-muted=false] .cat-face { animation: call-breathe 3.8s ease-in-out infinite; }
+  .call-orb .cat-eyes { animation: call-blink 5.3s ease infinite; transform-origin: 40px 42px; }
+  .call-orb .ear-left { transform-origin: 19px 37px; }
+  .call-orb .ear-right { transform-origin: 64px 37px; }
+  .call-orb:is([data-state=speaking], [data-state=listening])[data-muted=false] .ear-right { animation: call-twitch 3.6s ease-in-out infinite; }
+  .call-orb[data-state=thinking] .ear-left { animation: call-twitch 1.8s ease-in-out infinite; }
+  .call-orb[data-state=talking] .cat-face .cat-mouth { opacity: 1; transform-origin: 40px 52px; animation: call-mouth .34s alternate ease-in-out infinite; }
 }
 @keyframes call-pulse { to { transform: scale(1.05); box-shadow: 0 0 0 14px var(--tint); } }
 .call-center h2 { font-weight: 600; font-size: 21px; overflow-wrap: anywhere; }
@@ -53,4 +57,19 @@
   .call-orb { display: none; }
   .call-controls { padding-top: 8px; }
   .call-center { padding: 6px 0; }
+}
+
+.call-orb .cat-face { max-width: 84%; height: auto; }
+.call-orb[data-muted=true] .cat-face { filter: grayscale(.65); }
+.call-name { max-width: 100%; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub); }
+.call-advanced { margin: 0 0 12px; font-size: 13px; color: var(--sub); }
+.call-advanced > summary { cursor: pointer; padding: 8px; color: var(--accent); }
+.call-advanced[open] { max-height: 32dvh; overflow: auto; }
+@keyframes call-breathe { 50% { transform: translateY(-3px) rotate(-2deg); } }
+@keyframes call-blink { 0%, 42%, 46%, 84%, 88%, 100% { transform: scaleY(1); } 44%, 86% { transform: scaleY(.07); } }
+@keyframes call-twitch { 0%, 70%, 90%, 100% { transform: rotate(0deg); } 76%, 84% { transform: rotate(14deg); } 80% { transform: rotate(-4deg); } }
+@keyframes call-mouth { from { transform: scaleY(.18); } to { transform: scaleY(1.15); } }
+@media (max-width: 760px) {
+  .call-dialog { padding: 18px 12px; }
+  .call-advanced summary, .call-advanced label { min-height: 44px; }
 }

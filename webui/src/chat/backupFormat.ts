@@ -20,6 +20,10 @@ export function identifier(value: unknown): asserts value is string {
   check(typeof value === 'string' && /^[a-zA-Z0-9_-]+$/.test(value) && !(value in Object.prototype))
 }
 
+function speakerName(value: unknown): value is string {
+  return typeof value === 'string' && !!value.trim() && value.length <= maxPromptName && !/[\r\n]/.test(value)
+}
+
 export function chatName(tree: MessageTree) {
   const first = tree.nodes[0]
   return messageText(first) || first.parts.find(part => part.type === 'attachment')?.payload.name || 'New Chat'
@@ -88,6 +92,7 @@ export async function decodeChat(value: unknown, readFile?: ReadFile): Promise<B
   object(tree)
   check(Array.isArray(tree.nodes) && tree.nodes.length)
   const nodes: MessageNode[] = []
+  const userIds = new Set<string>()
   const parents = new Map<string, string | null>()
   const files = new Map<string, AttachmentPart['payload']>()
   for (const node of tree.nodes) {
@@ -99,8 +104,20 @@ export async function decodeChat(value: unknown, readFile?: ReadFile): Promise<B
     check(node.type === 'user' || node.type === 'bot' || node.type === 'tool')
     check(typeof node.created_time === 'number' && Number.isFinite(new Date(node.created_time).getTime()))
     check(node.edited === undefined || typeof node.edited === 'boolean')
-    check(node.assistantName === undefined || (node.type === 'bot' && typeof node.assistantName === 'string' &&
-      node.assistantName.trim() && node.assistantName.length <= maxPromptName && !/[\r\n]/.test(node.assistantName)))
+    check(node.assistantName === undefined || (node.type === 'bot' && speakerName(node.assistantName)))
+    check(node.assistantId === undefined || (node.type === 'bot' && typeof node.assistantId === 'string' && /^[a-zA-Z0-9_-]+$/.test(node.assistantId)))
+    let recipient: MessageNode['recipient']
+    if (node.recipient !== undefined) {
+      object(node.recipient)
+      const { id, name } = node.recipient
+      check(node.type === 'user' && typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.test(id) && speakerName(name))
+      recipient = { id, name }
+    }
+    check(node.questionOnly === undefined || (node.questionOnly === true && (node.type === 'user' ||
+      (node.type === 'bot' && node.parentId !== null && userIds.has(node.parentId)))))
+    check(node.bookmarked === undefined || (node.bookmarked === true && node.type !== 'user'))
+    check(node.group === undefined || (node.group === true && node.type !== 'tool'))
+    if (node.type === 'user') userIds.add(node.id)
     check(Array.isArray(node.parts))
     const parts: MessagePart[] = []
     for (const part of node.parts) {
@@ -119,6 +136,11 @@ export async function decodeChat(value: unknown, readFile?: ReadFile): Promise<B
     }
     nodes.push({ id: node.id, parentId: node.parentId, type: node.type, created_time: node.created_time, parts,
       ...(node.assistantName && { assistantName: node.assistantName }),
+      ...(node.assistantId && { assistantId: node.assistantId }),
+      ...(recipient && { recipient }),
+      ...(node.questionOnly && { questionOnly: true }),
+      ...(node.bookmarked && { bookmarked: true }),
+      ...(node.group && { group: true }),
       ...(node.edited === undefined ? {} : { edited: node.edited }) })
   }
   check(typeof tree.leafId === 'string' && parents.has(tree.leafId))

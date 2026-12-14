@@ -1,12 +1,16 @@
 import { useI18n } from '../i18n/useI18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { testModel } from '../chat/completions'
-import { defaultMaxRoundsPerReply, selectProvider, speechPreferences, useSetting, type ModelSettings, type Setting } from '../chat/settings'
+import { defaultMaxRoundsPerReply, selectProvider, speechPreferences, useSetting, validateModel, validateModelPreferences, type ModelSettings, type Setting } from '../chat/settings'
 import { imagePreferences, providerPreset, supportsImageQuality, type ImageSettings, type ProviderId } from '../chat/providers'
 import SpeechSettingsFields from './SpeechSettingsFields'
 import { errorMessage } from '../chat/types'
 
-export default function ModelSettingsForm({ setting }: { setting: Setting<'model'> }) {
+export type ModelPanel = 'connect' | 'switch' | 'voice'
+
+export default function ModelSettingsForm({ setting, panel, onSaved }: {
+  setting: Setting<'model'>; panel?: ModelPanel; onSaved?: (notice: string) => void
+}) {
   const { t, feedback } = useI18n()
   const asr = useSetting('asr')
   const [value, setValue] = useState<ModelSettings>(() => ({ ...setting.record!.value, speech: speechPreferences(setting.record!.value, asr.record?.value) }))
@@ -30,21 +34,34 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (request.current) return
-    const test = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'test'
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
+    const test = action === 'test' || action === 'connect'
     const controller = new AbortController()
     request.current = controller
     setPending(test ? 'test' : 'save')
     setMessage(test ? 'Contacting model…' : 'Saving…')
     try {
+      if (panel) {
+        validateModel(value)
+        validateModelPreferences(value)
+        if (!test && panel === 'voice' && (value.speech?.input === 'off' || value.speech?.output === 'off')) {
+          throw new Error('Enable voice input and read aloud before saving call settings.')
+        }
+      }
       if (test) {
         await testModel(value, controller.signal)
-        setMessage('Model accepted the test request.')
-      } else {
+        if (controller.signal.aborted) return
+        if (action === 'test') setMessage('Model accepted the test request.')
+      }
+      if (action !== 'test') {
         const saved = await setting.save(value, baseline.current)
         baseline.current = saved.revision
-        setValue(saved.value)
         if (controller.signal.aborted) return
-        setMessage(saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.' : 'Settings saved.')
+        setValue(saved.value)
+        const notice = saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.'
+          : panel === 'voice' ? 'Call settings saved. Tap the phone to start a call.' : 'Settings saved.'
+        setMessage(notice)
+        onSaved?.(notice)
       }
     } catch (cause) { if (!controller.signal.aborted) setMessage(errorMessage(cause)) }
     finally {
@@ -53,10 +70,16 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
     }
   }
 
-  return <form noValidate onSubmit={submit}>
+  const modelField = <label>{t('Model ID')}
+    <input required value={value.id} onChange={e => update({ id: e.target.value })} placeholder={t('Model ID from your provider')} />
+  </label>
+  const showModel = !preset || panel === 'switch'
+
+  return <form className="model-form" noValidate onSubmit={submit}>
     <fieldset disabled={pending !== null}>
       <section className="settings-card" aria-labelledby="model-heading">
-        <h2 id="model-heading">{t('Model API')}</h2>
+        <h2 id="model-heading" className={panel ? 'sr-only' : undefined}>{t('Model API')}</h2>
+        {panel && <p>{panel === 'switch' && t('Switching models affects all chats for this user.')} {t('Your draft stays here until you send it.')}</p>}
         <fieldset className="config-fields" disabled={pending !== null}>
           <label>{t('API provider')}
             <select value={value.provider ?? value.api} onChange={e => {
@@ -69,34 +92,46 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
               <option value="anthropic-messages">Anthropic · Messages</option>
             </select>
           </label>
+          {value.provider !== setting.record?.value.provider && setting.record?.value.apiKey && <p>{t('Changing the provider clears the model key for a different endpoint. Recheck shared voice and image settings.')}</p>}
           {!preset && <label>{t('API base URL')} <input type="url" required value={value.baseUrl} onChange={e => update({ baseUrl: e.target.value, ...(value.apiKey && value.apiKey === setting.record?.value.apiKey && value.baseUrl === setting.record.value.baseUrl ? { apiKey: '' } : {}) })}
               placeholder={value.api === 'anthropic-messages' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1'} />
           </label>}
-          <label>{t('Model ID')}
-            <input required value={value.id} onChange={e => update({ id: e.target.value })} placeholder={t('Model ID from your provider')} />
-          </label>
+          {showModel && modelField}
           <label>{t('API key')}
             <input required={!!preset} type="password" autoComplete="new-password" spellCheck={false} value={value.apiKey}
               onFocus={e => e.target.select()} onChange={e => update({ apiKey: e.target.value })} placeholder={preset ? t('{provider} API key', { provider: preset.name }) : t('Optional for local servers')} />
           </label>
+          <details className="config-disclosure">
+            <summary>{t('Advanced settings')}{!showModel && <span>{value.id}</span>}</summary>
+            <div className="config-fields">
+              {!showModel && modelField}
+              <label>{t('Maximum rounds per reply')}
+                <input type="number" min="1" step="1" required aria-describedby="round-limit-hint"
+                  value={Number.isNaN(value.maxRoundsPerReply) ? '' : value.maxRoundsPerReply ?? defaultMaxRoundsPerReply}
+                  onChange={e => update({ maxRoundsPerReply: e.target.valueAsNumber })} />
+              </label>
+              <p id="round-limit-hint">{t('Each model request counts as one round, including follow-ups after tools run.')}</p>
+            </div>
+          </details>
+          <p>{t('Saved in this browser. Requests go directly to the API provider.')}</p>
+          {preset && <p>{t('Use a personal key only on a trusted device. Chat, transcription and speech may be billed separately.')}</p>}
+        </fieldset>
+      </section>
+      <details className="config-disclosure settings-card" open={panel === 'voice'}>
+        <summary>{t('Voice input and playback')}</summary>
+        <div className="config-fields">
+          <p>{t('Use voice input and read aloud to make calls.')} {t('Your microphone is used during calls. Voice services may charge separately.')}</p>
           {preset && <button type="button" className="config-button" disabled={value.speech?.input === 'shared' && value.speech.output === 'shared'}
             onClick={() => update({ speech: { ...value.speech!, input: 'shared', output: 'shared' } })}>
             {value.speech?.input === 'shared' && value.speech.output === 'shared'
               ? t('Chat and voice share the {provider} key', { provider: preset.name })
               : t('Use one {provider} key for chat and voice', { provider: preset.name })}
           </button>}
-          <label>{t('Maximum rounds per reply')}
-            <input type="number" min="1" step="1" required aria-describedby="round-limit-hint"
-              value={Number.isNaN(value.maxRoundsPerReply) ? '' : value.maxRoundsPerReply ?? defaultMaxRoundsPerReply}
-              onChange={e => update({ maxRoundsPerReply: e.target.valueAsNumber })} />
-          </label>
-          <p id="round-limit-hint">{t('Each model request counts as one round, including follow-ups after tools run.')}</p>
-          <p>{t('Saved in this browser. Requests go directly to the API provider.')}</p>
-          {preset && <p>{t('Use a personal key only on a trusted device. Chat, transcription and speech may be billed separately.')}</p>}
-        </fieldset>
-      </section>
-      {preset?.images && images && <section className="settings-card" aria-labelledby="image-heading">
-        <h2 id="image-heading">{t('Image generation')}</h2>
+        </div>
+        <SpeechSettingsFields value={value.speech!} provider={value.provider} onChange={speech => update({ speech })} />
+      </details>
+      {preset?.images && images && <details className="config-disclosure settings-card">
+        <summary>{t('Image generation')}</summary>
         <div className="config-fields">
           <label className="voice-option">
             <input type="checkbox" checked={images.enabled} onChange={e => updateImages({ enabled: e.target.checked })} />
@@ -127,15 +162,22 @@ export default function ModelSettingsForm({ setting }: { setting: Setting<'model
             </label>}
           </>}
         </div>
-      </section>}
-      <SpeechSettingsFields value={value.speech!} provider={value.provider} onChange={speech => update({ speech })} />
-      <div className="config-actions settings-save">
-        <button className="primary" type="submit" value="save" aria-busy={pending === 'save'}>
-          {pending === 'save' ? t('Saving…') : t('Save settings')}
-        </button>
-        <button className="config-button" type="submit" value="test">{t('Test model')}</button>
+      </details>}
+      <div className="model-save">
+        {message && <p className="config-message" role="status">{feedback(message)}</p>}
+        <p>{t('The test sends a short message to the chat provider and may incur a charge.')}</p>
+        <div className="config-actions settings-save">
+          {panel === 'connect' ? <>
+            <button className="primary" type="submit" value="connect" aria-busy={pending !== null}>{pending ? t('Contacting model…') : t('Test and save')}</button>
+            <button className="config-button" type="submit" value="save">{t('Save without testing')}</button>
+          </> : <>
+            <button className="primary" type="submit" value="save" aria-busy={pending === 'save'}>
+              {pending === 'save' ? t('Saving…') : t('Save settings')}
+            </button>
+            <button className="config-button" type="submit" value="test">{t('Test model')}</button>
+          </>}
+        </div>
       </div>
     </fieldset>
-    {message && <p className="config-message" role="status">{feedback(message)}</p>}
   </form>
 }

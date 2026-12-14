@@ -69,6 +69,23 @@ test('worklet aligns the speaker reference with the microphone in 20 ms frames',
   }
 })
 
+test('a call counts empty input quanta as silence at the end of a spoken phrase', async () => {
+  const script = await readFile(new URL('../src/chat/pcm-capture.worklet.js', import.meta.url), 'utf8')
+  let Processor, segment
+  const detector = createVoiceDetector()
+  runInNewContext(script, {
+    sampleRate: 48000, registerProcessor: (_, ctor) => { Processor = ctor },
+    AudioWorkletProcessor: class { port = { postMessage({ buffer }) { segment = detector.push(buffer) ?? segment } } },
+  })
+  const worker = new Processor({ processorOptions: { call: true } })
+  const output = [[new Float32Array(128)]]
+  for (let n = 0; n < 75; n++) worker.process([[new Float32Array(128).fill(.2)], []], output)
+  assert.equal(detector.speaking, true)
+  for (let n = 0; n < 90; n++) worker.process([[], []], output)
+  assert.equal(segment.silenceMs, 240)
+  assert.equal(detector.speaking, false)
+})
+
 test('echo filter suppresses delayed, attenuated playback but passes independent speech', () => {
   const clean = createEchoFilter()
   const delay = 173 * 16

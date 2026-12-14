@@ -38,7 +38,11 @@ export function updateBranch(tree: MessageTree, leafId: string, edge: MessageNod
     const index = nodes.findIndex(node => node.id === edge.id)
     nodes = nodes.slice()
     if (index < 0) nodes.push(edge)
-    else nodes[index] = edge
+    else {
+      // Another tab can bookmark a partial response while it is streaming.
+      // An annotation should survive a later token from the generating tab.
+      nodes[index] = nodes[index].bookmarked ? { ...edge, bookmarked: true } : edge
+    }
   }
   const preferred = edge.parentId ? { ...tree.preferred, [edge.parentId]: edge.id } : tree.preferred
   return { nodes, leafId, preferred }

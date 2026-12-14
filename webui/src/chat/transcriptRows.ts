@@ -17,12 +17,10 @@ type Row = ToolActivity | { kind: 'message'; message: MessageNode; compact: bool
 // Only the transcript is grouped. The original nodes remain available for replay and branching.
 export function transcriptRows(messages: MessageNode[]): Row[] {
   const rows: Row[] = []
-  const shownArtifacts = new Set<string>()
   let activity: ToolActivity | undefined
   for (const message of messages) {
     if (message.type === 'user') {
       activity = undefined
-      shownArtifacts.clear()
     }
     let hasArtifact = false
     const body: MessageNode['parts'] = []
@@ -32,11 +30,8 @@ export function transcriptRows(messages: MessageNode[]): Row[] {
       else if (!isArtifactTool(part.payload.tool_name)) records.push(part)
       else {
         hasArtifact = true
-        if (part.type === 'tool_output') {
-          const id = part.payload.content[0]?.text
-          if (part.payload.is_error || !id || !shownArtifacts.has(id)) body.push(part)
-          if (id && !part.payload.is_error) shownArtifacts.add(id)
-        }
+        // Every successful update has its own source and preview.
+        if (part.type === 'tool_output') body.push(part)
       }
     }
     const hasBody = body.some(part => part.type === 'attachment' || part.type === 'tool_output'

@@ -22,6 +22,6 @@ test('ordinary calls share one disclosure per user turn while prose and artifact
   assert.deepEqual([groups[0].calls,groups[0].results,groups[0].errors], [1,1,1])
   assert.equal(groups[0].entries[0].showActions,false)
   const main = rows.filter(r => r.kind === 'message').flatMap(r => r.message.parts)
-  assert.deepEqual(main, [text('plan'),body,art,text('again')])
+  assert.deepEqual(main, [text('plan'),body,art,result('update_artifact','u','art'),text('again')])
   assert.ok(!JSON.stringify(groups).includes('artifact'))
 })

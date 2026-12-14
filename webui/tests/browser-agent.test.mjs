@@ -41,7 +41,8 @@ test('switching prompts replaces the persona on the next turn and keeps voice an
   const next = await Array.fromAsync(runAgent([...prompt, reply, ...prompt], model, mcp, signal, undefined, true, undefined, true, workspace))
   assert.equal(next.at(-1).message.assistantName, custom.name)
   assert.equal(reply.assistantName, 'Momo')
-  assert.ok(requests[1].system.startsWith(custom.text))
+  assert.ok(requests[1].system.endsWith(custom.text))
+  assert.equal(requests[1].system.split(custom.text).length, 2)
   assert.match(requests[1].system, /voice call/)
   assert.match(requests[1].system, /Review this draft/)
   assert.doesNotMatch(JSON.stringify(requests[1]), /Momo|Huajuan|meow~|小编/)
@@ -492,7 +493,7 @@ test('text and voice localize the persona while map tools follow the requested p
   for (const [lang, text] of [['en', 'Walk from Beijing Station to Tiananmen Square.'], ['zh-CN', '从东京站怎么走到皇居？']]) {
     html.lang = lang
     const { instructions, names } = await ask(text, true)
-    if (lang === 'zh-CN') assert.match(instructions, /花卷.*喵.*语音通话/)
+    if (lang === 'zh-CN') assert.match(instructions, /语音通话[\s\S]*花卷.*喵/)
     else assert.doesNotMatch(instructions, /喵/)
     for (const name of ['search_places', 'plan_route', 'search_world_places', 'plan_world_route']) assert.ok(names.includes(name))
     assert.match(instructions, /actual places and route endpoints/)

@@ -31,7 +31,9 @@ export function isArtifactTool(name: string) { return name === create || name ==
 
 type Args = { id?: string; title: string; type: Artifact['type']; content: unknown }
 
-export function readArtifacts(history: Message[], sources = new MapSources()) {
+export type ArtifactRevisions = WeakMap<Message['parts'][number], Artifact>
+
+export function readArtifacts(history: Message[], sources = new MapSources(), revisions?: ArtifactRevisions) {
   const artifacts = new Map<string, Artifact>()
   const pending = new Map<string, Extract<Message['parts'][number], { type: 'tool_call' }>['payload']>()
   for (const message of history) {
@@ -54,7 +56,12 @@ export function readArtifacts(history: Message[], sources = new MapSources()) {
       if (!id || typeof title !== 'string' || !body) continue
       if (call.tool_name === update && (call.arguments.id !== id || !artifacts.has(id))) continue
       artifacts.delete(id)
-      artifacts.set(id, { ...body, id, title, revision: result.tool_call_id })
+      // Some providers restart their call IDs on every request. Message IDs
+      // disambiguate results from different turns and sibling branches.
+      const revision = 'id' in message ? JSON.stringify([message.id, result.tool_call_id]) : result.tool_call_id
+      const artifact = { ...body, id, title, revision }
+      revisions?.set(part, artifact)
+      artifacts.set(id, artifact)
     }
   }
   return artifacts

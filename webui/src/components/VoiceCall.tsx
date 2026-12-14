@@ -10,6 +10,7 @@ import { startVoiceCall, type CallState } from '../chat/voice-call'
 import { reviewVoice } from '../chat/voice-review.js'
 import InterruptOptionsFields from './InterruptOptions'
 import Icon from './Icon'
+import CatFace from './CatFace'
 import './VoiceCall.css'
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
   chat: ReturnType<typeof useChat>
   audio: ReturnType<typeof useReplyAudio>
   asr?: AsrSettings
+  onSetup: () => void
   onSend: () => void
   onHangUp: () => void
 }
@@ -31,7 +33,7 @@ function Duration() {
   return <time>{[Math.floor(seconds / 60), seconds % 60].map(part => String(part).padStart(2, '0')).join(':')}</time>
 }
 
-export default function VoiceCall({ chat, audio, asr, assistantName, onSend, onHangUp }: Props) {
+export default function VoiceCall({ chat, audio, asr, assistantName, onSetup, onSend, onHangUp }: Props) {
   const { t, feedback } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
   const session = useRef<ReturnType<typeof startVoiceCall> | null>(null)
@@ -53,11 +55,8 @@ export default function VoiceCall({ chat, audio, asr, assistantName, onSend, onH
 
   function start() {
     if (chat.busy || chat.loading) return
+    if (!asr?.endpoint || !audio.enabled) return onSetup()
     dialog.current?.showModal()
-    if (!asr?.endpoint || !audio.enabled) {
-      setSetup(t('Enable Voice input and Read aloud in Settings → Model API, then save your settings.'))
-      return
-    }
     let model, preferences
     try {
       const saved = readModel()
@@ -118,7 +117,7 @@ export default function VoiceCall({ chat, audio, asr, assistantName, onSend, onH
   const speaking = state?.phase === 'speaking'
   const error = state?.phase === 'error'
   const last = chat.messages.at(-1)
-  const name = last?.assistantName ?? assistantName
+  const name = state?.transcript && last?.type === 'bot' ? last.assistantName ?? assistantName : assistantName
   const status = error ? t('Call ended') : state?.phase === 'connecting' ? t('Waiting for microphone…')
     : state?.reviewing === 'checking' ? t('Checking interruption…')
     : state?.reviewing === 'waiting' ? t('Listening for more…')
@@ -139,9 +138,11 @@ export default function VoiceCall({ chat, audio, asr, assistantName, onSend, onH
       {setup && <div className="call-setup"><p>{setup}</p><button type="button" className="primary" onClick={hangUp}>{t('Close')}</button></div>}
       {state && <>
         <div className="call-center">
-          <div className="call-orb" data-active={speaking || (replying && !!latency)} data-muted={state.muted || error}>
-            <Icon name={state.muted ? 'muted' : 'cat'} size={61} />
+          <div className="call-orb" data-state={replying ? latency ? 'talking' : 'thinking' : state.phase}
+            data-active={speaking || (replying && !!latency)} data-muted={state.muted || error}>
+            <CatFace id={chat.persona.id} size={112} live />
           </div>
+          <strong className="call-name">{assistantName}</strong>
           <h2 role="status">{status}</h2>
           <div className="call-captions" ref={captions}>
             {notice && <p className="chat-alert" role="alert">{feedback(notice)}</p>}
@@ -151,18 +152,21 @@ export default function VoiceCall({ chat, audio, asr, assistantName, onSend, onH
             </> : !notice && <p>{t('Speak naturally. Your messages will stay in this chat.')}</p>}
           </div>
         </div>
-        {latency && <details className="call-timing">
-          <summary>{t('Estimated time to first audio · {ms} ms', { ms: latency.total })}</summary>
-          {t('Pause {vad} · Transcription {asr} · Review {review} · First text {model} · Audio {tts} ms', latency)}
-        </details>}
-        {!error && <div className="call-options">
-          <label><input type="checkbox" checked={state.bargeIn} onChange={e => session.current?.setBargeIn(e.target.checked)} />{t('Interrupt by speaking')}</label>
-          <label><input type="checkbox" checked={state.longPause} onChange={e => session.current?.setLongPause(e.target.checked)} />{t('Allow longer pauses')}</label>
-        </div>}
-        {!error && state.bargeIn && <details className="call-experiments">
-          <summary>{t('Smart interruption (experimental)')}</summary>
-          <p>{t('Changes apply to this call. Save defaults in Settings → Model API.')}</p>
-          <InterruptOptionsFields value={state} change={(key, enabled) => session.current?.setExperiment(key, enabled)} />
+        {!error && <details className="call-advanced">
+          <summary>{t('Call options and timing')}</summary>
+          {latency && <details className="call-timing">
+            <summary>{t('Estimated time to first audio · {ms} ms', { ms: latency.total })}</summary>
+            {t('Pause {vad} · Transcription {asr} · Review {review} · First text {model} · Audio {tts} ms', latency)}
+          </details>}
+          <div className="call-options">
+            <label><input type="checkbox" checked={state.bargeIn} onChange={e => session.current?.setBargeIn(e.target.checked)} />{t('Interrupt by speaking')}</label>
+            <label><input type="checkbox" checked={state.longPause} onChange={e => session.current?.setLongPause(e.target.checked)} />{t('Allow longer pauses')}</label>
+          </div>
+          {state.bargeIn && <details className="call-experiments">
+            <summary>{t('Smart interruption (experimental)')}</summary>
+            <p>{t('Changes apply to this call. Save defaults in Settings → Model API.')}</p>
+            <InterruptOptionsFields value={state} change={(key, enabled) => session.current?.setExperiment(key, enabled)} />
+          </details>}
         </details>}
         <div className="call-controls">
           {!error && <button type="button" disabled={state.phase === 'connecting'} aria-pressed={state.muted}

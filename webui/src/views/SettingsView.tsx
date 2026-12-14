@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/useI18n'
-import { useState } from 'react'
+import type { ReactNode } from 'react'
 import type { useMcpStatus } from '../chat/mcp'
 import { useSetting, type Setting } from '../chat/settings'
 import ModelSettingsForm from './ModelSettingsForm'
@@ -8,14 +8,16 @@ import PluginSettingsForm from './PluginSettingsForm'
 import SystemPromptForm from '../components/SystemPromptForm'
 import { plugins } from '../plugins'
 
-export default function SettingsView({ mcp, model, tools, onTransfer, onManageUser }: {
+export type SettingsTab = 'model' | 'prompts' | 'mcp' | 'tools'
+
+export default function SettingsView({ mcp, model, tools, onTransfer, onManageUser, tab, setTab, appearance }: {
+  tab: SettingsTab; setTab: (tab: SettingsTab) => void; appearance?: ReactNode
   onTransfer?: () => void; onManageUser?: () => void
   tools: Setting<'tools'>; model: Setting<'model'>; mcp: ReturnType<typeof useMcpStatus>
 }) {
   const { t, feedback } = useI18n()
   const servers = useSetting('mcp')
   const prompts = useSetting('prompts')
-  const [tab, setTab] = useState<'model' | 'prompts' | 'mcp' | 'tools'>('model')
   const current = { model, prompts, mcp: servers, tools }[tab]
   return <main className="settings-page">
     <div className="settings-heading">
@@ -25,6 +27,7 @@ export default function SettingsView({ mcp, model, tools, onTransfer, onManageUs
         {onTransfer && <button className="config-button" onClick={onTransfer}>{t('Copy or transfer settings')}</button>}
       </div>
     </div>
+    {appearance}
     <nav className="settings-tabs" aria-label={t('Settings categories')}>
       <button aria-current={tab === 'model' ? 'page' : undefined} onClick={() => setTab('model')}>{t('Model API')}</button>
       <button aria-current={tab === 'prompts' ? 'page' : undefined} onClick={() => setTab('prompts')}>{t('System prompts')}</button>

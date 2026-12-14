@@ -1,6 +1,7 @@
 import { userContent } from './attachments.ts'
 import type { AttachmentPart, Message, MessagePart } from './types.ts'
 import type { ModelSettings } from './settings'
+import type { SystemPrompt } from './systemPrompts'
 
 type Text = { type: 'text'; text: string }
 type ToolCall = { type: 'toolCall'; id: string; name: string; arguments: Record<string, unknown> }
@@ -43,12 +44,23 @@ export function recordMessage(message: Assistant | ToolResult, model: ModelSetti
   return { type: 'bot', created_time: message.timestamp, parts }
 }
 
+// Keep signatures, file blocks, assistant output and tool pairs intact. One
+// label on a user turn attributes the whole answer, including tool rounds.
+// The current profile comes last and is never persisted into the transcript.
+function groupContent(content: User['content'], replyBy: string, profile?: string): User['content'] {
+  const turn = { replyBy, ...(profile && { profile }) }
+  if (typeof content === 'string') return JSON.stringify({ from: 'user', message: content, ...turn })
+  return [...content.map(block => block.type === 'text'
+    ? { ...block, text: JSON.stringify({ message: block.text }) } : block),
+    { type: 'text', text: JSON.stringify({ from: 'user', ...turn }) }]
+}
+
 // A fork can end between two tool results. Mark unanswered calls in the outgoing
 // protocol only, so resuming never executes a historic call or borrows a sibling's result.
-export function replayMessages(history: Message[], model: ModelSettings, pdfRefs?: Map<string, string>) {
+export function replayMessages(history: Message[], model: ModelSettings, pdfRefs?: Map<string, string>, speaker?: SystemPrompt) {
   const messages: (User | Assistant | ToolResult)[] = []
   const pending = new Map<string, ToolCall>()
-  for (const node of history) {
+  for (const [index, node] of history.entries()) {
     const timestamp = node.created_time
     if (node.type === 'tool') {
       for (const part of node.parts) {
@@ -66,7 +78,11 @@ export function replayMessages(history: Message[], model: ModelSettings, pdfRefs
     }
     pending.clear()
     if (node.type === 'user') {
-      messages.push({ role: 'user', content: userContent(node, model.api, pdfRefs), timestamp })
+      const raw = userContent(node, model.api, pdfRefs)
+      const current = index === history.length - 1
+      const author = current ? speaker?.name : history[index + 1]?.assistantName ?? node.recipient?.name
+      const content = speaker ? groupContent(raw, author ?? 'assistant', current ? speaker.text : undefined) : raw
+      messages.push({ role: 'user', content, timestamp })
       continue
     }
     const content: AssistantBlock[] = []

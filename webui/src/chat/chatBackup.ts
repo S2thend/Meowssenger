@@ -1,5 +1,6 @@
 import type JSZip from 'jszip'
 import { decodeAttachmentData } from './attachments.ts'
+import { addressedTo } from './answers.ts'
 import { check, decodeChat, extensions, identifier, object } from './backupFormat.ts'
 import { indexNodes, pathTo, type MessageNode } from './messageTree.ts'
 import type { BackupChat } from './storage.ts'
@@ -43,8 +44,11 @@ function asBase64(bytes: Uint8Array) {
 
 function markdown(name: string, nodes: MessageNode[], links: Map<Attachment, string>) {
   const lines = ['# ' + name.replace(/[\r\n]+/g, ' ')]
-  for (const node of nodes) {
-    const speaker = { user: 'User', bot: 'Assistant', tool: 'Tool' }[node.type]
+  const label = (value: string) => value.replace(/[\\[\]<>*_~\x60|]/g, '\\$&')
+  for (const [index, node] of nodes.entries()) {
+    const recipient = addressedTo(node, nodes[index + 1])
+    const speaker = node.type === 'user' ? 'User' + (recipient ? ' → @' + label(recipient) : '')
+      : node.type === 'bot' ? 'Assistant' + (node.assistantName ? ' · ' + label(node.assistantName) : '') : 'Tool'
     lines.push('## ' + speaker + ' · ' + new Date(node.created_time).toISOString())
     for (const part of node.parts) {
       if (part.type === 'text') lines.push(part.payload.text)

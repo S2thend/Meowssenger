@@ -1,8 +1,9 @@
 import { modelStream } from './model-stream.js'
 import { messageText } from './types.ts'
+import { modelContext } from './answers.ts'
 
 export async function suggestNext(messages, model, signal) {
-  const recent = messages.filter(message => message.type !== 'tool').slice(-12)
+  const recent = modelContext(messages).messages.filter(message => message.type !== 'tool').slice(-12)
     .map(message => ({ role: message.type === 'user' ? 'user' : 'assistant', text: messageText(message).slice(-1500) }))
     .filter(turn => turn.text.trim())
   const context = {

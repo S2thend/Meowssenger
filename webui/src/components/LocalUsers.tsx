@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { defaultId } from '../chat/accountDB'
 import { copyUserSettings, createDefaultUser, createUser, deleteUser, maxBio, maxHint, readBio, unlockUser, updateUser, type LocalUser } from '../chat/localUsers'
 import { errorMessage } from '../chat/types'
@@ -153,8 +153,8 @@ function DeleteUser({ user, activeChat, onCancel, onDeleted }: {
   </dialog>
 }
 
-export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted, activeChat, onImported, initial }: EditorProps & {
-  user: LocalUser; onSwitch: () => void; onDeleted: () => void; activeChat: boolean; onImported: () => void; initial: 'profile' | 'transfer'
+export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted, activeChat, onImported, initial, appearance }: EditorProps & {
+  appearance: ReactNode; user: LocalUser; onSwitch: () => void; onDeleted: () => void; activeChat: boolean; onImported: () => void; initial: 'profile' | 'transfer'
 }) {
   const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
@@ -167,7 +167,10 @@ export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted, activeC
   return <>
     <dialog ref={ref} className="leave-dialog user-card" aria-labelledby="user-title" onClose={onClose}
       onCancel={event => { if (ref.current?.querySelector('fieldset:disabled')) event.preventDefault() }}>
-      <h2 id="user-title">{t(titles[page])}</h2>
+      <header className="profile-heading">
+        <h2 id="user-title">{t(titles[page])}</h2>
+        {page === 'profile' && <button className="icon-button" aria-label={t('Close')} onClick={() => ref.current?.close()}><Icon name="close" /></button>}
+      </header>
       {page === 'transfer' ? <SettingsTransfer user={user} onClose={onClose} onCopyUser={() => setPage('copy')} onImported={onImported} />
         : page === 'copy' ? <UserEditor onSave={onSave} onClose={() => setPage('transfer')}
           copy={{ source: user, complete: name => { setCreated(name); setPage('created') } }} />
@@ -179,6 +182,7 @@ export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted, activeC
         : page === 'edit' ? <UserEditor user={user} onSave={onSave} onClose={() => setPage('profile')} /> : <>
         <div className="user-identity"><UserAvatar src={user.avatar} size={44} /><strong>{user.name || t('Default user')}</strong>
           <small>{user.protected ? t('Password protected') : t('No password')}</small></div>
+        {appearance}
         {readBio() && <p className="profile-bio">{readBio()}</p>}
         <p>{t('Each local user has separate chats, projects, API keys and settings on this device.')}</p>
         {!user.protected && <p>{t('Anyone using this browser or app can open this user’s chats and settings, including API keys.')}</p>}
@@ -187,7 +191,6 @@ export function UserDialog({ user, onSave, onClose, onSwitch, onDeleted, activeC
           <button className="config-button" onClick={() => setPage('transfer')}>{t('Copy or transfer settings')}</button>
           <button className="config-button" onClick={onSwitch}>{t('Switch or create user')}</button>
           <button className="config-button user-delete" onClick={() => setDeleting(true)}>{t('Delete user and all records')}</button>
-          <button className="config-button" onClick={onClose}>{t('Close')}</button>
         </div>
       </>}
     </dialog>

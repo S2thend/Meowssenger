@@ -1,0 +1,106 @@
+/* Modal surfaces share one sticky header and a single scroll container. */
+.sheet {
+  --inset: 24px;
+  margin: auto; width: min(520px, calc(100% - 28px)); max-width: none; max-height: min(90dvh, 920px);
+  padding: 0; border: 1px solid var(--line); border-radius: 22px; background: var(--paper);
+  color: var(--ink); font-size: 14px; box-shadow: 0 22px 74px #11190e30; overscroll-behavior: contain;
+}
+.sheet::backdrop { background: #11191169; backdrop-filter: blur(4px); }
+.sheet-heading {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px;
+  justify-content: space-between; padding: 14px var(--inset); background: var(--paper); border-bottom: 1px solid var(--line);
+}
+.sheet-heading h2 { min-width: 0; font-size: 20px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-heading .icon-button { background: var(--rail); border-radius: 100%; margin-right: -4px; }
+.sheet-heading .icon-button:hover { background: var(--hover); }
+.sheet-body { padding: 18px var(--inset) var(--inset); }
+.sheet p { overflow-wrap: anywhere; }
+.sheet button:disabled { opacity: .6; }
+.segmented { display: flex; gap: 3px; padding: 4px; border-radius: 12px; background: var(--rail); }
+.segmented button { flex: 1; padding: 7px 12px; font-weight: 550; font-size: 13px; border-radius: 9px; color: var(--sub); }
+.segmented button[aria-pressed=true] { color: var(--accent); background: var(--paper); box-shadow: 0 1px 3px #26361c18; }
+.action-note, .isolate p, .example-note, .model-save > p { color: var(--sub); font-size: 13px; line-height: 1.55; }
+.question-quote {
+  margin: 16px 0; border-left: 3px solid var(--line); padding: 3px 14px; color: var(--sub); line-height: 1.6;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.cat-options { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.cat-options button, .letter-cats button {
+  display: flex; gap: 10px; align-items: center; text-align: start; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line);
+}
+.cat-options button:hover, .letter-cats button:hover { border-color: var(--accent); }
+.cat-options button[aria-pressed=true], .letter-cats button[aria-pressed=true] { background: var(--tint); color: var(--accent); border-color: var(--accent); }
+.cat-options button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cat-options small, .letter-cats small { display: block; font-size: 12px; color: var(--sub); }
+.isolate { margin: 16px 0; }
+.isolate label { display: flex; gap: 9px; align-items: center; cursor: pointer; font-weight: 550; }
+.isolate input { accent-color: var(--accent); width: 17px; height: 17px; }
+.isolate p { padding-left: 26px; margin-top: 4px; }
+.ask-cat .action-note { margin: 16px 0 10px; }
+.ask-cat .primary { width: 100%; overflow-wrap: anywhere; }
+.sheet.compare-sheet { width: min(1100px, calc(100% - 30px)); background: var(--canvas); }
+.compare-sheet .question-quote:first-child { margin-top: 0; }
+.compare-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 296px), 1fr)); align-items: stretch; }
+.compare-answer, .letter-version { display: flex; flex-direction: column; min-width: 0; gap: 14px; }
+.compare-answer { background: var(--paper); border-radius: 14px; border: 1px solid var(--line); padding: 16px; }
+.compare-answer h3, .letter-version > h3 { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.compare-grid h3 small { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; }
+.compare-answer .message-body { margin-top: 0; }
+.compare-grid .config-button, .preview-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.compare-grid .config-button { margin-top: auto; color: var(--accent); }
+.isolation-badge { display: flex; gap: 6px; color: var(--accent); font-size: 12px; align-items: center; }
+
+/* Model connection and settings */
+.setup-sheet { width: min(570px, calc(100% - 28px)); }
+.setup-sheet .model-form { padding-inline: var(--inset); }
+.setup-sheet .settings-card, .config-disclosure .settings-card { padding: 0; margin: 18px 0 0; border: none; border-radius: 0; }
+.setup-sheet .settings-card > p { margin-bottom: 12px; }
+.model-form fieldset, .model-form .settings-card, .config-disclosure { min-width: 0; }
+.model-form .config-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.model-form .config-fields p { font-size: 12px; }
+.model-form .config-fields p + p { margin-top: -7px; }
+.model-form :is(input, select) { min-height: 38px; text-overflow: ellipsis; }
+.model-form input[type=checkbox] { min-height: auto; }
+.config-disclosure > summary { cursor: pointer; color: var(--accent); font-weight: 550; font-size: 14px; padding-block: 4px; overflow-wrap: anywhere; }
+.config-disclosure > summary span { font-weight: 400; color: var(--muted); font-size: 12px; margin-inline-start: 8px; }
+.config-disclosure > .config-fields { margin-top: 12px; }
+.config-disclosure .settings-card h2 { font-size: 15px; margin-bottom: 8px; }
+.model-form > fieldset > .config-disclosure { margin-top: 12px; padding-block: 14px; }
+.setup-sheet .config-disclosure.settings-card { border-top: 1px solid var(--line); }
+.setup-sheet .config-disclosure.settings-card + .config-disclosure { margin-top: 0; }
+.model-save { position: sticky; bottom: 0; background: var(--canvas); margin-top: 12px; border-top: 1px solid var(--line); padding-block: 12px 16px; }
+.settings-page:has(> div:not([hidden]) > .model-form) { padding-bottom: 0; }
+.model-form :is(input, select, summary) { scroll-margin-bottom: 124px; }
+.setup-sheet .model-save { background: var(--paper); }
+.model-save .config-message { color: var(--ink); margin: 0 0 6px; max-height: 10dvh; overflow: auto; overflow-wrap: anywhere; }
+.model-save .settings-save { margin-top: 10px; }
+.model-save .config-button { padding-block: 9px; }
+@media (max-width: 760px) {
+  .sheet { --inset: 16px; width: calc(100% - 16px); max-height: calc(100dvh - 20px); border-radius: 18px; }
+  .sheet .sheet-heading { padding-block: 10px; }
+  .sheet-heading h2 { font-size: 18px; }
+  .sheet .icon-button, .sheet button, .sheet select, .sheet label:has(input[type=checkbox]), .sheet summary,
+  .user-card button, .user-card select, .leave-actions button, .settings-page button, .settings-page summary,
+  .prompt-settings button, .prompt-dialog .config-disclosure > summary { min-height: 44px; min-width: 44px; }
+  .prompt-dialog .config-disclosure > summary { padding-block: 12px; }
+  .sheet :is(select, input:not([type=checkbox])), .model-form :is(input:not([type=checkbox]), select), .appearance select { font-size: 16px; }
+  .sheet summary, .settings-page summary { padding-block: 12px; }
+  .settings-page { padding: 22px 14px; }
+  .settings-page .settings-card { padding: 14px; }
+  .settings-page .settings-card .settings-card { padding-inline: 0; }
+  .settings-page .settings-heading h1 { font-size: 39px; }
+  .model-save .config-actions { gap: 5px; }
+  .model-save button { font-size: 13px; padding-inline: 10px; }
+  .sheet.compare-sheet { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+  .compare-grid { grid-template-columns: minmax(0, 1fr); }
+  .segmented button { padding-inline: 6px; }
+}
+@media (max-width: 400px) {
+  .prompt-dialog .prompt-settings header { display: grid; grid-template-columns: 1fr auto; }
+  .prompt-dialog .prompt-settings header .icon-button { grid-column: 2; grid-row: 1; }
+  .prompt-dialog .prompt-settings header .config-button { grid-column: span 2; justify-content: center; }
+}
+@media (max-height: 540px) {
+  .model-save { position: static; }
+  .sheet .sheet-heading { padding-block: 6px; }
+}

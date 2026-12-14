@@ -41,6 +41,24 @@ export function loadHistory(id: string) {
   })
 }
 
+// Change only the annotation on the latest stored node. Reading a work from a
+// different branch must not change the conversation's selected continuation.
+export function setBookmark(chatId: string, nodeId: string, value: boolean) {
+  return withLibrary(['chats'], 'readwrite', ({ store, tx }) => {
+    const chats = store('chats')
+    chats.get<StoredChat>(chatId, chat => {
+      if (!chat) return tx.abort()
+      const tree = readTree(chat)
+      const node = tree.nodes.find(item => item.id === nodeId)
+      if (!node || node.type === 'user') return tx.abort()
+      if (value) node.bookmarked = true
+      else delete node.bookmarked
+      chats.put({ id: chat.id, uid: chat.uid, name: chat.name, projectId: chat.projectId,
+        pdfIds: chat.pdfIds ?? pdfAttachmentIds(tree.nodes), tree })
+    })
+  })
+}
+
 // Merge the new or streaming node and the selected edge atomically. Two tabs can
 // fork the same conversation without replacing each other's descendants.
 export function saveBranch(id: string, leafId: string, edge: MessageNode, writeNode: boolean, signal?: AbortSignal, allowCreate = true, projectId?: string) {

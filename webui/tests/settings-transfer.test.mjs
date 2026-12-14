@@ -20,7 +20,8 @@ async function source(t) {
       tts: { endpoint: 'https://voice.example/speech?auth=voice-token', apiKey: 'speech-secret' }, autoRead: true },
   }
   await saveSetting('model', config, null)
-  await saveSetting('prompts', { activeId: 'cat', entries: [{ id: 'cat', name: '芝麻', text: 'A private prompt.' }] }, null)
+  await saveSetting('prompts', { activeId: 'cat', additionalInstructions: 'private shared preferences',
+    entries: [{ id: 'cat', name: '芝麻', text: 'A private prompt.' }] }, null)
   await saveSetting('asr', { endpoint: 'https://asr.example/v1', apiKey: 'transcribe-secret', model: 'test' }, null)
   await saveSetting('tools', { history: { enabled: false }, amap: { apiKey: 'map-secret', enabled: true },
     world: { apiKey: 'world-secret', motisUrl: 'https://travel.example', enabled: true } }, null)
@@ -94,6 +95,7 @@ test('clipboard transfer keeps secrets encrypted, previews origins only, and pre
   assert.deepEqual(preview.endpoints.sort(), ['https://api.openai.com', 'https://asr.example', 'https://tools.example', 'https://travel.example', 'https://voice.example'])
   assert.doesNotMatch(JSON.stringify(preview), /secret|private|voice-token/)
   await preview.apply()
+  assert.equal(readPrompts().additionalInstructions, 'private shared preferences')
   assert.equal(readPreference('meow-model-port'), null)
   assert.deepEqual(settings(), original)
   assert.equal((await previewSettings(text, code)).changed, false)

@@ -29,6 +29,15 @@ export type MessagePart =
 export interface Message {
   type: 'user' | 'bot' | 'tool'
   assistantName?: string
+  /** Local metadata, never added to the provider's messages. */
+  assistantId?: string
+  /** The intended recipient survives a failed request. Once a reply exists
+   * its own byline wins, since one question can have several answers. */
+  recipient?: { id: string; name: string }
+  /** Local turn mode. Anonymous legacy messages use single-cat mode. */
+  group?: true
+  questionOnly?: true
+  bookmarked?: true
   parts: MessagePart[]
   created_time: number
   edited?: boolean

@@ -1,0 +1,45 @@
+.letter-sheet { width: min(570px, calc(100% - 20px)); }
+.example-note, .letter-tools, .letter-tools button, .letter-cats, .letter-actions, .letter-actions button { display: flex; align-items: center; gap: 8px; }
+.example-note { flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.example-note strong { color: var(--rust); background: color-mix(in srgb, var(--rust) 9%, transparent); border-radius: 6px; padding: 3px 8px; }
+.letter-tools { justify-content: space-between; margin: 0 0 12px; }
+.letter-tools button { color: var(--accent); font-size: 13px; font-weight: 600; min-height: 32px; }
+.letter-tools button:hover { text-decoration: underline; }
+.letter-cats { margin-bottom: 16px; align-items: stretch; }
+.letter-cats button { flex: 1; min-width: 0; font-weight: 600; padding: 9px; }
+.letter-cats small { font-weight: 400; font-size: 11px; }
+.letter-paper {
+  position: relative; padding: 23px 26px 18px; border: 1px solid #e6d8bc; border-radius: 14px;
+  background: #fff9e9; color: #3b3c2c; box-shadow: 0 7px 16px -10px #44351e29; overflow: hidden;
+  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+}
+.letter-paper::after {
+  content: ""; display: block; height: 6px; position: absolute; inset: auto 0 0;
+  background: repeating-linear-gradient(-50deg, #b3643e 0 11px, #fff5df 11px 22px, #5a7152 22px 33px, #fff5df 33px 44px);
+}
+.letter-paper header { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #925435; letter-spacing: .06em; }
+.letter-paper h3 { font-weight: 550; font-size: clamp(21px, 3.5vw, 29px); line-height: 1.35; color: #365235; margin: 18px 0 10px; }
+.letter-paper p { line-height: 1.75; font-size: 16px; }
+.letter-paper footer { display: flex; align-items: flex-end; justify-content: space-between; padding-top: 8px; }
+.letter-paper footer span { border-top: 1px solid #d7c6a1; padding: 10px 8px 5px 0; min-width: 44%; line-height: 1.6; font-size: 14px; color: #6a5534; }
+.letter-paper img { width: min(40%, 142px); height: auto; mix-blend-mode: multiply; }
+.letter-actions { margin-top: 16px; flex-wrap: wrap; }
+.letter-actions button { color: var(--sub); font-size: 13px; padding: 9px 11px; border-radius: 8px; justify-content: center; }
+.letter-actions button:not(.primary) { border: 1px solid var(--line); }
+.letter-actions button:not(.primary):hover { background: var(--tint); }
+.letter-actions button.primary { color: var(--on-accent); margin-left: auto; }
+.letter-sheet .action-note { margin-top: 8px; font-size: 12px; }
+.letter-version .letter-paper { flex: 1; display: flex; flex-direction: column; padding-inline: 17px; }
+.letter-version .letter-paper h3 { font-size: 22px; }
+.letter-version .letter-paper footer { margin-top: auto; }
+@media (max-width: 540px) {
+  .letter-cats { gap: 6px; }
+  .letter-cats button { text-align: center; justify-content: center; flex-wrap: wrap; padding: 6px; gap: 3px; }
+  .letter-cats small { display: none; }
+  .letter-paper { padding: 16px 16px 14px; }
+  .letter-paper h3 { margin: 13px 0 7px; }
+  .letter-actions { gap: 6px; }
+  .letter-actions button { padding-inline: 8px; font-size: 12px; flex: 1 0 auto; }
+  .letter-sheet .letter-tools { margin-bottom: 6px; }
+  .letter-sheet .question-quote { margin-block: 8px; }
+}

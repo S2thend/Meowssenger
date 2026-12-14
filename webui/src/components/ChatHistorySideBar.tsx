@@ -9,7 +9,9 @@ interface Props {
   user?: LocalUser
   onUser: () => void
   onSwitch: () => void
-  mcpStatus: string
+  mcpStatus?: string
+  onMcp: () => void
+  onWorks: () => void
   history: HistoryItem[]
   projects: Project[]
   project?: Project
@@ -30,7 +32,7 @@ interface Props {
   onCollapse: () => void
 }
 
-export default function ChatHistorySideBar({ user, onUser, onSwitch, projects, project, onProject, onEditProject, onSearch, onMove, mcpStatus, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onManage, onSettings, onCollapse }: Props) {
+export default function ChatHistorySideBar({ user, onUser, onSwitch, projects, project, onProject, onEditProject, onSearch, onMove, mcpStatus, onMcp, onWorks, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onManage, onSettings, onCollapse }: Props) {
   const { t } = useI18n()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const groups = new Map<string | undefined, HistoryItem[]>()
@@ -62,9 +64,10 @@ export default function ChatHistorySideBar({ user, onUser, onSwitch, projects, p
         <button className="icon-button sidebar-collapse" onClick={onCollapse} title={t('Hide sidebar')} aria-label={t('Hide sidebar')}><Icon name="panel" size={16} /></button>
       </header>
       {savedChatsAvailable && <button className="new-chat" onClick={onNew}><Icon name="new" />{temporary ? t('Back to saved chats') : t('New chat')}</button>}
-      {savedChatsAvailable && !temporary && <button className="temporary-link" onClick={onTemporary}>{t('Temporary chat')}</button>}
+      {savedChatsAvailable && !temporary && <button className="temporary-link" onClick={onTemporary}><Icon name="lock" size={16} />{t('Temporary chat')}</button>}
       {savedChatsAvailable && !temporary && <section className="history-section" aria-label={t('Chat history')}>
         <button className="settings-link search-link" onClick={onSearch}><Icon name="search" size={16} />{t('Search chats')}</button>
+        <button className="settings-link works-link" onClick={onWorks}><Icon name="collection" size={17} />{t('My works')}</button>
         <div className="history-heading">
           <h2>{t('Projects')}</h2>
           <button onClick={() => onEditProject()}><Icon name="new" size={15} />{t('New project')}</button>
@@ -104,9 +107,9 @@ export default function ChatHistorySideBar({ user, onUser, onSwitch, projects, p
             aria-label={user.protected ? t('Lock and switch user') : t('Switch or create user')}><Icon name={user.protected ? 'lock' : 'right'} /></button>
         </div>}
         <button className={'settings-link' + (settings ? ' selected' : '')} onClick={onSettings}><Icon name="settings" />{t('Settings')}</button>
-        <div className="connection"><span className="connection-icon"><Icon name="plug" size={17} /></span>
-          <div><strong>{t('MCP connection')}</strong><span><i />{mcpStatus}</span></div>
-        </div>
+        {mcpStatus && <button className="connection" onClick={onMcp}><Icon name="plug" size={17} />
+          <strong>{t('MCP connection')}</strong><span>{mcpStatus}</span>
+        </button>}
       </footer>
     </aside>
   )

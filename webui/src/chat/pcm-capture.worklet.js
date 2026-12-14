@@ -29,12 +29,15 @@ class PcmCapture extends AudioWorkletProcessor {
     this.used = 0
   }
 
-  process(inputs) {
+  process(inputs, outputs) {
     if (this.stopped) return false
     const channel = inputs[0]?.[0]
     const output = inputs[1]?.[0]
-    if (channel || output) {
-      for (let i = 0; i < (channel ?? output).length; i++) {
+    // Some engines omit the input channels during digital silence. Count
+    // those quanta too, or a call can wait forever for the pause after speech.
+    const samples = (channel ?? output)?.length ?? (this.reference && outputs?.[0]?.[0]?.length)
+    if (samples) {
+      for (let i = 0; i < samples; i++) {
         let weight = 1
         while (weight > 0) {
           const take = Math.min(weight, this.remaining)
