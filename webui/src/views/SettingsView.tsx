@@ -7,6 +7,7 @@ import McpSettingsForm from './McpSettingsForm'
 import PluginSettingsForm from './PluginSettingsForm'
 import SystemPromptForm from '../components/SystemPromptForm'
 import Icon from '../components/Icon'
+import { AssistanceToggle } from '../components/SettingsAssistance'
 import { plugins } from '../plugins'
 
 const categories = {
@@ -19,7 +20,8 @@ const categories = {
 type Category = keyof typeof categories
 export type SettingsTab = Category | 'mcp'
 
-export default function SettingsView({ mcp, model, tools, onTransfer, onManageUser, onManageChats, onTemporary, tab, setTab, appearance }: {
+export default function SettingsView({ mcp, model, tools, onTransfer, onManageUser, onManageChats, onTemporary, tab, setTab, appearance, assistance }: {
+  assistance: boolean
   tab: SettingsTab; setTab: (tab: SettingsTab) => void; appearance: ReactNode
   onTransfer?: () => void; onManageUser?: () => void; onManageChats?: () => void; onTemporary?: () => void
   tools: Setting<'tools'>; model: Setting<'model'>; mcp: ReturnType<typeof useMcpStatus>
@@ -61,6 +63,7 @@ export default function SettingsView({ mcp, model, tools, onTransfer, onManageUs
       <div className="settings-content">
         <h1>{t(categories[category][1])}</h1>
         <div hidden={category !== 'prompts'}>
+          <section className="settings-card"><AssistanceToggle enabled={assistance} /></section>
           {status(prompts)}
           {prompts.record && <SystemPromptForm setting={prompts} />}
           {status(tools)}

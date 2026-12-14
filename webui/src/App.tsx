@@ -125,13 +125,32 @@ export default function App({ user, onUserChanged, onSwitch }: {
   function editProject(project?: Project) { closeDrawer(); setEditing({ project }) }
   function search(within?: string) { closeDrawer(); setSearching({ within }) }
   function openProject(projectId: string) { requestChat({ mode: 'saved', projectId }) }
+  function openSettings(target: SettingsTab) {
+    closeDrawer()
+    chat.clearInteraction()
+    setPanel(undefined)
+    setTab(target)
+    setSettings(true)
+  }
+
+  const libraryDialog = <Suspense fallback={<p role="status">{t('Loading artifact…')}</p>}>
+    {library === 'demo' && <LetterDemo temporary={chat.temporary} onClose={() => setLibrary(undefined)} />}
+    {library === 'works' && <WorksLibrary chat={chat} onClose={() => setLibrary(undefined)}
+      onSource={(id, nodeId) => { setLibrary(undefined); requestChat({ mode: 'saved', id, nodeId }) }} />}
+  </Suspense>
+  if (firstRun) return <div className="workspace-shell">
+    {libraryDialog}
+    {chat.availability !== 'checking' && <FirstConnection model={model} onSkip={() => setEntry('workspace')}
+      onDemo={() => setLibrary('demo')} onConnected={() => setEntry('connected')} />}
+  </div>
+
   const sidebar = {
     user, onUser: () => { closeDrawer(); setManagingUser('profile') },
     onSwitch: () => { setManagingUser(undefined); closeDrawer(); requestChat({ mode: 'users' }) },
     project: chat.project, projects: chat.projects, onProject: openProject, onEditProject: editProject,
     onSearch: () => search(chat.project?.id), onMove: (item: HistoryItem) => { closeDrawer(); setMoving(item) },
     mcpStatus: !mcp.loading && (mcp.error || mcp.servers.some(server => server.error)) ? mcp.label : undefined,
-    onMcp: () => { closeDrawer(); setPanel(undefined); setTab('mcp'); setSettings(true) },
+    onMcp: () => openSettings('mcp'),
     onWorks: () => { closeDrawer(); setLibrary('works') },
     history: chat.history, current: chat.id, settings,
     savedChatsAvailable: chat.availability === 'available', temporary: chat.temporary,
@@ -140,7 +159,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
     onSelect: (id: string) => requestChat({ mode: 'saved', id }),
     onRemove: setChatToDelete,
     onManage: () => { closeDrawer(); setManaging(true) },
-    onSettings: () => { setPanel(undefined); setSettings(true); closeDrawer() },
+    onSettings: () => openSettings(tab),
   }
   const title = settings ? t('Settings') : chat.temporary ? t('Temporary chat') : chat.history.find(item => item.id === chat.id)?.name || t('New chat')
 
@@ -151,14 +170,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
 
   return (
     <div className="workspace-shell">
-      <Suspense fallback={<p role="status">{t('Loading artifact…')}</p>}>
-        {library === 'demo' && <LetterDemo temporary={chat.temporary} onClose={() => setLibrary(undefined)} />}
-        {library === 'works' && <WorksLibrary chat={chat} onClose={() => setLibrary(undefined)}
-          onSource={(id, nodeId) => { setLibrary(undefined); requestChat({ mode: 'saved', id, nodeId }) }} />}
-      </Suspense>
-      {firstRun ? chat.availability === 'checking' ? null :
-        <FirstConnection model={model} onSkip={() => setEntry('workspace')}
-          onDemo={() => setLibrary('demo')} onConnected={() => setEntry('connected')} /> : <>
+      {libraryDialog}
       {collapsed ? <CompactSidebar {...sidebar} onExpand={() => setCollapsed(false)} /> :
         <div className="desktop-sidebar"><ChatHistorySideBar {...sidebar} onCollapse={() => setCollapsed(true)} /></div>}
       <dialog ref={drawer} className="mobile-drawer" aria-label={t('Workspace navigation')} onClose={() => setDrawerOpen(false)}
@@ -198,7 +210,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
         </div>
       </dialog>
       {managingUser && user && <UserDialog appearance={appearance} user={user} initial={managingUser}
-        onImported={() => setSettingsRevision(revision => revision + 1)}
+        onImported={() => { chat.clearInteraction(); setSettingsRevision(revision => revision + 1) }}
         activeChat={chat.busy || chat.needsExport} onDeleted={() => { chat.stop(); onSwitch() }} onSwitch={sidebar.onSwitch} onClose={() => setManagingUser(undefined)}
         onSave={next => { setManagingUser(undefined); onUserChanged(next) }} />}
       {editing && <ProjectEditor chat={chat} project={editing.project} onClose={() => setEditing(undefined)} onCreate={openProject} />}
@@ -220,15 +232,14 @@ export default function App({ user, onUserChanged, onSwitch }: {
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
           <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
-        {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={appearance} tools={tools} mcp={mcp} model={model}
+        {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={appearance} tools={tools} mcp={mcp} model={model} assistance={chat.assistance}
           onManageChats={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onManage : undefined}
           onTemporary={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onTemporary : undefined}
           onManageUser={user ? sidebar.onUser : undefined}
           onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView onDemo={() => setLibrary('demo')} avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
-          panel={panel} setPanel={setPanel} connected={entry === 'connected'} suggestion={suggestion}
+          panel={panel} setPanel={setPanel} onSettings={openSettings} connected={entry === 'connected'} suggestion={suggestion}
           key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
-      </>}
     </div>
   )
 }

@@ -5,7 +5,9 @@ import { copyUserSettings, listUsers, lockUser, readPreference, unlockUser, writ
 import { allowSettingsAssistance, assistanceKey, checkSettingsGrant, settingsGrant } from '../src/chat/settingsAccess.ts'
 import { settingsRequest, safeToolArguments } from '../src/chat/settingsRequests.ts'
 import { settingsTools, takeSettingsRequest } from '../src/chat/settingsTools.ts'
-import { readModel, saveSetting } from '../src/chat/settings.ts'
+import { readModel, saveSetting, speechPreferences, validateModel } from '../src/chat/settings.ts'
+import { canReuseKey, assistedConnection, voiceDraft } from '../src/chat/settingsDrafts.ts'
+import { providers } from '../src/chat/providers.ts'
 import { runAgent } from '../src/chat/browser-agent.js'
 import { newNode } from '../src/chat/messageTree.ts'
 import { replayMessages } from '../src/chat/transcript.ts'
@@ -13,6 +15,40 @@ import { replayMessages } from '../src/chat/transcript.ts'
 const signal = new AbortController().signal
 const proposal = { section: 'voice', suggestions: { enabled: true, voice: 'stella' } }
 const model = { api: 'openai-completions', id: 'test', baseUrl: 'https://model.example/v1', apiKey: 'SECRET_TOKEN' }
+
+test('assisted provider changes cannot reuse another service’s key or accept a custom destination', () => {
+  const provider = 'openai-official'
+  const preset = providers[provider]
+  const lookalike = { ...model, baseUrl: preset.baseUrl }
+  assert.equal(canReuseKey(lookalike, provider), false)
+  assert.equal(assistedConnection(lookalike, provider, preset.model, '').apiKey, '')
+  const current = { ...lookalike, provider }
+  assert.equal(assistedConnection(current, provider, 'new', '').apiKey, 'SECRET_TOKEN')
+  assert.equal(assistedConnection(current, provider, 'test', ' NEW_KEY ').apiKey, 'NEW_KEY')
+  const switched = assistedConnection(current, 'deepseek-official', 'test', '')
+  assert.equal(switched.apiKey, '')
+  assert.throws(() => validateModel(switched), /API key/)
+  assert.throws(() => assistedConnection(model, 'https://not-a-preset.invalid', 'test', 'NEW_KEY'), /Unsupported provider/)
+  assert.equal(model.apiKey, 'SECRET_TOKEN')
+})
+
+test('voice proposals use supported voices, preserve separate services and do not mutate the stored values', () => {
+  const current = speechPreferences(undefined)
+  const voice = voiceDraft(current, 'deepseek-official', { enabled: true, autoRead: true, voice: 'tide' })
+  assert.equal(voice.voice, 'tide')
+  assert.equal(voice.output, 'shared')
+  assert.equal(voice.input, 'shared')
+  assert.equal(voice.autoRead, true)
+  assert.equal(current.input, 'off')
+  const justVoice = voiceDraft(current, 'deepseek-official', { voice: 'tide' })
+  assert.equal(justVoice.output, 'shared')
+  assert.equal(justVoice.input, 'off')
+  assert.equal(voiceDraft(current, 'deepseek-official', { voice: 'tide', output: false }).output, 'off')
+  assert.equal(voiceDraft(voice, 'deepseek-official', { output: false }).autoRead, false)
+  assert.equal(voiceDraft(current, 'openrouter', { enabled: true, voice: 'tide' }).sharedVoice, 'eve')
+  assert.equal(voiceDraft({ ...current, input: 'separate' }, 'openai-official', { enabled: true }), undefined)
+  assert.equal(voiceDraft({ ...current, output: 'separate' }, 'deepseek-official', { enabled: true }), undefined)
+})
 
 test('approval is off by default, scoped to one account and not copied with its credentials', async t => {
   await localFixture(t)

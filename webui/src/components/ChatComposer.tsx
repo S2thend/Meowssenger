@@ -17,6 +17,7 @@ import SpeakerPicker from './SpeakerPicker'
 const WorksLibrary = lazy(() => import('./WorksLibrary'))
 
 interface Props {
+  onAssist: () => void
   onVoiceSetup: () => void
   suggestion?: string
   chat: ReturnType<typeof useChat>
@@ -32,7 +33,7 @@ interface Props {
   onSend: (accepted: () => void) => void
 }
 
-export default function ChatComposer({ chat, modelId, configured, onModel, onVoiceSetup, settings, voiceRevision, callButton, suggestion, draft, onChange, onSend, textarea }: Props) {
+export default function ChatComposer({ chat, modelId, configured, onModel, onVoiceSetup, onAssist, settings, voiceRevision, callButton, suggestion, draft, onChange, onSend, textarea }: Props) {
   const { id, busy, loading, temporary, prompts, drafts, persona, uploadProgress: progress } = chat
   const { text: value, files, reading } = draft
   const assistantName = persona.name
@@ -86,6 +87,9 @@ export default function ChatComposer({ chat, modelId, configured, onModel, onVoi
         <button onClick={() => { setAdding(undefined); if (settings?.endpoint) setVoice(true); else onVoiceSetup() }}>
           <Icon name="microphone" />{settings?.endpoint ? t('Voice input') : t('Set up voice')}
         </button>
+        {!temporary && configured && <button onClick={() => { setAdding(undefined); onAssist() }}>
+          <Icon name="settings" />{t('AI settings help')}
+        </button>}
       </div>
     </Modal>}
     {adding === 'work' && <Suspense fallback={<p role="status">{t('Reading works…')}</p>}>

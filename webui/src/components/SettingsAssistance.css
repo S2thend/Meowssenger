@@ -1,0 +1,44 @@
+.assistance-toggle label, .assist-examples button { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.assistance-toggle label { font-size: 16px; color: var(--ink); font-weight: 600; cursor: pointer; }
+.assistance-toggle input[role=switch] { cursor: pointer; appearance: none; background: var(--muted); padding: 3px; border-radius: 20px; width: 40px; height: 24px; flex: none; }
+.assistance-toggle input[role=switch]::before { content: ""; display: block; width: 18px; height: 18px; background: var(--on-accent); border-radius: 50%; }
+.assistance-toggle input[role=switch]:checked { background: var(--accent); }
+.assistance-toggle input[role=switch]:checked::before { transform: translateX(16px); }
+.assistance-toggle p, .assist-examples p { color: var(--sub); margin-top: 8px; font-size: 13px; line-height: 1.6; }
+.assist-examples { margin-top: 18px; }
+.assist-examples button { width: 100%; text-align: left; min-height: 44px; margin-top: 7px; padding: 8px 12px; background: var(--tint); color: var(--accent); border-radius: 12px; }
+.assist-examples button:hover { background: var(--hover); }
+.assist-guide .action-note { margin: 18px 0 10px; }
+.assist-hint { display: flex; gap: 6px; align-items: center; margin-top: 10px; color: var(--accent); font-size: 13px; min-height: 36px; text-align: start; }
+.assist-hint:hover { text-decoration: underline; text-underline-offset: 3px; }
+.settings-interaction { max-width: 470px; margin: 12px 0 20px 41px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); padding: 18px 20px; }
+.settings-interaction > header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.settings-interaction > header > span { flex: none; width: 38px; height: 38px; display: grid; place-items: center; color: var(--accent); background: var(--tint); border-radius: 12px; }
+.settings-interaction > header > button { margin-left: auto; }
+.settings-interaction h3 { font-size: 17px; font-weight: 600; }
+.settings-interaction small { font-size: 12px; color: var(--sub); }
+.settings-interaction p, .confirm-settings p { font-size: 13px; color: var(--sub); line-height: 1.55; overflow-wrap: anywhere; }
+.settings-interaction > p + .config-actions { margin-top: 14px; }
+.confirm-settings .config-fields { grid-template-columns: minmax(0, 1fr); font-size: 14px; gap: 10px; }
+.confirm-settings .voice-option { min-height: 30px; }
+.confirm-settings .config-fields.voice-pair { grid-template-columns: 1fr 1fr; background: var(--canvas); border-radius: 11px; padding: 3px 10px; }
+.confirm-settings .config-fields > .voice-choice { display: flex; align-items: center; gap: 16px; }
+.confirm-settings .voice-choice select { width: auto; flex: 1; }
+.confirm-settings textarea { font-family: inherit; line-height: 1.5; }
+.confirm-settings .config-actions { margin-top: 4px; }
+.confirm-settings .config-button { min-height: 40px; }
+.confirm-settings .connection-destination { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.confirm-settings .connection-destination svg { flex: none; }
+.assistance-toggle [role=alert], .confirm-settings [role=alert] { color: var(--alert); }
+@media (max-width: 760px) {
+  .assist-hint, .assistance-toggle label { min-height: 44px; }
+  .settings-interaction { margin: 12px 0; padding: 14px; }
+  .confirm-settings :is(select, input:not([type=checkbox]), textarea) { font-size: 16px; }
+  .confirm-settings :is(.voice-option, button, summary) { min-height: 44px; }
+  .confirm-settings summary { padding-block: 10px; }
+  .confirm-settings .config-fields { gap: 6px; }
+}
+@media (forced-colors: active) {
+  .assistance-toggle input[role=switch] { appearance: auto; }
+  .assistance-toggle input[role=switch]::before { display: none; }
+}

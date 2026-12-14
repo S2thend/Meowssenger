@@ -14,6 +14,8 @@ import MapCredit from '../components/MapCredit'
 import ChatComposer from '../components/ChatComposer'
 import VoiceCall from '../components/VoiceCall'
 import ChatWelcome, { PromptSuggestions } from '../components/ChatWelcome'
+import { AssistanceGuide } from '../components/SettingsAssistance'
+import type { SettingsTab } from './SettingsView'
 
 import { transcriptRows } from '../chat/transcriptRows'
 import type { MessageNode } from '../chat/messageTree'
@@ -23,6 +25,7 @@ const ArtifactPanel = lazy(() => import('../components/ArtifactPanel'))
 const PlaceResults = lazy(() => import('../components/PlaceResults'))
 const MessageBubble = lazy(() => import('../components/MessageBubble'))
 const AnswerActions = lazy(() => import('../components/AnswerActions'))
+const SettingsCard = lazy(() => import('../components/SettingsCard'))
 
 function ToolActivity({ label, errorLabel, children }: {
   label: string; errorLabel: string; children: ReactNode
@@ -36,6 +39,7 @@ function ToolActivity({ label, errorLabel, children }: {
 
 interface Props {
   connected: boolean
+  onSettings: (tab: SettingsTab) => void
   panel?: ModelPanel
   setPanel: (panel?: ModelPanel) => void
   avatar?: string
@@ -49,7 +53,7 @@ interface Props {
   onDemo: () => void
 }
 
-export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat, onDemo, connected, panel, setPanel }: Props) {
+export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat, onDemo, connected, panel, setPanel, onSettings }: Props) {
   const { t, feedback, locale } = useI18n()
   const project = chat.project
   const { drafts, id } = chat
@@ -58,6 +62,7 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
     drafts.change(id, { text: typeof value === 'function' ? value(drafts.get(id).text) : value })
   }
   const [notice, setNotice] = useState('')
+  const [guide, setGuide] = useState(false)
   const configured = modelConfigured(model.record?.value)
   function openModel() { setPanel(configured ? 'switch' : 'connect') }
   function compose(prompt?: string) {
@@ -132,7 +137,7 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
       onMention={message.type === 'bot' && message.assistantId && availableCats.has(message.assistantId)
         ? catId => { chat.pickCat(catId, chat.pending?.fresh); compose() } : undefined}
       onBookmark={canBookmark ? save => chat.bookmark(id, message.id, save) : undefined}
-      latest={message.id === chat.messages.at(-1)?.id}
+      latest={!chat.interaction && message.id === chat.messages.at(-1)?.id}
       answerActions={turn ? onDone => <AnswerActions chat={chat} turn={turn} onCompose={compose} onConnect={connection} onDone={onDone} /> : undefined}
       artifacts={artifacts} onArtifact={selectArtifact} onEdit={chat.edit} onSwitch={chat.switchBranch}
       onFork={node => {
@@ -163,8 +168,16 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
             {rows.map(row => {
               if (row.kind === 'message') return bubble(row.message, row.compact)
               const count = Math.max(row.calls, row.results)
+              const settingsOnly = !row.errors && row.entries.every(({ message }) => message.parts.every(part =>
+                (part.type !== 'tool_call' && part.type !== 'tool_output') ||
+                ['request_settings', 'get_settings_status'].includes(part.payload.tool_name)))
+              const request = settingsOnly && row.entries.find(({ message }) => message.parts.some(part =>
+                part.type === 'tool_output' && part.payload.tool_name === 'request_settings'))
+              if (request && request.message.id === chat.interaction?.nodeId) return null
+              const label = request && !chat.busy ? t('Closed settings request') : settingsOnly ? t('AI settings help')
+                : count === 1 ? t('1 tool call') : t('{count} tool calls', { count })
               return <Fragment key={'tools-' + row.id}>
-                <ToolActivity label={count === 1 ? t('1 tool call') : t('{count} tool calls', { count })}
+                <ToolActivity label={label}
                   errorLabel={row.errors ? t('{count} failed', { count: row.errors }) : ''}>
                   {row.entries.map(entry => bubble(entry.message, false, entry.showActions))}
                 </ToolActivity>
@@ -174,6 +187,12 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
                 </Suspense>)}
               </Fragment>
             })}
+            {chat.interaction && <SettingsCard key={chat.interaction.nodeId} interaction={chat.interaction} onSettings={onSettings}
+              onClose={status => {
+                chat.clearInteraction()
+                setNotice(status)
+                compose()
+              }} />}
           </Suspense>
           {chat.busy && !chat.uploadProgress && chat.messages.at(-1)?.type === 'user' && <p className="thinking" role="status">{t('Thinking…')}</p>}
           {chat.busy && chat.messages.at(-1)?.parts.some(part => part.type === 'tool_call' && part.payload.tool_name === 'generate_image') &&
@@ -197,7 +216,7 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
         {audio.error && <p role="alert" className="chat-alert">{feedback(audio.error)}</p>}
         {chat.error && <p role="alert" className="chat-alert">{feedback(chat.error)} <button onClick={openModel}>{configured ? t('Switch model') : t('Connect model')}</button></p>}
         {empty && suggestion && <p className="composer-recap"><strong>{t('Recap')}</strong> {suggestion.recap}</p>}
-        <ChatComposer chat={chat} suggestion={suggestion?.prompt} modelId={model.record?.value.id ?? ''}
+        <ChatComposer chat={chat} suggestion={suggestion?.prompt} modelId={model.record?.value.id ?? ''} onAssist={() => setGuide(true)}
           settings={asr} voiceRevision={voiceRevision} configured={configured} onModel={openModel} onVoiceSetup={() => setPanel('voice')}
           callButton={<VoiceCall key={voiceRevision} chat={chat} audio={audio} asr={configured ? asr : undefined} assistantName={assistantName}
             onSetup={() => setPanel('voice')} onSend={() => { follow.current = true; setNotice('') }}
@@ -229,7 +248,12 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
           <Icon name="history" size={16} />{t('Resume last chat')}<span>{resume.name}</span><Icon name="right" size={13} />
         </button>}
         {empty && <PromptSuggestions catId={chat.persona.id} onChoose={compose} />}
+        {empty && connected && !chat.assistance && <button className="assist-hint" onClick={() => setGuide(true)}>
+          <Icon name="settings" size={15} />{t('Want help with voice or models? Let the cats guide you.')}
+        </button>}
       </div>}
+      {guide && <AssistanceGuide enabled={chat.assistance} onClose={() => setGuide(false)}
+        onExample={empty ? text => { setGuide(false); compose(text) } : undefined} onSettings={() => onSettings('prompts')} />}
       {panel && model.record && <Modal title={panel === 'voice' ? t('Set up voice') : panel === 'connect' ? t('Connect model') : t('Switch model')}
         className="setup-sheet" onClose={() => setPanel(undefined)}>
         <ModelSettingsForm setting={model} panel={panel} onSaved={status => {
