@@ -164,7 +164,7 @@ export default function VoiceCall({ chat, audio, asr, assistantName, onSetup, on
           </div>
           {state.bargeIn && <details className="call-experiments">
             <summary>{t('Smart interruption (experimental)')}</summary>
-            <p>{t('Changes apply to this call. Save defaults in Settings → Model API.')}</p>
+            <p>{t('Changes apply to this call. Save defaults in Settings → Voice and read aloud.')}</p>
             <InterruptOptionsFields value={state} change={(key, enabled) => session.current?.setExperiment(key, enabled)} />
           </details>}
         </details>}

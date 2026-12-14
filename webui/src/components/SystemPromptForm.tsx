@@ -19,6 +19,7 @@ export default function SystemPromptForm({ setting, onClose }: { setting: Settin
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const editor = useRef<HTMLDetailsElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
   const removal = useRef<HTMLDialogElement>(null)
   const current = draft ?? active
@@ -66,13 +67,47 @@ export default function SystemPromptForm({ setting, onClose }: { setting: Settin
 
   return <section className="settings-card prompt-settings">
     <header>
-      <h2>{t('System prompts')}</h2>
+      <h2>{t('Default cat')}</h2>
       <button type="button" className="config-button" disabled={!!draft || !!shared || pending} onClick={() => {
         edit({ id: '', name: '', text: '' })
+        if (editor.current) editor.current.open = true
         nameField.current?.focus()
-      }}><Icon name="new" size={15} />{t('Add prompt')}</button>
+      }}><Icon name="new" size={15} />{t('New cat')}</button>
       {onClose && <button type="button" className="icon-button" aria-label={t('Close')} onClick={onClose}><Icon name="close" /></button>}
     </header>
+    <p>{t('Choose a default for new chats. Existing branches keep their own cat. Editing a prompt changes future replies from that cat.')}</p>
+    <div className="prompt-options" role="group" aria-label={t('Switch system prompt')}>
+      {options.map(option => <button type="button" key={option.id} aria-pressed={option.id === value.activeId}
+        title={option.name} disabled={!!draft || !!shared || pending} onClick={() => {
+          if (option.id !== value.activeId) void save({ ...value, activeId: option.id })
+        }}>
+        <CatFace id={option.id} size={29} />
+        <strong>{option.name}</strong><small>{option.trait}</small>
+      </button>)}
+    </div>
+    <details className="config-disclosure cat-editor" ref={editor} open={!!onClose}>
+      <summary>{adding ? t('New cat') : t('Edit {name}', { name: active.name })}<span>{t('System prompt')}</span></summary>
+      <form className="config-fields cat-form" onSubmit={event => { event.preventDefault(); submit() }}>
+        <label>{t('Display name')}
+          <input ref={nameField} required maxLength={maxPromptName} autoComplete="off" disabled={pending || !!shared}
+            value={current.name} onChange={event => edit({ ...current, name: event.target.value })} />
+        </label>
+        <label>{t('System prompt')}
+          <textarea rows={6} required disabled={pending || !!shared} placeholder={t('Describe how the assistant should respond.')}
+            value={current.text} onChange={event => edit({ ...current, text: event.target.value })} />
+        </label>
+        <p>{t('Single-cat mode uses the full system prompt. In groups the current cat’s profile accompanies the latest question. The app chooses the speaker.')}</p>
+        <div className="config-actions">
+          <button className="primary" type="submit" disabled={!draft || pending}>{adding ? t('Save as default') : t('Save')}</button>
+          {draft && <button type="button" className="config-button" disabled={pending} onClick={() => edit()}>{t('Cancel')}</button>}
+          {preset && changed && <button type="button" className="config-button" disabled={pending || !!shared} onClick={() => edit(preset)}>{t('Restore preset')}</button>}
+          {!draft && !preset && <button type="button" className="config-button prompt-delete" disabled={pending || !!shared}
+            onClick={() => removal.current?.showModal()}>{t('Delete prompt')}</button>}
+        </div>
+      </form>
+    </details>
+    {message && <p role="status">{feedback(message)}</p>}
+    {!shared && error && <p role="alert">{feedback(error)}</p>}
     <div className="shared-prompts">
       <details className="config-disclosure">
         <summary><Icon name="lock" size={14} />{t('Group rules')}<span>{t('Read only')}</span></summary>
@@ -102,36 +137,6 @@ export default function SystemPromptForm({ setting, onClose }: { setting: Settin
         </form>
       </details>
     </div>
-    <p>{t('Choose a default for new chats. Existing branches keep their own cat. Editing a prompt changes future replies from that cat.')}</p>
-    <div className="prompt-options" role="group" aria-label={t('Switch system prompt')}>
-      {options.map(option => <button type="button" key={option.id} aria-pressed={option.id === value.activeId}
-        title={option.name} disabled={!!draft || !!shared || pending} onClick={() => {
-          if (option.id !== value.activeId) void save({ ...value, activeId: option.id })
-        }}>
-        <CatFace id={option.id} size={29} />
-        <strong>{option.name}</strong><small>{option.trait}</small>
-      </button>)}
-    </div>
-    <form className="config-fields cat-form" onSubmit={event => { event.preventDefault(); submit() }}>
-      <label>{t('Display name')}
-        <input ref={nameField} required maxLength={maxPromptName} autoComplete="off" disabled={pending || !!shared}
-          value={current.name} onChange={event => edit({ ...current, name: event.target.value })} />
-      </label>
-      <label>{t('System prompt')}
-        <textarea rows={6} required disabled={pending || !!shared} placeholder={t('Describe how the assistant should respond.')}
-          value={current.text} onChange={event => edit({ ...current, text: event.target.value })} />
-      </label>
-      <p>{t('Single-cat mode uses the full system prompt. In groups the current cat’s profile accompanies the latest question. The app chooses the speaker.')}</p>
-      <div className="config-actions">
-        <button className="primary" type="submit" disabled={!draft || pending}>{adding ? t('Save as default') : t('Save')}</button>
-        {draft && <button type="button" className="config-button" disabled={pending} onClick={() => edit()}>{t('Cancel')}</button>}
-        {preset && changed && <button type="button" className="config-button" disabled={pending || !!shared} onClick={() => edit(preset)}>{t('Restore preset')}</button>}
-        {!draft && !preset && <button type="button" className="config-button prompt-delete" disabled={pending || !!shared}
-          onClick={() => removal.current?.showModal()}>{t('Delete prompt')}</button>}
-        {message && <p role="status">{feedback(message)}</p>}
-      </div>
-      {!shared && error && <p role="alert">{feedback(error)}</p>}
-    </form>
     <dialog key={setting.revision} ref={removal} className="leave-dialog" aria-label={t('Delete prompt')}>
       <p>{t('Delete “{name}” and switch to “{fallback}”? Previous replies will stay in your chats.', { name: active.name, fallback: options[0].name })}</p>
       <div className="leave-actions">

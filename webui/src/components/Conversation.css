@@ -169,7 +169,10 @@
 .speaker-picker .cat-options small { flex: none; }
 .manage-cats { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; margin-top: 12px; color: var(--sub); }
 .manage-cats:hover { color: var(--accent); }
-.prompt-settings .shared-prompts { margin-bottom: 16px; border-block: 1px solid var(--line); padding: 5px 0; }
+.prompt-settings .shared-prompts { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 5px; }
+.prompt-settings .cat-editor { overflow-wrap: anywhere; }
+.prompt-settings .cat-editor[open] { margin-bottom: 14px; }
+.prompt-settings > :is([role=alert], [role=status]) { margin-top: 10px; }
 .shared-prompts .config-disclosure { padding-block: 4px; }
 .shared-prompts .config-disclosure > summary svg { display: inline-block; margin: 0 5px 3px 0; }
 .shared-prompts .config-disclosure[open] { padding-bottom: 12px; }

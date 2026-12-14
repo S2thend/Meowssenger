@@ -165,9 +165,9 @@ export function validateModel(input: ModelSettings, requireOfficialKey = true): 
     return { maxRoundsPerReply, provider: input.provider, api: 'openai-completions', baseUrl: preset.baseUrl, id, apiKey,
       ...(imageGeneration && { imageGeneration }) }
   }
-  if (input.provider) throw new Error('Set the model ID and API base URL in Settings → Model API.')
+  if (input.provider) throw new Error('Set the model ID and API base URL in Settings → Models and tools.')
   if (!['openai-completions','anthropic-messages'].includes(input.api) || !input.id?.trim() || !input.baseUrl?.trim()) {
-    throw new Error('Set the model ID and API base URL in Settings → Model API.')
+    throw new Error('Set the model ID and API base URL in Settings → Models and tools.')
   }
   const url = webUrl(input.baseUrl, 'API base URL')
   if (url.search) throw new Error('Remove the query string from the API base URL')

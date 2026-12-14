@@ -210,17 +210,35 @@ button.workspace-link:hover { color: var(--ink); }
 .removal-list { max-height: 30vh; overflow: auto; overflow-wrap: anywhere; margin-bottom: 18px; font-weight: 600; }
 .delete-confirm { background: var(--alert); color: var(--paper); font-weight: 600; }
 .chat-alert { margin-bottom: 8px; font-size: 14px; color: var(--alert); }
-.settings-page { overflow: auto; flex: 1; width: min(100%, 780px); margin-inline: auto; padding: clamp(32px, 8vh, 90px) clamp(20px, 4vw, 56px); }
-.settings-page h1 { font-size: 58px; }
+.settings-page { container-type: inline-size; overflow: auto; flex: 1; width: min(100%, 1010px); margin-inline: auto; padding: clamp(22px, 6vh, 56px) clamp(20px, 3vw, 42px); }
+.settings-layout { display: grid; grid-template-columns: 218px minmax(0, 1fr); gap: clamp(22px, 4cqw, 44px); }
+.settings-page h1 { font-size: 42px; }
+:lang(zh-CN) .settings-page h1 { font: 500 31px/1.35 "Songti SC","STSong","Noto Serif CJK SC",serif; }
+.settings-content .settings-card { margin-top: 16px; }
+.settings-content > div > .settings-card > p + :is(.config-actions, .config-button) { margin-top: 16px; }
+.settings-content .appearance { border: 0; margin: 0; padding: 0; }
+.settings-content .config-disclosure > summary { min-width: 0; overflow-wrap: anywhere; }
+.settings-content .config-disclosure.settings-card { padding-block: 16px; }
+.settings-content .mcp-settings { scroll-margin-top: 70px; }
+.mcp-settings[open] > summary { margin-bottom: 18px; }
 .settings-card { margin-top: 28px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
 .cors-notice { border-inline-start: 3px solid var(--rust); background: color-mix(in srgb, var(--rust) 8%, var(--paper)); padding: 10px 14px; margin-bottom: 16px; overflow-wrap: anywhere; }
 .cors-notice strong { display: block; color: var(--rust); font-size: 13px; margin-bottom: 4px; }
 .settings-card h2 { font-size: 17px; font-weight: 600; margin-bottom: 17px; }
 .settings-card label, .settings-card p { font-size: 13px; color: var(--sub); }
-.settings-tabs, .config-actions, .server-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.settings-tabs { margin-top: 24px; border-bottom: 1px solid var(--line); }
-.settings-tabs button { padding: 8px 12px; color: var(--sub); border-bottom: 2px solid transparent; }
-.settings-tabs button[aria-current] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.config-actions, .server-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.settings-tabs { display: grid; gap: 6px; position: sticky; top: 0; align-self: start; }
+.settings-tabs button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; color: var(--sub); border-radius: 11px; font-size: 14px; text-align: left; }
+.settings-tabs button:hover { background: var(--hover); }
+.settings-tabs button[aria-current] { color: var(--accent); background: var(--tint); font-weight: 600; }
+.settings-tabs button svg { flex: none; }
+.settings-tabs select { display: none; }
+@container (max-width: 736px) {
+  .settings-layout { display: block; }
+  .settings-tabs { background: var(--canvas); padding-block: 5px; z-index: 1; }
+  .settings-tabs select { display: block; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--accent); font-size: 16px; font-weight: 550; background: var(--paper); }
+  .settings-tabs button, .settings-content h1 { display: none; }
+}
 .config-fields { display: grid; gap: 14px; min-width: 0; }
 .config-fields > label { display: grid; gap: 5px; }
 .config-fields :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--canvas); color: var(--ink); }
@@ -264,16 +282,11 @@ button.workspace-link:hover { color: var(--ink); }
 .prompt-options strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prompt-options small { font-size: 12px; color: var(--sub); }
 @media (max-width: 580px) {
-  .settings-tabs { gap: 4px; font-size: 14px; }
-  .settings-tabs button { padding-inline: 6px; }
   .prompt-settings { padding: 16px; }
   .prompt-options { gap: 6px; }
   .prompt-options button { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 8px 4px; text-align: center; }
   .prompt-options strong { max-width: 100%; }
   .prompt-settings .config-fields :is(input, textarea) { font-size: 16px; }
-}
-@media (max-width: 440px) {
-  .settings-tabs { display: grid; grid-template-columns: 1fr 1fr; }
 }
 .save-spinner { width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: save-spin .65s linear infinite; }
 @keyframes save-spin { to { transform: rotate(1turn); } }
@@ -530,7 +543,7 @@ dialog.user-card { max-width: calc(100% - 2rem); max-height: calc(100dvh - 2rem)
 .user-card .profile-bio { white-space: pre-wrap; color: var(--ink); max-height: 25dvh; overflow: auto; }
 .password-hint summary { color: var(--accent); cursor: pointer; font-weight: 600; }
 .password-hint p { padding: 8px 12px; border-radius: 8px; background: var(--rail); }
-.settings-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
 .transfer-code { display: grid; gap: 4px; padding: 14px; text-align: center; border-radius: 12px; background: var(--rail); }
 .transfer-code strong { font: 600 clamp(16px, 5vw, 22px)/1.4 ui-monospace, monospace; letter-spacing: .045em; color: var(--accent); user-select: all; }
 .user-card .settings-transfer textarea { font-family: ui-monospace, monospace; font-size: 13px; overflow-wrap: anywhere; }

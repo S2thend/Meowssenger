@@ -35,7 +35,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
   const [dark, setDark] = useState(() => readPreference('meow-theme') === 'dark')
   const [settings, setSettings] = useState(false)
   const [entry, setEntry] = useState<'start' | 'connected' | 'workspace'>('start')
-  const [tab, setTab] = useState<SettingsTab>('model')
+  const [tab, setTab] = useState<SettingsTab>('prompts')
   const [library, setLibrary] = useState<'demo' | 'works'>()
   const [panel, setPanel] = useState<ModelPanel>()
   const [collapsed, setCollapsed] = useState(true)
@@ -140,7 +140,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
     onSelect: (id: string) => requestChat({ mode: 'saved', id }),
     onRemove: setChatToDelete,
     onManage: () => { closeDrawer(); setManaging(true) },
-    onSettings: () => { if (!settings) setTab('model'); setPanel(undefined); setSettings(true); closeDrawer() },
+    onSettings: () => { setPanel(undefined); setSettings(true); closeDrawer() },
   }
   const title = settings ? t('Settings') : chat.temporary ? t('Temporary chat') : chat.history.find(item => item.id === chat.id)?.name || t('New chat')
 
@@ -220,7 +220,9 @@ export default function App({ user, onUserChanged, onSwitch }: {
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
           <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
-        {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={!user ? appearance : undefined} tools={tools} mcp={mcp} model={model}
+        {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={appearance} tools={tools} mcp={mcp} model={model}
+          onManageChats={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onManage : undefined}
+          onTemporary={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onTemporary : undefined}
           onManageUser={user ? sidebar.onUser : undefined}
           onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView onDemo={() => setLibrary('demo')} avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
           panel={panel} setPanel={setPanel} connected={entry === 'connected'} suggestion={suggestion}

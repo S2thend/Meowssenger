@@ -1,7 +1,7 @@
 import { useI18n } from '../i18n/useI18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { testModel } from '../chat/completions'
-import { defaultMaxRoundsPerReply, selectProvider, speechPreferences, useSetting, validateModel, validateModelPreferences, type ModelSettings, type Setting } from '../chat/settings'
+import { defaultMaxRoundsPerReply, modelConfigured, selectProvider, speechPreferences, useSetting, validateModel, validateModelPreferences, type ModelSettings, type Setting } from '../chat/settings'
 import { imagePreferences, providerPreset, supportsImageQuality, type ImageSettings, type ProviderId } from '../chat/providers'
 import Icon from '../components/Icon'
 import SpeechSettingsFields from './SpeechSettingsFields'
@@ -15,8 +15,8 @@ const keyPages: Record<ProviderId, string> = {
   openrouter: 'https://openrouter.ai/keys',
 }
 
-export default function ModelSettingsForm({ setting, panel, onSaved }: {
-  setting: Setting<'model'>; panel?: ModelPanel | 'first'; onSaved?: (notice: string) => void
+export default function ModelSettingsForm({ setting, panel, section, onSaved }: {
+  setting: Setting<'model'>; panel?: ModelPanel | 'first'; section?: 'voice' | 'model'; onSaved?: (notice: string) => void
 }) {
   const { t, feedback } = useI18n()
   const asr = useSetting('asr')
@@ -24,6 +24,10 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
   const preset = providerPreset(value.provider)
   const images = preset && imagePreferences(preset, value.imageGeneration)
   const [message, setMessage] = useState('')
+  const [edited, setEdited] = useState<{ model?: boolean; voice?: boolean }>({})
+  const voice = section === 'voice' || panel === 'voice'
+  const showConnection = !voice || (panel === 'voice' && !modelConfigured(setting.record?.value))
+  const otherEdits = section && (voice ? edited.model : edited.voice)
   const [pending, setPending] = useState<'save' | 'test' | null>(null)
   const baseline = useRef(setting.record!.revision)
   const request = useRef<AbortController | null>(null)
@@ -31,6 +35,7 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
 
   function update(patch: Partial<ModelSettings>) {
     setMessage('')
+    if (section) setEdited(previous => ({ ...previous, [section]: true }))
     setValue(previous => ({ ...previous, ...patch }))
   }
 
@@ -70,6 +75,7 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
         baseline.current = saved.revision
         if (controller.signal.aborted) return
         setValue(saved.value)
+        setEdited({})
         const notice = saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.'
           : panel === 'voice' ? 'Call settings saved. Tap the phone to start a call.' : 'Settings saved.'
         setMessage(notice)
@@ -128,7 +134,7 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
 
   return <form className="model-form" noValidate onSubmit={submit}>
     <fieldset disabled={pending !== null}>
-      <section className="settings-card" aria-labelledby="model-heading">
+      {showConnection && <section className="settings-card" aria-labelledby="model-heading">
         <h2 id="model-heading" className={panel ? 'sr-only' : undefined}>{t('Model API')}</h2>
         {panel && <p>{panel === 'switch' && t('Switching models affects all chats for this user.')} {t('Your draft stays here until you send it.')}</p>}
         <fieldset className="config-fields" disabled={pending !== null}>
@@ -152,9 +158,9 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
           <p>{t('Saved in this browser. Requests go directly to the API provider.')}</p>
           {preset && <p>{t('Use a personal key only on a trusted device. Chat, transcription and speech may be billed separately.')}</p>}
         </fieldset>
-      </section>
-      <details className="config-disclosure settings-card" open={panel === 'voice'}>
-        <summary>{t('Voice input and playback')}</summary>
+      </section>}
+      {voice && <section className="settings-card voice-settings">
+        <h2>{t('Voice input and playback')}</h2>
         <div className="config-fields">
           <p>{t('Use voice input and read aloud to make calls.')} {t('Your microphone is used during calls. Voice services may charge separately.')}</p>
           {preset && <button type="button" className="config-button" disabled={value.speech?.input === 'shared' && value.speech.output === 'shared'}
@@ -165,8 +171,8 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
           </button>}
         </div>
         <SpeechSettingsFields value={value.speech!} provider={value.provider} onChange={speech => update({ speech })} />
-      </details>
-      {preset?.images && images && <details className="config-disclosure settings-card">
+      </section>}
+      {section === 'model' && preset?.images && images && <details className="config-disclosure settings-card">
         <summary>{t('Image generation')}</summary>
         <div className="config-fields">
           <label className="voice-option">
@@ -201,16 +207,24 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
       </details>}
       <div className="model-save">
         {message && <p className="config-message" role="status">{feedback(message)}</p>}
-        <p>{t('The test sends a short message to the chat provider and may incur a charge.')}</p>
+        {otherEdits && <p role="note">{t('Model and voice share a connection. Saving also applies your edits on the other page.')}</p>}
+        {showConnection && <p>{t('The test sends a short message to the chat provider and may incur a charge.')}</p>}
         <div className="config-actions settings-save">
           {panel === 'connect' ? <>
             <button className="primary" type="submit" value="connect" aria-busy={pending !== null}>{pending ? t('Contacting model…') : t('Test and save')}</button>
             <button className="config-button" type="submit" value="save">{t('Save without testing')}</button>
           </> : <>
             <button className="primary" type="submit" value="save" aria-busy={pending === 'save'}>
-              {pending === 'save' ? t('Saving…') : t('Save settings')}
+              {pending === 'save' ? t('Saving…') : otherEdits ? t('Save model and voice') : t('Save settings')}
             </button>
-            <button className="config-button" type="submit" value="test">{t('Test model')}</button>
+            {showConnection && <button className="config-button" type="submit" value="test">{t('Test model')}</button>}
+            {(edited.model || edited.voice) && <button className="config-button" type="button" onClick={() => {
+              const { value, revision } = setting.record!
+              setValue({ ...value, speech: speechPreferences(value, asr.record?.value) })
+              baseline.current = revision
+              setEdited({})
+              setMessage('')
+            }}>{t('Discard edits')}</button>}
           </>}
         </div>
       </div>
