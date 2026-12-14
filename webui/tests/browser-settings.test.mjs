@@ -1,9 +1,38 @@
-import { writePreference, closeAccounts } from '../src/chat/localUsers.ts'
+import { writePreference, closeAccounts, createUser, lockUser, unlockUser } from '../src/chat/localUsers.ts'
 import { localFixture } from './user-fixture.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { plugins, pluginTools, withPluginDefaults, validatePluginSettings } from '../src/plugins/index.ts'
-import { composerAsr, speechPreferences, replyTts, validateModel, readModel, readMcp, readOtherTools, readAsr, validateAsr, saveSetting, validateMcp } from '../src/chat/settings.ts'
+import { composerAsr, speechPreferences, replyTts, validateModel, readModel, readMcp, readOtherTools, readAsr, readPrompts, validateAsr, saveSetting, validateMcp } from '../src/chat/settings.ts'
+import { activePrompt, promptOptions } from '../src/chat/systemPrompts.ts'
+
+test('each user starts with three localized cats and can edit, add and switch system prompts', async t => {
+  await localFixture(t)
+  const initial = readPrompts()
+  assert.deepEqual(promptOptions(initial, 'zh-CN').map(item => item.name), ['花卷', '墨墨', '跳跳'])
+  assert.equal(activePrompt(initial, 'en').name, 'Huajuan')
+  const edit = { id: initial.activeId, name: '卷卷', text: '  你是一只爱讲故事的猫。  ' }
+  const first = await saveSetting('prompts', { ...initial, entries: [edit] }, null)
+  assert.equal(promptOptions(readPrompts(), 'en').length, 3)
+  assert.equal(activePrompt(readPrompts(), 'en').text, edit.text.trim())
+  const custom = { id: 'tuanzi', name: '团子', text: 'Answer in verse.' }
+  const second = await saveSetting('prompts', { activeId: custom.id, entries: [edit, custom] }, first.revision)
+  assert.equal(promptOptions(readPrompts(), 'zh-CN').length, 4)
+  await assert.rejects(saveSetting('prompts', initial, first.revision), /another tab/)
+  for (const entry of [{ ...custom, text: '  ' }, { ...custom, name: '' }, { ...custom, name: ' Momo ' }, { ...custom, name: '卷卷' }]) {
+    await assert.rejects(saveSetting('prompts', { activeId: custom.id, entries: [edit, entry] }, second.revision))
+  }
+  await assert.rejects(saveSetting('prompts', { activeId: 'missing', entries: [] }, second.revision))
+  lockUser()
+  await createUser('Other', '')
+  assert.deepEqual(readPrompts(), initial)
+  lockUser()
+  await unlockUser('default', '')
+  assert.deepEqual(readPrompts(), second.value)
+  assert.equal(activePrompt(readPrompts(), 'zh-CN').name, '团子')
+  await saveSetting('prompts', { ...second.value, activeId: edit.id }, second.revision)
+  assert.equal(activePrompt(readPrompts(), 'zh-CN').name, '卷卷')
+})
 
 test('browser settings persist per user and work in memory when storage is blocked', async t => {
   await localFixture(t)

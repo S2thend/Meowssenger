@@ -28,6 +28,7 @@ export type MessagePart =
 
 export interface Message {
   type: 'user' | 'bot' | 'tool'
+  assistantName?: string
   parts: MessagePart[]
   created_time: number
   edited?: boolean

@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/useI18n'
-import { useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type RefObject } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type RefObject } from 'react'
 import { isDeepSeekFlash, readAttachment } from '../chat/attachments'
 import { errorMessage, type AttachmentPart } from '../chat/types'
 
@@ -7,13 +7,17 @@ import type { UploadProgress } from '../chat/upload-progress'
 import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
 import HoldToTalk from './HoldToTalk'
-import type { AsrSettings } from '../chat/settings'
+import type { AsrSettings, Setting } from '../chat/settings'
+import { promptOptions } from '../chat/systemPrompts'
+import SystemPromptForm from './SystemPromptForm'
 
 interface Props {
   suggestion?: string
   temporary: boolean
   progress: UploadProgress | null
   modelId: string
+  prompts: Setting<'prompts'>
+  assistantName: string
   settings?: AsrSettings
   voiceRevision: string
   callButton: ReactNode
@@ -26,8 +30,12 @@ interface Props {
   onStop: () => void
 }
 
-export default function ChatComposer({ modelId, settings, voiceRevision, callButton, suggestion, temporary, progress, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
-  const { t, feedback } = useI18n()
+export default function ChatComposer({ modelId, prompts, assistantName, settings, voiceRevision, callButton, suggestion, temporary, progress, value, onChange, busy, loading, onSend, onStop, textarea }: Props) {
+  const { t, feedback, locale } = useI18n()
+  const promptDialog = useRef<HTMLDialogElement>(null)
+  const [managingPrompts, setManagingPrompts] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const [promptNotice, setPromptNotice] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<AttachmentPart[]>([])
   const [reading, setReading] = useState(false)
@@ -40,7 +48,27 @@ export default function ChatComposer({ modelId, settings, voiceRevision, callBut
     requestAnimationFrame(() => textarea.current?.focus())
   }
 
-  const canSend = !voiceMode && !loading && !reading && (Boolean(value.trim()) || files.length > 0)
+  const canSend = !voiceMode && !loading && !reading && !switching && (Boolean(value.trim()) || files.length > 0)
+
+  useEffect(() => {
+    if (managingPrompts) promptDialog.current?.showModal()
+  }, [managingPrompts])
+
+  async function switchPrompt(activeId: string) {
+    const record = prompts.record
+    if (!record) return
+    setPromptNotice('')
+    if (!activeId) {
+      setManagingPrompts(true)
+      return
+    }
+    setSwitching(true)
+    try {
+      const saved = await prompts.save({ ...record.value, activeId }, record.revision)
+      if (saved.temporary) setPromptNotice('Saved for this tab only. Browser storage is unavailable.')
+    } catch (cause) { setPromptNotice(errorMessage(cause)) }
+    finally { setSwitching(false) }
+  }
 
   async function attach(selected: File[]) {
     if (!selected.length) return
@@ -59,6 +87,12 @@ export default function ChatComposer({ modelId, settings, voiceRevision, callBut
   }
 
   return (<>
+    <dialog className="prompt-dialog" ref={promptDialog} aria-label={t('System prompts')} onClose={event => {
+      if (event.target === event.currentTarget) setManagingPrompts(false)
+    }}>
+      {managingPrompts && prompts.record && <SystemPromptForm setting={prompts} onClose={() => promptDialog.current?.close()} />}
+    </dialog>
+    {(promptNotice || prompts.error) && <p role="status" className="chat-alert">{feedback(promptNotice || prompts.error)}</p>}
     <form className="composer" onSubmit={event => {
       event.preventDefault()
       if (busy) onStop()
@@ -95,7 +129,7 @@ export default function ChatComposer({ modelId, settings, voiceRevision, callBut
             event.currentTarget.form?.requestSubmit()
           }
         }}
-        placeholder={busy ? t('Waiting for a reply…') : (suggestion || t('Message Huajuan…'))} disabled={busy || loading} />}
+        placeholder={busy ? t('Waiting for a reply…') : (suggestion || t('Message {name}…', { name: assistantName }))} disabled={busy || loading} />}
       <div className="composer-tools">
         <input ref={input} type="file" multiple hidden onChange={event => {
           const selected = Array.from(event.currentTarget.files ?? [])
@@ -109,6 +143,15 @@ export default function ChatComposer({ modelId, settings, voiceRevision, callBut
           onClick={() => voiceMode ? resumeTyping() : setVoice(true)}>
           <Icon name={voiceMode ? 'keyboard' : 'microphone'} />
         </button>}
+        {prompts.record && <label className="prompt-picker" title={t('Switch system prompt') + ' · ' + assistantName}>
+          <Icon name="cat" size={17} /><span>{assistantName}</span><Icon name="right" size={12} />
+          <select value={prompts.record.value.activeId} disabled={busy || switching} aria-label={t('Switch system prompt')}
+            onChange={event => void switchPrompt(event.target.value)}>
+            {promptOptions(prompts.record.value, locale).map(option =>
+              <option key={option.id} value={option.id}>{option.name} · {option.trait}</option>)}
+            <option value="">{t('Manage prompts…')}</option>
+          </select>
+        </label>}
         <span className="model-label" title={modelId}><Icon name="chip" size={14} /><span>{modelId}</span></span>
         {!voiceMode && callButton}
         <button className="send-button" title={busy ? t('Stop reply') : t('Send message')} aria-label={busy ? t('Stop') : t('Send')}

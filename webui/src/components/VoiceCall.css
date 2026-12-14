@@ -25,7 +25,7 @@
   .call-orb[data-active=true] { animation: call-pulse .95s ease-in-out infinite alternate; }
 }
 @keyframes call-pulse { to { transform: scale(1.05); box-shadow: 0 0 0 14px var(--tint); } }
-.call-center h2 { font-weight: 600; font-size: 21px; }
+.call-center h2 { font-weight: 600; font-size: 21px; overflow-wrap: anywhere; }
 .call-captions { margin-top: 10px; color: var(--sub); line-height: 1.6; overflow: auto; height: clamp(58px, 13dvh, 116px); overflow-wrap: anywhere; }
 .call-captions p + p { margin-top: 6px; }
 .call-captions strong { color: var(--ink); margin-right: 5px; font-weight: 600; }

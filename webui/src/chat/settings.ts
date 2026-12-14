@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { validatePluginSettings, withPluginDefaults } from '../plugins/index.ts'
 import type { PluginSettings } from '../plugins/types'
 import { isDeepSeekAsr } from './deepseek-asr.ts'
+import { defaultPromptId, validatePrompts, type PromptSettings } from './systemPrompts.ts'
 
 import { deepSeekBaseUrl, deepSeekModelId, imagePreferences, providerPreset, providers, speechModel, transcriptionModel, voiceFor, type ImageSettings, type ProviderId } from './providers.ts'
 
@@ -32,7 +33,7 @@ export interface ServerConfig {
 }
 export interface McpSettings { mcpServers: Record<string, ServerConfig> }
 export interface AsrSettings { endpoint: string; model: string; apiKey: string }
-type Sections = { tools: PluginSettings; model: ModelSettings; mcp: McpSettings; asr: AsrSettings }
+type Sections = { tools: PluginSettings; model: ModelSettings; mcp: McpSettings; asr: AsrSettings; prompts: PromptSettings }
 type Section = keyof Sections
 const key = (section: Section) => 'meow-settings-v1-' + section
 
@@ -46,6 +47,10 @@ function initialModel(): ModelSettings {
 export function readModel(): ModelSettings {
   const raw = stored(key('model'))
   return raw ? JSON.parse(raw) : initialModel()
+}
+export function readPrompts(): PromptSettings {
+  const raw = stored(key('prompts'))
+  return raw ? validatePrompts(JSON.parse(raw)) : { activeId: defaultPromptId, entries: [] }
 }
 export function readMcp(): McpSettings {
   const raw = stored(key('mcp'))
@@ -225,14 +230,14 @@ export function validateMcp(input: McpSettings): McpSettings {
 }
 
 function load<S extends Section>(section: S) {
-  const readers = { model: readModel, asr: readAsr, mcp: readMcp, tools: readOtherTools }
+  const readers = { model: readModel, asr: readAsr, mcp: readMcp, tools: readOtherTools, prompts: readPrompts }
   const value = readers[section]() as Sections[S]
   return { value, revision: stored(key(section)) }
 }
 export async function saveSetting<S extends Section>(section: S, input: Sections[S], expectedRevision: string | null) {
   if (stored(key(section)) !== expectedRevision) throw new Error('Settings changed in another tab. Reload before saving.')
   const validators: { [K in Section]: (v: Sections[K]) => Sections[K] } = {
-    model: validateModelPreferences, mcp: validateMcp, asr: validateAsr, tools: validatePluginSettings,
+    model: validateModelPreferences, mcp: validateMcp, asr: validateAsr, tools: validatePluginSettings, prompts: validatePrompts,
   }
   const value = validators[section](input)
   const name = key(section)

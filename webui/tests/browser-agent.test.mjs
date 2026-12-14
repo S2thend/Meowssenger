@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { runAgent } from '../src/chat/browser-agent.js'
 import { connectMcp } from '../src/chat/mcp-client.js'
 import { transcriptRows } from '../src/chat/transcriptRows.ts'
+import { saveSetting } from '../src/chat/settings.ts'
 
 const clock = { mcpServers: { clock: { type: 'clock' } } }
 const prompt = [{ type: 'user', parts: [{ type: 'text', payload: { text: 'Use the clock.' } }], created_time: 1 }]
@@ -13,6 +14,41 @@ function stream(frames) {
     { headers: { 'Content-Type': 'text/event-stream' } })
 }
 function openai(delta, reason) { return { choices: [{ index: 0, delta, finish_reason: reason }] } }
+
+test('switching prompts replaces the persona on the next turn and keeps voice and project instructions', async t => {
+  t.after(lockUser)
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    const body = JSON.parse(options.body)
+    requests.push(body)
+    return body.system
+      ? stream([{ type: 'content_block_delta', delta: { type: 'text_delta', text: 'OK' } }, { type: 'message_stop' }])
+      : stream([openai({ content: 'OK' }, 'stop'), '[DONE]'])
+  })
+  const mcp = { mcpServers: {} }
+  const signal = new AbortController().signal
+  const first = await saveSetting('prompts', { activeId: 'momo', entries: [] }, null)
+  const events = await Array.fromAsync(runAgent(prompt, settings, mcp, signal))
+  const reply = events.at(-1).message
+  assert.match(requests[0].messages[0].content, /You are Momo/)
+  assert.equal(events[0].assistantName, 'Momo')
+  assert.equal(reply.assistantName, 'Momo')
+
+  const custom = { id: 'editor', name: '小编', text: 'Edit the text.\nUse plain language.' }
+  await saveSetting('prompts', { activeId: custom.id, entries: [custom] }, first.revision)
+  const workspace = { chatId: 'chat', project: { id: 'project', instructions: 'Review this draft.', files: [] } }
+  const model = { ...settings, api: 'anthropic-messages' }
+  const next = await Array.fromAsync(runAgent([...prompt, reply, ...prompt], model, mcp, signal, undefined, true, undefined, true, workspace))
+  assert.equal(next.at(-1).message.assistantName, custom.name)
+  assert.equal(reply.assistantName, 'Momo')
+  assert.ok(requests[1].system.startsWith(custom.text))
+  assert.match(requests[1].system, /voice call/)
+  assert.match(requests[1].system, /Review this draft/)
+  assert.doesNotMatch(JSON.stringify(requests[1]), /Momo|Huajuan|meow~|小编/)
+  assert.ok(!JSON.stringify(next).includes('Edit the text.'))
+  await Array.fromAsync(runAgent(prompt, settings, mcp, signal, 32))
+  assert.doesNotMatch(JSON.stringify(requests[2]), /Edit the text/)
+})
 
 test('only official DeepSeek calls disable thinking, and a typed follow-up keeps the conversation', async t => {
   const official = { ...settings, provider: 'deepseek-official', baseUrl: 'https://api.deepseek.com', id: 'deepseek-flash' }

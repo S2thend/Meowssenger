@@ -291,7 +291,7 @@ export async function writePreference(name: string, value: string, expected?: st
 // Explicitly enumerate portable settings. Profile fields and future private
 // preferences must never be copied just because they share the same store.
 export const configKeys = ['meow-language', 'meow-theme', 'meow-model-id', 'meow-model-port',
-  'meow-settings-v1-model', 'meow-settings-v1-asr', 'meow-settings-v1-tools', 'meow-settings-v1-mcp'] as const
+  'meow-settings-v1-model', 'meow-settings-v1-asr', 'meow-settings-v1-tools', 'meow-settings-v1-mcp', 'meow-settings-v1-prompts'] as const
 export type Configuration = Record<typeof configKeys[number], string | null>
 function configuration(prefs: Preferences): Configuration {
   return Object.fromEntries(configKeys.map(key => [key, prefs[key] ?? null])) as Configuration

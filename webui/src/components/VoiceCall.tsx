@@ -13,6 +13,7 @@ import Icon from './Icon'
 import './VoiceCall.css'
 
 interface Props {
+  assistantName: string
   chat: ReturnType<typeof useChat>
   audio: ReturnType<typeof useReplyAudio>
   asr?: AsrSettings
@@ -30,7 +31,7 @@ function Duration() {
   return <time>{[Math.floor(seconds / 60), seconds % 60].map(part => String(part).padStart(2, '0')).join(':')}</time>
 }
 
-export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props) {
+export default function VoiceCall({ chat, audio, asr, assistantName, onSend, onHangUp }: Props) {
   const { t, feedback } = useI18n()
   const dialog = useRef<HTMLDialogElement>(null)
   const session = useRef<ReturnType<typeof startVoiceCall> | null>(null)
@@ -116,14 +117,15 @@ export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props)
   const replying = state?.phase === 'replying'
   const speaking = state?.phase === 'speaking'
   const error = state?.phase === 'error'
+  const last = chat.messages.at(-1)
+  const name = last?.assistantName ?? assistantName
   const status = error ? t('Call ended') : state?.phase === 'connecting' ? t('Waiting for microphone…')
     : state?.reviewing === 'checking' ? t('Checking interruption…')
     : state?.reviewing === 'waiting' ? t('Listening for more…')
     : state?.hearing ? t('Hearing you…')
-    : replying ? (state.latency ? t('Huajuan is speaking') : t('Thinking…'))
+    : replying ? (state.latency ? t('{name} is speaking', { name }) : t('Thinking…'))
     : state?.muted ? t('Microphone muted') : speaking ? t('Hearing you…')
     : state?.phase === 'transcribing' ? t('Transcribing…') : t('Listening')
-  const last = chat.messages.at(-1)
   const reply = state?.transcript && last?.type === 'bot' ? spokenText(last) : ''
   const latency = state?.latency
   const notice = state?.notice || (state?.transcript && (chat.error || audio.error))
@@ -145,7 +147,7 @@ export default function VoiceCall({ chat, audio, asr, onSend, onHangUp }: Props)
             {notice && <p className="chat-alert" role="alert">{feedback(notice)}</p>}
             {state.transcript ? <>
               <p><strong>{t('You')}</strong> {state.transcript}</p>
-              {reply && <p><strong>{t('Huajuan')}</strong> {reply}</p>}
+              {reply && <p><strong>{name}</strong> {reply}</p>}
             </> : !notice && <p>{t('Speak naturally. Your messages will stay in this chat.')}</p>}
           </div>
         </div>

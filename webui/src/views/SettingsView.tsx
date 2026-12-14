@@ -5,6 +5,7 @@ import { useSetting, type Setting } from '../chat/settings'
 import ModelSettingsForm from './ModelSettingsForm'
 import McpSettingsForm from './McpSettingsForm'
 import PluginSettingsForm from './PluginSettingsForm'
+import SystemPromptForm from '../components/SystemPromptForm'
 import { plugins } from '../plugins'
 
 export default function SettingsView({ mcp, model, tools, onTransfer, onManageUser }: {
@@ -13,8 +14,9 @@ export default function SettingsView({ mcp, model, tools, onTransfer, onManageUs
 }) {
   const { t, feedback } = useI18n()
   const servers = useSetting('mcp')
-  const [tab, setTab] = useState<'model' | 'mcp' | 'tools'>('model')
-  const current = { model, mcp: servers, tools }[tab]
+  const prompts = useSetting('prompts')
+  const [tab, setTab] = useState<'model' | 'prompts' | 'mcp' | 'tools'>('model')
+  const current = { model, prompts, mcp: servers, tools }[tab]
   return <main className="settings-page">
     <div className="settings-heading">
       <h1>{t('Settings')}</h1>
@@ -23,13 +25,17 @@ export default function SettingsView({ mcp, model, tools, onTransfer, onManageUs
         {onTransfer && <button className="config-button" onClick={onTransfer}>{t('Copy or transfer settings')}</button>}
       </div>
     </div>
-    <nav className="settings-tabs" aria-label={t('Connection settings')}>
+    <nav className="settings-tabs" aria-label={t('Settings categories')}>
       <button aria-current={tab === 'model' ? 'page' : undefined} onClick={() => setTab('model')}>{t('Model API')}</button>
+      <button aria-current={tab === 'prompts' ? 'page' : undefined} onClick={() => setTab('prompts')}>{t('System prompts')}</button>
       <button aria-current={tab === 'mcp' ? 'page' : undefined} onClick={() => setTab('mcp')}>{t('MCP servers')}</button>
       <button aria-current={tab === 'tools' ? 'page' : undefined} onClick={() => setTab('tools')}>{t('Other tools')}</button>
     </nav>
     <div hidden={tab !== 'model'}>
       {model.record && <ModelSettingsForm setting={model} />}
+    </div>
+    <div hidden={tab !== 'prompts'}>
+      {prompts.record && <SystemPromptForm setting={prompts} />}
     </div>
     <section className="settings-card" hidden={tab !== 'mcp'}>
       <h2>{t('MCP servers')}</h2>

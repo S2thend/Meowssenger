@@ -134,7 +134,7 @@ export default function MessageBubble({ avatar, focused, message, onRead, playin
       {!compact && <header className="message-byline">
         {user && avatar && <UserAvatar src={avatar} size={24} />}
         {message.type === 'bot' && <span className="small-cat"><Icon name="cat" size={17} /></span>}
-        <strong>{user ? t('You') : image ? t('Generated image') : message.type === 'tool' ? t('Tool') : t('Huajuan')}</strong>
+        <strong title={message.assistantName}>{user ? t('You') : image ? t('Generated image') : message.type === 'tool' ? t('Tool') : message.assistantName ?? t('Huajuan')}</strong>
         {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>}
       </header>}
       <div className="message-body">

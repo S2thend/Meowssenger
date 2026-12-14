@@ -4,6 +4,8 @@ Run `npm ci` and `npm run dev` for development. `npm run build` creates the stat
 
 The interface follows the browser language. Use the language selector in the top bar to choose English or 简体中文. The Chinese product name is 喵呜传书. This preference is stored in the browser.
 
+Click the cat name in the composer to switch between Huajuan (warm and playful, the default), Momo (calm and analytical) and Tiaotiao (curious and creative). Choose **Manage prompts…** or **Settings → System prompts** to edit a preset, restore its original text, or add your own prompt. The display name labels replies. Include it in the prompt text if the assistant should introduce itself by that name. Each local user's selection applies to the next reply across text chats and voice calls. Earlier replies keep their original names.
+
 In **Settings → Model API**, choose **DeepSeek Official** (default), **OpenAI Official** or **OpenRouter**. Enter your personal API key, click **Use one … key for chat and voice**, then **Save settings**. The chat model ID is editable. **Test model** sends a short chat prompt only. OpenAI-compatible Chat Completions and Anthropic Messages remain available with custom URLs.
 
 | Preset | Default chat | Transcription | Read aloud |
@@ -58,7 +60,7 @@ Password protection requires Web Crypto in a secure context such as HTTPS or loc
 
 ## Copy or transfer settings
 
-After unlocking, choose **Copy or transfer settings** in Settings or the sidebar user menu. Save your edits first. Both options include the model, voice, images, tools, API keys, MCP headers, language and theme. Chats, projects, attachments, upload references, profile details, passwords and hints stay with their owner.
+After unlocking, choose **Copy or transfer settings** in Settings or the sidebar user menu. Save your edits first. Both options include the model, system prompts and selection, voice, images, tools, API keys, MCP headers, language and theme. Chats, projects, attachments, upload references, profile details, passwords and hints stay with their owner.
 
 - **Create user with these settings** copies saved preferences locally without touching the clipboard. Choose a separate name and optional new password. The new user starts with empty chats and projects. Later changes are independent. Identical provider keys still share the same provider account and quota.
 - **Export to clipboard** copies encrypted text and displays a separate transfer code. Keep them apart. Anyone with both can recover the API keys. Unlock the destination user, choose **Import from clipboard**, enter the code and review service origins and permissions before confirming. Manual copy and paste are available if clipboard access is blocked. Web encryption requires HTTPS or localhost.

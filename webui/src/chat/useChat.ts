@@ -149,7 +149,7 @@ export function useChat(audio: ReplyAudio) {
       for await (const event of streamReply(context, run.signal, !temporary, report, !!callReader, workspace)) {
         run.signal.throwIfAborted()
         answer = event.type === 'message' ? { ...answer, ...event.message }
-          : { ...answer, parts: textParts(messageText(answer) + event.text) }
+          : { ...answer, assistantName: event.assistantName, parts: textParts(messageText(answer) + event.text) }
         if (event.type === 'text_delta') reader?.update(answer)
         else if (event.naturalEnd) reader?.finish(answer)
         else reader?.discard()

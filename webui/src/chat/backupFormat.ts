@@ -1,6 +1,7 @@
 import { messageText, newChatId, type AttachmentPart, type MessagePart } from './types.ts'
 import type { MessageNode, MessageTree } from './messageTree.ts'
 import type { BackupChat } from './storage.ts'
+import { maxPromptName } from './systemPrompts.ts'
 
 export const extensions: Record<string, string> = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp',
@@ -98,6 +99,8 @@ export async function decodeChat(value: unknown, readFile?: ReadFile): Promise<B
     check(node.type === 'user' || node.type === 'bot' || node.type === 'tool')
     check(typeof node.created_time === 'number' && Number.isFinite(new Date(node.created_time).getTime()))
     check(node.edited === undefined || typeof node.edited === 'boolean')
+    check(node.assistantName === undefined || (node.type === 'bot' && typeof node.assistantName === 'string' &&
+      node.assistantName.trim() && node.assistantName.length <= maxPromptName && !/[\r\n]/.test(node.assistantName)))
     check(Array.isArray(node.parts))
     const parts: MessagePart[] = []
     for (const part of node.parts) {
@@ -115,6 +118,7 @@ export async function decodeChat(value: unknown, readFile?: ReadFile): Promise<B
       parts.push({ type: 'attachment', payload })
     }
     nodes.push({ id: node.id, parentId: node.parentId, type: node.type, created_time: node.created_time, parts,
+      ...(node.assistantName && { assistantName: node.assistantName }),
       ...(node.edited === undefined ? {} : { edited: node.edited }) })
   }
   check(typeof tree.leafId === 'string' && parents.has(tree.leafId))

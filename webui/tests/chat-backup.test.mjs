@@ -20,7 +20,7 @@ function tree() {
   return {
     nodes: [
       { id: 'u', parentId: null, type: 'user', parts: [text('问候'), pdf, image, note, svg], created_time: 1 },
-      { id: 'a', parentId: 'u', type: 'bot', created_time: 2, parts: [text('old reply')] },
+      { id: 'a', parentId: 'u', type: 'bot', assistantName: '跳跳', created_time: 2, parts: [text('old reply')] },
       { id: 'b', parentId: 'u', type: 'bot', created_time: 3, parts: [
         { type: 'metadata', source: 'test', payload: { type: 'thinking', thinking: 'reason', signature: 'sig' } },
         { type: 'tool_call', payload: { ...tool, arguments: { zone: 'UTC' } } },

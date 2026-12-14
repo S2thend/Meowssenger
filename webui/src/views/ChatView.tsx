@@ -3,6 +3,7 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type Re
 import type { useReplyAudio } from '../chat/useReplyAudio'
 import type { Suggestion } from '../chat/auto-suggest'
 import { composerAsr, useSetting, type Setting } from '../chat/settings'
+import { activePrompt } from '../chat/systemPrompts'
 import type { useChat } from '../chat/useChat'
 import Icon from '../components/Icon'
 import type { Project } from '../chat/types'
@@ -44,6 +45,8 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
   const { t, feedback, locale } = useI18n()
   const project = chat.project
   const [draft, setDraft] = useState('')
+  const prompts = useSetting('prompts')
+  const assistantName = prompts.record ? activePrompt(prompts.record.value, locale).name : t('Huajuan')
   const legacyAsr = useSetting('asr')
   const asr = composerAsr(model.record?.value, legacyAsr.record?.value)
   const voiceRevision = model.revision + '-' + legacyAsr.revision
@@ -123,8 +126,8 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
         {chat.error && <p role="alert" className="chat-alert">{feedback(chat.error)}</p>}
         {suggestion && <p className="composer-recap"><strong>{t('Recap')}</strong> {suggestion.recap}</p>}
         <ChatComposer suggestion={suggestion?.prompt} modelId={model.record?.value.id || t('Choose a model in Settings')}
-          settings={asr} voiceRevision={voiceRevision}
-          callButton={<VoiceCall key={voiceRevision} chat={chat} audio={audio} asr={asr}
+          settings={asr} voiceRevision={voiceRevision} prompts={prompts} assistantName={assistantName}
+          callButton={<VoiceCall key={voiceRevision} chat={chat} audio={audio} asr={asr} assistantName={assistantName}
             onSend={() => { follow.current = true }}
             onHangUp={() => requestAnimationFrame(() => textarea.current?.focus())} />}
           temporary={chat.temporary} progress={chat.uploadProgress} value={draft} onChange={setDraft} textarea={textarea} busy={chat.busy} loading={chat.loading} onStop={chat.stop}

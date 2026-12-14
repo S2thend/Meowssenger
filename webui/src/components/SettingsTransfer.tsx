@@ -53,7 +53,7 @@ export default function SettingsTransfer({ user, onCopyUser, onClose, onImported
   }
   return <fieldset className="config-fields settings-transfer" disabled={pending}>
     {mode === 'menu' && <>
-      <p>{t('Use the saved settings of {name}, including API keys, voice, images, tools, MCP headers, language and theme.', { name })}</p>
+      <p>{t('Use the saved settings of {name}, including API keys, system prompts, voice, images, tools, MCP headers, language and theme.', { name })}</p>
       <p>{t('Chats, projects, profile details, passwords and hints stay with their user.')}</p>
       <button className="primary" onClick={onCopyUser}>{t('Create user with these settings')}</button>
       <p className="profile-note">{t('On this device, copy directly without using the clipboard. The two users can change settings independently.')}</p>
@@ -97,7 +97,7 @@ export default function SettingsTransfer({ user, onCopyUser, onClose, onImported
     {mode === 'import' && preview && <>
       <strong>{t('Import into {name}', { name })}</strong>
       {!preview.changed ? <p>{t('The saved settings already match.')}</p> : <>
-        <p>{t('This replaces all saved settings and unsaved edits, including keys and tools. Chats, projects and profile stay unchanged.')}</p>
+        <p>{t('This replaces saved settings and unsaved edits, including keys, system prompts and tools. Chats, projects and profile stay unchanged.')}</p>
         {!!preview.endpoints.length && <div>
           <strong>{t('Configured service origins')}</strong>
           <ul className="transfer-origins">{preview.endpoints.map(origin => <li key={origin}>{origin}</li>)}</ul>

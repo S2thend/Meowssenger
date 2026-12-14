@@ -3,6 +3,7 @@ import { passwordKey, seal, unseal } from './accountDB.ts'
 import { validateAsr, validateMcp, validateModelPreferences, type AsrSettings, type McpSettings, type ModelSettings } from './settings.ts'
 import { plugins } from '../plugins/index.ts'
 import { decodeAttachmentData } from './attachments.ts'
+import { validatePrompts } from './systemPrompts.ts'
 
 // Only encrypted settings travel through the clipboard. The independent code
 // stays on screen and is never saved in user preferences or the transfer.
@@ -83,6 +84,8 @@ function inspectConfiguration(input: unknown) {
     const endpoints = new Set<string>()
     const port = values['meow-model-port']
     assertValid(port === null || port === '' || (/^\d{1,5}$/.test(port) && Number(port) <= 65535))
+    const prompts = values['meow-settings-v1-prompts']
+    if (prompts !== null) values['meow-settings-v1-prompts'] = JSON.stringify(validatePrompts(parse(prompts)))
     const model = values['meow-settings-v1-model']
     if (model !== null) values['meow-settings-v1-model'] = validateModel(model, endpoints)
     else if (port || values['meow-model-id']) endpoints.add('http://localhost:' + (port || '9070'))
@@ -143,6 +146,10 @@ export async function previewSettings(text: string, transferCode: string) {
   } catch { throw new Error(wrongCode) }
   finally { key.fill(0) }
   signal.throwIfAborted()
+  // Older v1 transfers predate system prompts. Keep the recipient's prompts in that case.
+  if (object(input) && !Object.hasOwn(input, 'meow-settings-v1-prompts')) {
+    input['meow-settings-v1-prompts'] = previous['meow-settings-v1-prompts']
+  }
   const { values, ...summary } = inspectConfiguration(input)
   const changed = configKeys.some(name => previous[name] !== values[name])
   return { ...summary, changed, apply: () => replace(values) }

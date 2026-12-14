@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { localFixture } from './user-fixture.mjs'
 import { copyUserSettings, createUser, listUsers, lockUser, readBio, readPreference, sessionId, unlockUser, updateUser, writePreference } from '../src/chat/localUsers.ts'
 import { exportSettings, previewSettings, readTransferText } from '../src/chat/settingsTransfer.ts'
-import { readModel, readMcp, readOtherTools, readAsr, saveSetting, speechPreferences, selectProvider } from '../src/chat/settings.ts'
+import { readModel, readMcp, readOtherTools, readAsr, readPrompts, saveSetting, speechPreferences, selectProvider } from '../src/chat/settings.ts'
 import { newNode } from '../src/chat/messageTree.ts'
 import { listHistory, listProjects, loadHistory, readFileReference, saveBranch, saveProject, writeFileReference } from '../src/chat/storage.ts'
 import { searchHistory } from '../src/chat/history-search.ts'
@@ -20,6 +20,7 @@ async function source(t) {
       tts: { endpoint: 'https://voice.example/speech?auth=voice-token', apiKey: 'speech-secret' }, autoRead: true },
   }
   await saveSetting('model', config, null)
+  await saveSetting('prompts', { activeId: 'cat', entries: [{ id: 'cat', name: '芝麻', text: 'A private prompt.' }] }, null)
   await saveSetting('asr', { endpoint: 'https://asr.example/v1', apiKey: 'transcribe-secret', model: 'test' }, null)
   await saveSetting('tools', { history: { enabled: false }, amap: { apiKey: 'map-secret', enabled: true },
     world: { apiKey: 'world-secret', motisUrl: 'https://travel.example', enabled: true } }, null)
@@ -36,7 +37,7 @@ async function source(t) {
 }
 
 function settings() {
-  return [readModel(), readAsr(), readOtherTools(), readMcp(), readPreference('meow-theme'), readPreference('meow-language')]
+  return [readModel(), readAsr(), readOtherTools(), readMcp(), readPrompts(), readPreference('meow-theme'), readPreference('meow-language')]
 }
 async function noSourceData() {
   assert.equal(readPreference('private-unrelated'), null)
