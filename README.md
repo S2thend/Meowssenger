@@ -200,9 +200,9 @@ MCP 设置页默认显示跨域访问提醒。Android 或 Tauri 等宿主可以�
 
 [应用打包工作流](.github/workflows/release.yml) 在推送 `main` 后运行。也可从 Actions 的 **Package Meowssenger** 手动选择分支。手动构建非 `main` 分支只提供测试产物。网页仍由 `nightly` 独立部署。
 
-1. 在开发分支运行 `node app-shell/scripts/version.mjs 1.1.0`（示例），同步壳工程 npm、Cargo 和 Tauri 版本。直接运行 `node app-shell/scripts/version.mjs` 可以校验版本并查看标签。首版 [v0.28.0](docs/releases/v0.28.0.md) 记录了 28 项功能基线。[v1.0.0](docs/releases/v1.0.0.md) 引入本地用户与加密存储。以后增加独立功能时递增次版本号并将修订号归零，仅修复时递增修订号。在 `docs/releases/v版本号.md` 中添加本次说明。
+1. 在开发分支运行 `node app-shell/scripts/version.mjs 2.1.0`（示例），同步壳工程 npm、Cargo 和 Tauri 版本。直接运行 `node app-shell/scripts/version.mjs` 可以校验版本并查看标签。首版 [v0.28.0](docs/releases/v0.28.0.md) 记录了 28 项功能基线。[v1.0.0](docs/releases/v1.0.0.md) 引入本地用户与加密存储。[v2.0.0](docs/releases/v2.0.0.md) 重新设计了首次启动、猫咪群聊、作品和设置。以后增加独立功能时递增次版本号并将修订号归零，仅修复时递增修订号。在 `docs/releases/v版本号.md` 中添加本次说明。
 2. 提交改动，将要发版的提交合入 `main`。工作流先检查版本、代码和测试，再并行构建 Android ARM64 APK、Linux x64 DEB 和 AppImage、Windows x64 NSIS 安装包、macOS 通用 DMG（Intel 和 Apple 芯片）。可在 Actions 的 Artifacts 中下载各端产物，保留 14 天。
-3. 四端全部通过后，工作流为新版本创建指向这次 `main` 提交的 GitHub Release 草稿，附带安装包和 `SHA256SUMS.txt`。先检查签名和真机运行情况，再从 Releases 发布草稿。已有同名标签或 Release 时只保留本次 Actions 产物，不覆盖旧版。新标签在发布草稿时生效。
+3. 四端全部通过后，工作流默认创建指向这次 `main` 提交的 GitHub Release 草稿，附带安装包和 `SHA256SUMS.txt`。先检查签名和真机运行情况，再从 Releases 发布草稿。仅本次 v2.0.0 的发布提交带有对应的 `Publish-Release` 标记，核验并上传全部产物后直接发布。已有同名标签或 Release 时只保留本次 Actions 产物，不覆盖旧版。新标签在发布时生效。
 
 **签名和更新**
 

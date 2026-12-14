@@ -42,4 +42,10 @@ if grep -Fxq "$TAG" <<< "$releases" || grep -Fxq "refs/tags/$TAG" <<< "$tags"; t
 fi
 assets=()
 for file in "${desktop[@]}" "$apk" SHA256SUMS.txt; do assets+=("packages/$file"); done
-gh release create "$TAG" "${assets[@]}" --draft --target "$GITHUB_SHA" --title "Meowssenger $TAG" --notes-file "$notes"
+# Only the explicitly approved 2.0.0 release commit may publish after upload.
+# All other main builds still stop at a draft for review.
+visibility=(--draft)
+if [[ "$TAG" == v2.0.0 && "$(git log -1 --format='%(trailers:key=Publish-Release,valueonly)' "$GITHUB_SHA")" == "$TAG" ]]; then
+  visibility=(--latest)
+fi
+gh release create "$TAG" "${assets[@]}" "${visibility[@]}" --target "$GITHUB_SHA" --title "Meowssenger $TAG" --notes-file "$notes"
