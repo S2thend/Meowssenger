@@ -36,6 +36,8 @@ function ToolActivity({ label, errorLabel, children }: {
 
 interface Props {
   connected: boolean
+  panel?: ModelPanel
+  setPanel: (panel?: ModelPanel) => void
   avatar?: string
   chat: ReturnType<typeof useChat>
   model: Setting<'model'>
@@ -47,7 +49,7 @@ interface Props {
   onDemo: () => void
 }
 
-export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat, onDemo, connected }: Props) {
+export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat, onDemo, connected, panel, setPanel }: Props) {
   const { t, feedback, locale } = useI18n()
   const project = chat.project
   const { drafts, id } = chat
@@ -55,7 +57,6 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
   function setDraft(value: SetStateAction<string>) {
     drafts.change(id, { text: typeof value === 'function' ? value(drafts.get(id).text) : value })
   }
-  const [panel, setPanel] = useState<ModelPanel>()
   const [notice, setNotice] = useState('')
   const configured = modelConfigured(model.record?.value)
   function openModel() { setPanel(configured ? 'switch' : 'connect') }
@@ -128,10 +129,11 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
       onConnect={connection} locked={chat.busy || chat.loading}
       addressedTo={message.type === 'user' && chat.busy && chat.messages.at(-1)?.id === message.id
         ? chat.group ? assistantName : undefined : recipients.get(message.id)}
-      onMention={chat.group && message.type === 'bot' && message.assistantId && availableCats.has(message.assistantId)
-        ? catId => { chat.pickCat(catId, chat.pending?.fresh, true); compose() } : undefined}
+      onMention={message.type === 'bot' && message.assistantId && availableCats.has(message.assistantId)
+        ? catId => { chat.pickCat(catId, chat.pending?.fresh); compose() } : undefined}
       onBookmark={canBookmark ? save => chat.bookmark(id, message.id, save) : undefined}
-      answerActions={turn && <AnswerActions chat={chat} turn={turn} onCompose={compose} onConnect={connection} />}
+      latest={message.id === chat.messages.at(-1)?.id}
+      answerActions={turn ? onDone => <AnswerActions chat={chat} turn={turn} onCompose={compose} onConnect={connection} onDone={onDone} /> : undefined}
       artifacts={artifacts} onArtifact={selectArtifact} onEdit={chat.edit} onSwitch={chat.switchBranch}
       onFork={node => {
         chat.fork(node)
@@ -179,21 +181,15 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
         </div>
       </div>}
       <div className="composer-zone">
-        {chat.group && <div className="group-status">
-          <strong>{t('Group chat')}</strong><span>@{chat.persona.name}</span>
-          <button disabled={chat.busy || chat.loading} onClick={() => chat.pickCat(chat.persona.id, chat.pending?.fresh, false)}>{t('Switch to single cat')}</button>
-        </div>}
         {chat.busy && !chat.temporary && <p className="run-notice" role="status">{t('The agent runs in this tab. Switching chats, closing this tab, or reloading it stops the current reply immediately. Saved messages stay in your history.')} </p>}
         {chat.forkPoint && <div className="fork-notice" role="status">{t('Your next message will start a branch here.')} <button onClick={chat.cancelFork}>{t('Cancel')}</button>
         </div>}
-        {chat.pending && !chat.busy && (chat.hasContent || project) ?
-          <label className="isolation-notice cat-context">
-            <input type="checkbox" checked={chat.pending.fresh} onChange={e => chat.pickCat(chat.persona.id, e.target.checked)} />
-            <span><strong>{t('Only this question')}</strong> {chat.pending.fresh
-              ? t('Start with your next message and its files. This branch will skip earlier chats and project context.')
-              : chat.context.isolated ? t('Only this question and its follow-ups are shared. Earlier messages and project context stay here.')
-              : t('{name} can use this conversation as context.', { name: chat.persona.name })}</span>
-          </label> :
+        {chat.pending?.fresh && !chat.busy && (chat.hasContent || project) ?
+          <div className="isolation-notice cat-context" role="status">
+            <Icon name="lock" size={14} />
+            <span><strong>{t('Only this question')}</strong> {t('Start with your next message and its files. This branch will skip earlier chats and project context.')}</span>
+            <button className="icon-button" aria-label={t('Cancel')} onClick={() => chat.pickCat(chat.persona.id, false)}><Icon name="close" size={14} /></button>
+          </div> :
           chat.context.isolated && <p className="isolation-notice"><Icon name="lock" size={14} />{t('Only this question and its follow-ups are shared. Earlier messages and project context stay here.')}</p>}
         {notice && <p role="status" className="composer-notice"><Icon name="check" size={15} />{feedback(notice)}
           <button className="icon-button" onClick={() => setNotice('')} aria-label={t('Close')}><Icon name="close" size={14} /></button></p>}
@@ -202,7 +198,7 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
         {chat.error && <p role="alert" className="chat-alert">{feedback(chat.error)} <button onClick={openModel}>{configured ? t('Switch model') : t('Connect model')}</button></p>}
         {empty && suggestion && <p className="composer-recap"><strong>{t('Recap')}</strong> {suggestion.recap}</p>}
         <ChatComposer chat={chat} suggestion={suggestion?.prompt} modelId={model.record?.value.id ?? ''}
-          settings={asr} voiceRevision={voiceRevision} configured={configured} onModel={openModel}
+          settings={asr} voiceRevision={voiceRevision} configured={configured} onModel={openModel} onVoiceSetup={() => setPanel('voice')}
           callButton={<VoiceCall key={voiceRevision} chat={chat} audio={audio} asr={configured ? asr : undefined} assistantName={assistantName}
             onSetup={() => setPanel('voice')} onSend={() => { follow.current = true; setNotice('') }}
             onHangUp={() => compose()} />}

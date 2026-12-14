@@ -8,6 +8,7 @@ import AttachmentThumbnail from './AttachmentThumbnail'
 import Icon from './Icon'
 import CatFace from './CatFace'
 import BookmarkButton from './BookmarkButton'
+import Modal from './Modal'
 import UserAvatar from './UserAvatar'
 import { spokenText } from '../chat/tts'
 import { messageText } from '../chat/types'
@@ -102,7 +103,8 @@ interface Props extends ArtifactActions {
   compact?: boolean
   avatar?: string
   showActions?: boolean
-  answerActions?: ReactNode
+  answerActions?: (onDone?: () => void) => ReactNode
+  latest?: boolean
   locked?: boolean
   addressedTo?: string
   onMention?: (id: string) => void
@@ -116,9 +118,10 @@ interface Props extends ArtifactActions {
 }
 
 export default function MessageBubble({ avatar, focused, message, onRead, playing, siblings, onEdit, onFork, onSwitch, artifacts, onArtifact, compact, showActions = true,
-  locked, onConnect, onBookmark, answerActions, addressedTo, onMention }: Props) {
+  locked, onConnect, onBookmark, answerActions, addressedTo, onMention, latest }: Props) {
   const { t, locale } = useI18n()
   const [draft, setDraft] = useState<string | null>(null)
+  const [actions, setActions] = useState(false)
   const article = useRef<HTMLElement>(null)
   useEffect(() => {
     if (focused) article.current?.scrollIntoView({ block: 'center' })
@@ -142,19 +145,26 @@ export default function MessageBubble({ avatar, focused, message, onRead, playin
     <button aria-label={t('Next branch')} disabled={locked || position === siblings.length - 1} onClick={() => onSwitch(siblings[position + 1])}>›</button>
   </div>
   if (compact && !message.parts.length && !answerActions) return versions || null
+  const name = user ? t('You') : image ? t('Generated image') : message.type === 'tool' ? t('Tool') : message.assistantName ?? t('Huajuan')
+  const byline = <>
+    {message.type === 'bot' && <CatFace id={message.assistantId} name={message.assistantName} size={31} />}
+    <strong>{name}</strong>
+  </>
+  const lastAnswer = !!latest && !!answerActions
+  const more = showActions && draft === null && <button type="button" className="icon-button message-more" aria-haspopup="dialog"
+    aria-label={t('More actions')} title={t('More actions')} onClick={() => setActions(true)}><Icon name="more" size={20} /></button>
+  const close = () => setActions(false)
   return (
     <article ref={article} data-search-hit={focused || undefined} className={compact ? 'compact-message' : user ? 'message user' : 'message assistant'}>
-      {!compact && <header className="message-byline">
-        {user && (avatar || addressedTo) && <UserAvatar src={avatar} size={24} />}
-        {message.type === 'bot' && <CatFace id={message.assistantId} name={message.assistantName} size={28} />}
-        <strong title={message.assistantName}>{user ? t('You') : image ? t('Generated image') : message.type === 'tool' ? t('Tool') : message.assistantName ?? t('Huajuan')}</strong>
-        {addressedTo && <span className="addressed-to" title={t('Addressed to {name}', { name: addressedTo })}>@{addressedTo}</span>}
-        {onMention && message.assistantId && <button className="byline-mention" disabled={locked}
-          onClick={() => onMention(message.assistantId!)} title={t('Ask {name} to reply', { name: message.assistantName ?? '' })}
-          aria-label={t('Ask {name} to reply', { name: message.assistantName ?? '' })}>@</button>}
-        {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>}
+      {!compact && !user && <header className="message-byline">
+        {onMention && message.assistantId ? <button className="speaker-name" disabled={locked}
+          onClick={() => onMention(message.assistantId!)} title={t('Ask {name} to reply', { name })}
+          aria-label={t('Ask {name} to reply', { name })}>{byline}</button> : byline}
+        {!lastAnswer && more}
       </header>}
+      {user && <><span className="sr-only">{name}</span>{more}</>}
       <div className="message-body">
+        {addressedTo && <span className="addressed-to" title={t('Addressed to {name}', { name: addressedTo })}>@{addressedTo}</span>}
         {draft === null ? <MessageContent message={message} artifacts={artifacts} onArtifact={onArtifact} /> : (
           <>
             <textarea autoFocus aria-label={t('Edit message')} rows={3} value={draft} onChange={event => setDraft(event.target.value)} />
@@ -165,19 +175,33 @@ export default function MessageBubble({ avatar, focused, message, onRead, playin
           </>
         )}
       </div>
-      {draft === null && showActions && <div className="message-actions">
+      {user && avatar && <UserAvatar src={avatar} size={28} />}
+      {draft === null && showActions && (lastAnswer || compact || versions || playing) && <div className="message-actions">
         {versions}
-        {onRead && spokenText(message) && <button className="edit-message" onClick={() => onRead(message)}>
-          {playing ? t('Stop reading') : t('Read aloud')}
-        </button>}
-        {user && <button className="edit-message" disabled={locked} onClick={() => setDraft(messageText(message))}><Icon name="pen" size={12} />{t('Edit')}</button>}
-        <button className="edit-message" disabled={locked} aria-label={compact ? t('Branch from here') : undefined}
-          title={compact ? t('Branch from here') : undefined} onClick={() => user && onConnect ? onConnect() : onFork(message)}>
-          <Icon name="fork" size={13} />{!compact && (user ? t('New reply') : t('Continue with this version'))}
-        </button>
-        {onBookmark && <BookmarkButton disabled={locked} saved={!!message.bookmarked} onChange={onBookmark} />}
-        {answerActions}
+        {lastAnswer && answerActions()}
+        {playing && onRead && <button className="edit-message" onClick={() => onRead(message)}><Icon name="stop" size={14} />{t('Stop reading')}</button>}
+        {(lastAnswer || compact) && more}
       </div>}
+      {actions && <Modal title={name} className="action-sheet" onClose={close}>
+        <div className="sheet-body action-options">
+          {Number.isFinite(timestamp.getTime()) && <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleString(locale)}</time>}
+          {!lastAnswer && answerActions?.(close)}
+          {onRead && spokenText(message) && <button onClick={() => { close(); onRead(message) }}><Icon name="volume" />
+            {playing ? t('Stop reading') : t('Read aloud')}
+          </button>}
+          {user && <button className="edit-message" disabled={locked} onClick={() => { close(); setDraft(messageText(message)) }}>
+            <Icon name="pen" />{t('Edit')}
+          </button>}
+          <button className="fork-message" disabled={locked} onClick={() => {
+            close()
+            if (user && onConnect) onConnect()
+            else onFork(message)
+          }}>
+            <Icon name="fork" />{compact ? t('Branch from here') : user ? t('New reply') : t('Continue with this version')}
+          </button>
+          {onBookmark && <BookmarkButton labeled disabled={locked} saved={!!message.bookmarked} onChange={async saved => { await onBookmark(saved); close() }} />}
+        </div>
+      </Modal>}
     </article>
   )
 }

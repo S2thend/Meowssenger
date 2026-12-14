@@ -32,6 +32,30 @@ interface Props {
   onCollapse: () => void
 }
 
+export function CompactSidebar({ user, onUser, onNew, onExpand, savedChatsAvailable, temporary, onSearch, onWorks,
+  mcpStatus, onMcp, settings, onSettings }: Omit<Props, 'onCollapse'> & { onExpand: () => void }) {
+  const { t } = useI18n()
+  const create = temporary ? t('Back to saved chats') : t('New chat')
+  return <nav className="compact-sidebar" aria-label={t('Workspace navigation')}>
+    <button className="brand-mark" onClick={onExpand} title={t('Open sidebar')} aria-label={t('Open sidebar')}>
+      <Icon name="cat" size={25} />
+    </button>
+    {savedChatsAvailable && <button className="icon-button rail-new" aria-label={create} title={create} onClick={onNew}>
+      <Icon name="new" size={22} />
+    </button>}
+    {savedChatsAvailable && !temporary && <>
+      <button className="icon-button" aria-label={t('Search chats')} title={t('Search chats') + ' · Ctrl/⌘ K'} onClick={onSearch}><Icon name="search" size={20} /></button>
+      <button className="icon-button" aria-label={t('My works')} title={t('My works')} onClick={onWorks}><Icon name="collection" size={21} /></button>
+      <button className="icon-button" aria-label={t('Projects')} title={t('Projects')} onClick={onExpand}><Icon name="folder" size={20} /></button>
+    </>}
+    <div className="rail-bottom">
+      {mcpStatus && <button className="icon-button rail-warning" aria-label={mcpStatus} title={mcpStatus} onClick={onMcp}><Icon name="plug" size={20} /></button>}
+      <button className="icon-button rail-settings" aria-label={t('Settings')} title={t('Settings')} onClick={onSettings} aria-current={settings ? 'page' : undefined}><Icon name="settings" size={20} /></button>
+      {user && <button className="icon-button" aria-label={t('Manage local user')} title={user.name || t('Default user')} onClick={onUser}><UserAvatar src={user.avatar} size={31} /></button>}
+    </div>
+  </nav>
+}
+
 export default function ChatHistorySideBar({ user, onUser, onSwitch, projects, project, onProject, onEditProject, onSearch, onMove, mcpStatus, onMcp, onWorks, history, current, settings, savedChatsAvailable, temporary, onTemporary, onNew, onSelect, onRemove, onManage, onSettings, onCollapse }: Props) {
   const { t } = useI18n()
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})

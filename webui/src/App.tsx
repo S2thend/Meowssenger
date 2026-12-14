@@ -7,7 +7,8 @@ import SettingsView, { type SettingsTab } from './views/SettingsView'
 import ChatView from './views/ChatView'
 import FirstConnection from './views/FirstConnection'
 import ChatManager from './components/ChatManager'
-import ChatHistorySideBar from './components/ChatHistorySideBar'
+import ChatHistorySideBar, { CompactSidebar } from './components/ChatHistorySideBar'
+import type { ModelPanel } from './views/ModelSettingsForm'
 import AppTopNavBar, { Appearance } from './components/AppTopNavBar'
 import { useAutoSuggest } from './chat/useAutoSuggest'
 import { useChat } from './chat/useChat'
@@ -36,7 +37,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
   const [entry, setEntry] = useState<'start' | 'connected' | 'workspace'>('start')
   const [tab, setTab] = useState<SettingsTab>('model')
   const [library, setLibrary] = useState<'demo' | 'works'>()
-  const [collapsed, setCollapsed] = useState(false)
+  const [panel, setPanel] = useState<ModelPanel>()
+  const [collapsed, setCollapsed] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
   const [managing, setManaging] = useState(false)
@@ -102,6 +104,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
 
   function closeDrawer() { drawer.current?.close() }
   function openChat(target: Destination) {
+    setPanel(undefined)
     setEntry('workspace')
     if (target.mode === 'users') { chat.stop(); onSwitch(); return }
     if (target.mode === 'temporary') chat.startTemporary()
@@ -128,7 +131,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
     project: chat.project, projects: chat.projects, onProject: openProject, onEditProject: editProject,
     onSearch: () => search(chat.project?.id), onMove: (item: HistoryItem) => { closeDrawer(); setMoving(item) },
     mcpStatus: !mcp.loading && (mcp.error || mcp.servers.some(server => server.error)) ? mcp.label : undefined,
-    onMcp: () => { closeDrawer(); setTab('mcp'); setSettings(true) },
+    onMcp: () => { closeDrawer(); setPanel(undefined); setTab('mcp'); setSettings(true) },
     onWorks: () => { closeDrawer(); setLibrary('works') },
     history: chat.history, current: chat.id, settings,
     savedChatsAvailable: chat.availability === 'available', temporary: chat.temporary,
@@ -137,7 +140,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
     onSelect: (id: string) => requestChat({ mode: 'saved', id }),
     onRemove: setChatToDelete,
     onManage: () => { closeDrawer(); setManaging(true) },
-    onSettings: () => { if (!settings) setTab('model'); setSettings(true); closeDrawer() },
+    onSettings: () => { if (!settings) setTab('model'); setPanel(undefined); setSettings(true); closeDrawer() },
   }
   const title = settings ? t('Settings') : chat.temporary ? t('Temporary chat') : chat.history.find(item => item.id === chat.id)?.name || t('New chat')
 
@@ -156,7 +159,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
       {firstRun ? chat.availability === 'checking' ? null :
         <FirstConnection model={model} onSkip={() => setEntry('workspace')}
           onDemo={() => setLibrary('demo')} onConnected={() => setEntry('connected')} /> : <>
-      {!collapsed && <div className="desktop-sidebar"><ChatHistorySideBar {...sidebar} onCollapse={() => setCollapsed(true)} /></div>}
+      {collapsed ? <CompactSidebar {...sidebar} onExpand={() => setCollapsed(false)} /> :
+        <div className="desktop-sidebar"><ChatHistorySideBar {...sidebar} onCollapse={() => setCollapsed(true)} /></div>}
       <dialog ref={drawer} className="mobile-drawer" aria-label={t('Workspace navigation')} onClose={() => setDrawerOpen(false)}
         onClick={event => { if (event.target === event.currentTarget) closeDrawer() }}>
         {drawerOpen && <ChatHistorySideBar {...sidebar} onCollapse={closeDrawer} />}
@@ -204,6 +208,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
       {managing && <ChatManager chat={chat} onClose={() => setManaging(false)} />}
       <div className="workspace-main">
         <AppTopNavBar title={title} settings={settings} collapsed={collapsed}
+          modelId={!settings && modelConfigured(model.record?.value) ? model.record?.value.id : undefined}
+          onModel={() => setPanel('switch')} busy={chat.busy}
           onNew={!settings && !chat.temporary && sidebar.savedChatsAvailable ? sidebar.onNew : undefined}
           project={!settings ? chat.project?.name : undefined} onProject={() => { if (chat.project) openProject(chat.project.id) }}
           onWorkspace={() => settings ? setSettings(false) : chat.project && sidebar.onNew()} onSidebar={() => {
@@ -217,7 +223,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
         {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={!user ? appearance : undefined} tools={tools} mcp={mcp} model={model}
           onManageUser={user ? sidebar.onUser : undefined}
           onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView onDemo={() => setLibrary('demo')} avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
-          connected={entry === 'connected'} suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
+          panel={panel} setPanel={setPanel} connected={entry === 'connected'} suggestion={suggestion}
+          key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
       </>}
     </div>

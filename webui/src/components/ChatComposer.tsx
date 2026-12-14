@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/useI18n'
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type RefObject } from 'react'
 import { isDeepSeekFlash, readAttachment } from '../chat/attachments'
 import { errorMessage, type AttachmentPart } from '../chat/types'
 
@@ -10,11 +10,14 @@ import type { AsrSettings } from '../chat/settings'
 import type { useChat } from '../chat/useChat'
 import type { Draft } from '../chat/drafts'
 import CatFace from './CatFace'
-import { promptOptions } from '../chat/systemPrompts'
+import Modal from './Modal'
 import SystemPromptForm from './SystemPromptForm'
 import SpeakerPicker from './SpeakerPicker'
 
+const WorksLibrary = lazy(() => import('./WorksLibrary'))
+
 interface Props {
+  onVoiceSetup: () => void
   suggestion?: string
   chat: ReturnType<typeof useChat>
   modelId: string
@@ -29,12 +32,12 @@ interface Props {
   onSend: (accepted: () => void) => void
 }
 
-export default function ChatComposer({ chat, modelId, configured, onModel, settings, voiceRevision, callButton, suggestion, draft, onChange, onSend, textarea }: Props) {
+export default function ChatComposer({ chat, modelId, configured, onModel, onVoiceSetup, settings, voiceRevision, callButton, suggestion, draft, onChange, onSend, textarea }: Props) {
   const { id, busy, loading, temporary, prompts, drafts, persona, uploadProgress: progress } = chat
   const { text: value, files, reading } = draft
   const assistantName = persona.name
-  const shortName = Array.from(assistantName).slice(0, 12).join('')
-  const { t, feedback, locale } = useI18n()
+  const { t, feedback } = useI18n()
+  const [adding, setAdding] = useState<'choose' | 'work'>()
   const promptDialog = useRef<HTMLDialogElement>(null)
   const [managingPrompts, setManagingPrompts] = useState(false)
   const [mention, setMention] = useState<'button' | 'typed'>()
@@ -72,9 +75,30 @@ export default function ChatComposer({ chat, modelId, configured, onModel, setti
   }
 
   return (<>
-    {mention && prompts.record && <SpeakerPicker chat={chat} onClose={() => { setMention(undefined); resumeTyping() }}
-      onChoose={(catId, group) => {
-        chat.pickCat(catId, chat.pending?.fresh, group)
+    {adding === 'choose' && <Modal className="action-sheet" title={t('Add to your message')} onClose={() => setAdding(undefined)}>
+      <div className="sheet-body action-options">
+        <button onClick={() => { setAdding(undefined); input.current?.click() }}>
+          <Icon name="attach" />{t('Attach files')}
+        </button>
+        {!temporary && <button onClick={() => setAdding('work')}>
+          <Icon name="collection" />{t('Reference a work')}
+        </button>}
+        <button onClick={() => { setAdding(undefined); if (settings?.endpoint) setVoice(true); else onVoiceSetup() }}>
+          <Icon name="microphone" />{settings?.endpoint ? t('Voice input') : t('Set up voice')}
+        </button>
+      </div>
+    </Modal>}
+    {adding === 'work' && <Suspense fallback={<p role="status">{t('Reading works…')}</p>}>
+      <WorksLibrary chat={chat} onClose={() => setAdding(undefined)} onInsert={part => {
+        drafts.change(id, { files: [...drafts.get(id).files, part] })
+        setAdding(undefined)
+        resumeTyping()
+      }} />
+    </Suspense>}
+    {mention && prompts.record && <SpeakerPicker chat={chat} typed={mention === 'typed'}
+      onManage={() => { setMention(undefined); setManagingPrompts(true) }} onClose={() => { setMention(undefined); resumeTyping() }}
+      onChoose={(catId, group, fresh) => {
+        chat.pickCat(catId, fresh, group)
         if (mention === 'typed' && drafts.get(id).text === '@') onChange('')
         setMention(undefined)
         resumeTyping()
@@ -126,10 +150,7 @@ export default function ChatComposer({ chat, modelId, configured, onModel, setti
             event.currentTarget.form?.requestSubmit()
           }
         }}
-        placeholder={busy ? t('Waiting for a reply…') : t('Message {name}…', { name: shortName })} disabled={busy || loading} />
-        {prompts.record && <button type="button" className="mention-trigger" aria-label={t('Choose a cat to reply in the group')}
-          aria-haspopup="dialog" disabled={busy || loading} title={t('Choose a cat to reply in the group')}
-          onClick={() => setMention('button')}>@</button>}
+        placeholder={busy ? t('Waiting for a reply…') : chat.hasContent ? t('Keep chatting…') : t('Write a message…')} disabled={busy || loading} />
       </div>}
       <div className="composer-tools">
         <input ref={input} type="file" multiple hidden onChange={event => {
@@ -137,33 +158,18 @@ export default function ChatComposer({ chat, modelId, configured, onModel, setti
           event.currentTarget.value = ''
           void attach(selected)
         }} />
-        <button type="button" disabled={busy || loading || reading} aria-label={t('Attach files')} title={t('Attach text, images, or PDFs')} className="icon-button attach" onClick={() => input.current?.click()}><Icon name="attach" /></button>
-        {settings?.endpoint && <button type="button" className="icon-button attach" disabled={busy || loading}
-          aria-label={voiceMode ? t('Switch to typing') : t('Switch to voice input')}
-          title={voiceMode ? t('Switch to typing') : t('Switch to voice input')}
-          onClick={() => voiceMode ? resumeTyping() : setVoice(true)}>
-          <Icon name={voiceMode ? 'keyboard' : 'microphone'} />
-        </button>}
-        {prompts.record && <label className="prompt-picker" title={t('Switch cat in this chat') + ' · ' + assistantName}>
-          <CatFace id={persona.id} /><span>{chat.group && '@'}{assistantName}</span><Icon name="right" size={12} />
-          <select value={persona.id} disabled={busy || loading} aria-label={t('Switch cat in this chat')}
-            onChange={event => {
-              const value = event.target.value
-              if (!value) setManagingPrompts(true)
-              else if (value === '@') setMention('button')
-              else if (value === '@single') chat.pickCat(persona.id, chat.pending?.fresh, false)
-              else chat.pickCat(value, chat.pending?.fresh)
-            }}>
-            {promptOptions(prompts.record.value, locale).map(option =>
-              <option key={option.id} value={option.id}>{option.name} · {option.trait}</option>)}
-            <option value="@">{'@ ' + t('Choose who replies')}</option>
-            {chat.group && <option value="@single">{t('Switch to single cat')}</option>}
-            <option value="">{t('Manage prompts…')}</option>
-          </select>
-        </label>}
-        {configured && <button type="button" className="model-label" title={t('Switch model') + ' · ' + modelId}
-          aria-label={t('Switch model') + ' · ' + modelId} disabled={busy} onClick={onModel}>
-          <Icon name="chip" size={15} /><span>{modelId}</span><Icon name="down" size={12} />
+        <button type="button" className="icon-button attach" disabled={busy || loading || reading}
+          aria-label={voiceMode ? t('Switch to typing') : t('Add to your message')}
+          title={voiceMode ? t('Switch to typing') : t('Add to your message')}
+          aria-haspopup={voiceMode ? undefined : 'dialog'} onClick={() => voiceMode ? resumeTyping() : setAdding('choose')}>
+          <Icon name={voiceMode ? 'keyboard' : 'new'} size={21} />
+        </button>
+        {prompts.record && <button type="button" className="prompt-picker" aria-haspopup="dialog" disabled={busy || loading}
+          title={t('Switch cat in this chat') + ' · ' + assistantName}
+          aria-label={t('Who replies next?') + ' ' + (chat.group ? t('Group chat') + ' · @' : '') + assistantName}
+          onClick={() => setMention('button')}>
+          <CatFace id={persona.id} />
+          <span>{chat.group && <><b>{t('Group chat')} · </b>@</>}{assistantName}</span><Icon name="down" size={13} />
         </button>}
         {!voiceMode && callButton}
         {!configured && !busy ? <button type="submit" className="connect-button primary" disabled={!canSend}>

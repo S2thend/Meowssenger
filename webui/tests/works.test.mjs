@@ -5,7 +5,7 @@ import { copyUserSettings, listUsers, lockUser, unlockUser } from '../src/chat/l
 import { deleteHistory, importHistory, loadHistory, saveBranch, setBookmark, visitChats } from '../src/chat/storage.ts'
 import { indexNodes, newNode, pathTo } from '../src/chat/messageTree.ts'
 import { matchingBranch } from '../src/chat/history-search.ts'
-import { chatWorks, workGroups, openWork } from '../src/chat/works.ts'
+import { chatWorks, workGroups, openWork, workAttachment } from '../src/chat/works.ts'
 import { saveLetters, savedLetters } from '../src/chat/letter.ts'
 import { readArtifacts } from '../src/chat/artifacts.ts'
 
@@ -46,6 +46,7 @@ test('work versions respect sibling branches, ignore failed or unrelated calls a
   assert.equal(workGroups(works, 'broken', false).length, 0)
   const opened = versions.map(value => openWork(chat.tree, value).artifact)
   assert.deepEqual(opened.map(a => a.content), ['original', 'green text', 'blue text'])
+  assert.equal(workAttachment(versions[2], openWork(chat.tree, versions[2])).payload.data, 'blue text')
   assert.equal(new Set(opened.map(item => item.revision)).size, 3)
   const selected = matchingBranch(chat.tree, versions[2].nodeId)
   assert.equal(selected.leafId, versions[2].nodeId)
@@ -71,7 +72,22 @@ test('only generated images, supported code and saved answer text enter the cata
   assert.equal(works[1].title, 'A small program')
   assert.doesNotMatch(JSON.stringify(works), /secret|cGljdHVyZQ|ignored/)
   assert.equal(openWork(tree, works[2]).message.parts[0].payload.data, image.payload.data)
+  const refs = works.map(work => workAttachment(work, openWork(tree, work)).payload)
+  assert.deepEqual(refs.map(ref => ref.data), ['print(42)', '**A small program**', image.payload.data])
+  assert.equal(refs[0].mime, 'text/plain')
+  assert.equal(refs[2].mime, 'image/png')
+  assert.notEqual(refs[2].id, image.payload.id)
+  assert.doesNotMatch(JSON.stringify(refs), /secret|Private note|ignored/)
   assert.deepEqual(workGroups(works, '', true).map(item => item.latest), [works[1]])
+})
+
+test('referencing a map omits route geometry and app storage references', () => {
+  const work = { title: 'Trip', kind: 'map' }
+  const marker = { name: 'Museum', lng: 3, lat: 2 }
+  const { payload } = workAttachment(work, { artifact: { type: 'map', content: {
+    markers: [marker], coordinateSystem: 'WGS84', routes: [{ name: 'Walk', lines: [[[1, 2], [3, 4]]] }],
+  } } })
+  assert.deepEqual(JSON.parse(payload.data), { markers: [marker], coordinateSystem: 'WGS84', routes: [{ name: 'Walk' }] })
 })
 
 test('bookmarks merge with concurrent edits, preserve the active branch and vanish with the source chat', async t => {

@@ -2,7 +2,7 @@ import { isArtifactTool, readArtifacts, type Artifact, type ArtifactRevisions } 
 import { indexNodes, pathTo, type MessageNode, type MessageTree } from './messageTree.ts'
 import type { StoredConversation } from './storage.ts'
 import { spokenText } from './tts.ts'
-import { textParts } from './types.ts'
+import { messageText, newChatId, textParts, type AttachmentPart } from './types.ts'
 
 type Kind = Artifact['type'] | 'answer' | 'image'
 export type Work = {
@@ -110,4 +110,25 @@ export function openWork(tree: MessageTree, work: Work) {
   readArtifacts(pathTo(byId, node.id), undefined, revisions)
   const artifact = revisions.get(part)
   if (artifact) return { artifact }
+}
+
+// Snapshot the exact preview, without the source chat, reasoning, file IDs or
+// detailed route geometry. The regular draft pipeline controls when it is sent.
+export function workAttachment(work: Work, preview: NonNullable<ReturnType<typeof openWork>>): AttachmentPart {
+  const id = newChatId()
+  const { artifact, message } = preview
+  const image = message?.parts[0]
+  if (image?.type === 'attachment') {
+    if (image.payload.omitted) throw new Error('Attachment not included')
+    const { name, mime, data } = image.payload
+    return { type: 'attachment', payload: { id, name, mime, data } }
+  }
+  let data: string
+  if (message) data = messageText(message)
+  else if (artifact.type === 'map') {
+    const { markers, routes, coordinateSystem } = artifact.content
+    data = JSON.stringify({ coordinateSystem, markers, routes: routes.map(({ name, detail, group }) => ({ name, detail, group })) })
+  } else if (artifact.type === 'amap_route') data = JSON.stringify(artifact.content)
+  else data = artifact.content
+  return { type: 'attachment', payload: { id, name: work.title.slice(0, 96) + '.txt', mime: 'text/plain', data } }
 }

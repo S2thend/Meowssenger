@@ -32,6 +32,9 @@
 .work-content .generated-image > button img { max-width: 100%; max-height: 62dvh; }
 .work-content .generated-image figcaption { text-align: center; }
 .preview-sheet > p { padding: var(--inset); }
+.insert-work { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px var(--inset); border-top: 1px solid var(--line); margin-top: auto; }
+.insert-work p { font-size: 12px; color: var(--sub); }
+.insert-work button { margin-left: auto; flex: none; }
 @media (max-width: 760px) {
   .sheet.works-sheet, .sheet.preview-sheet[open] {
     width: 100%; height: 100dvh; max-height: none; border: none; border-radius: 0;

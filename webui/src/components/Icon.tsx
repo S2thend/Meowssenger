@@ -1,4 +1,6 @@
 const paths = {
+  more: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
+  volume: 'M3 9h4l5-4v14l-5-4H3Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
   external: 'M14 4h6v6m0-6L9 15M10 5H4v15h15v-6',
   collection: 'M4 4v16M8 4v16M12 6v14M16 4l5 15M3 20h11',
   bookmark: 'M6 4h12v17l-6-4-6 4z',

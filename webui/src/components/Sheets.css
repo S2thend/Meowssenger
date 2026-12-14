@@ -16,6 +16,12 @@
 .sheet-body { padding: 18px var(--inset) var(--inset); }
 .sheet p { overflow-wrap: anywhere; }
 .sheet button:disabled { opacity: .6; }
+.sheet.action-sheet, .sheet.speaker-picker { width: min(400px, calc(100% - 24px)); }
+.action-options { display: grid; gap: 3px; }
+.action-options > time { color: var(--sub); font-size: 12px; padding: 0 12px 5px; }
+.action-options > button { justify-content: flex-start; font-size: 14px; color: var(--ink); margin: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; width: 100%; text-align: left; padding: 8px 12px; border-radius: 10px; }
+.action-options > button:hover { background: var(--hover); }
+.action-options > button svg { color: var(--accent); flex: none; }
 .segmented { display: flex; gap: 3px; padding: 4px; border-radius: 12px; background: var(--rail); }
 .segmented button { flex: 1; padding: 7px 12px; font-weight: 550; font-size: 13px; border-radius: 9px; color: var(--sub); }
 .segmented button[aria-pressed=true] { color: var(--accent); background: var(--paper); box-shadow: 0 1px 3px #26361c18; }
@@ -77,6 +83,7 @@
 .model-save .config-button { padding-block: 9px; }
 @media (max-width: 760px) {
   .sheet { --inset: 16px; width: calc(100% - 16px); max-height: calc(100dvh - 20px); border-radius: 18px; }
+  .sheet.action-sheet, .sheet.speaker-picker { margin: auto auto max(12px, env(safe-area-inset-bottom)); }
   .sheet .sheet-heading { padding-block: 10px; }
   .sheet-heading h2 { font-size: 18px; }
   .sheet .icon-button, .sheet button, .sheet select, .sheet label:has(input[type=checkbox]), .sheet summary,

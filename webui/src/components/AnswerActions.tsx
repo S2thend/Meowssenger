@@ -15,6 +15,7 @@ interface Props {
   turn: AnswerTurn
   onCompose: (prompt?: string) => void
   onConnect?: () => void
+  onDone?: () => void
 }
 
 function AskCat({ chat, turn, onCompose, onClose }: Props & { onClose: () => void }) {
@@ -61,29 +62,23 @@ function AskCat({ chat, turn, onCompose, onClose }: Props & { onClose: () => voi
   </Modal>
 }
 
-export default function AnswerActions({ chat, turn, onCompose, onConnect }: Props) {
+export default function AnswerActions({ chat, turn, onCompose, onConnect, onDone }: Props) {
   const { t } = useI18n()
   const [panel, setPanel] = useState<'ask' | 'compare'>()
   const disabled = chat.busy || chat.loading
   function continueFrom(version: AnswerVersion) {
     setPanel(undefined)
+    onDone?.()
     void chat.switchBranch(version.root.id, version.tail.id).then(() => onCompose())
   }
   const name = (version: AnswerVersion) => version.root.assistantName ?? t('Huajuan')
   return <>
     <button className="edit-message ask-again" disabled={disabled || !chat.prompts.record}
-      onClick={onConnect ?? (() => setPanel('ask'))}><Icon name="cat" size={15} />{t('Ask another cat')}</button>
-    {turn.versions.length > 1 && <div className="answer-versions" role="group" aria-label={t('Message versions')}>
-      {turn.versions.map((version, index) =>
-        <button key={version.root.id} disabled={disabled} aria-pressed={turn.active.id === version.root.id}
-          onClick={() => void chat.switchBranch(version.root.id)} title={t('Version {n}', { n: index + 1 }) + ' · ' + name(version)}>
-          <CatFace id={version.root.assistantId} name={version.root.assistantName} size={22} /><span>{name(version)}</span><small>{index + 1}</small>
-        </button>)}
-      <button className="compare-button" disabled={disabled} onClick={() => setPanel('compare')}>
-        <Icon name="compare" size={15} />{t('Compare')}
-      </button>
-    </div>}
-    {panel === 'ask' && chat.prompts.record && <AskCat chat={chat} turn={turn} onCompose={onCompose} onClose={() => setPanel(undefined)} />}
+      onClick={onConnect ? () => { onDone?.(); onConnect() } : () => setPanel('ask')}><Icon name="cat" size={15} />{t('Ask another cat')}</button>
+    {turn.versions.length > 1 && <button className="edit-message compare-button" disabled={disabled} onClick={() => setPanel('compare')}>
+      <Icon name="compare" size={15} />{t('Compare {count} versions', { count: turn.versions.length })}
+    </button>}
+    {panel === 'ask' && chat.prompts.record && <AskCat chat={chat} turn={turn} onCompose={onCompose} onClose={() => { setPanel(undefined); onDone?.() }} />}
     {panel === 'compare' && <Modal title={t('Compare answers')} className="compare-sheet" onClose={() => setPanel(undefined)}>
       <div className="sheet-body">
         <p className="question-quote">{messageText(turn.question)}</p>
@@ -92,7 +87,14 @@ export default function AnswerActions({ chat, turn, onCompose, onConnect }: Prop
             <h3><CatFace id={version.root.assistantId} name={version.root.assistantName} size={32} /><strong>{name(version)}</strong><small>{t('Version {n}', { n: index + 1 })}</small></h3>
             {(turn.question.questionOnly || version.root.questionOnly) && <span className="isolation-badge"><Icon name="lock" size={13} />{t('Only this question')}</span>}
             <div className="message-body"><MessageMarkdown text={version.nodes.map(spokenText).filter(Boolean).join('\n\n') || t('View in chat for tools or attachments.')} /></div>
-            <button className="config-button" onClick={() => continueFrom(version)}>{t('Continue with this version')}<Icon name="right" size={14} /></button>
+            <div className="compare-actions">
+              <button className="config-button" aria-pressed={version.root.id === turn.active.id} disabled={disabled} onClick={() => {
+                setPanel(undefined)
+                onDone?.()
+                void chat.switchBranch(version.root.id)
+              }}>{version.root.id === turn.active.id ? t('Current version') : t('View this branch')}</button>
+              <button className="config-button" disabled={disabled} onClick={() => continueFrom(version)}>{t('Continue with this version')}<Icon name="right" size={14} /></button>
+            </div>
           </section>)}
         </div>
       </div>

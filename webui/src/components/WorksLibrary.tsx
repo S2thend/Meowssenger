@@ -1,10 +1,10 @@
 import './WorksLibrary.css'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../i18n/useI18n'
-import { errorMessage } from '../chat/types'
+import { errorMessage, type AttachmentPart } from '../chat/types'
 import type { useChat } from '../chat/useChat'
 import { visitChats, loadHistory } from '../chat/storage'
-import { chatWorks, workGroups, openWork, type Work } from '../chat/works'
+import { chatWorks, workGroups, openWork, workAttachment, type Work } from '../chat/works'
 import { letterCats, savedLetters, type LetterCat } from '../chat/letter'
 import { presetPrompts } from '../chat/systemPrompts'
 import Modal from './Modal'
@@ -20,13 +20,13 @@ const kinds = {
   javascript: ['code', 'Code'], python: ['code', 'Code'], map: ['pin', 'Map'], amap_route: ['pin', 'Map'],
 } as const
 
-interface Props {
+type Insert = (attachment: AttachmentPart) => void
+type Props = {
   chat: ReturnType<typeof useChat>
-  onSource: (id: string, node: string) => void
   onClose: () => void
-}
+} & ({ onSource: (id: string, node: string) => void; onInsert?: never } | { onInsert: Insert; onSource?: never })
 
-function Preview({ work }: { work: Work }) {
+function Preview({ work, onInsert }: { work: Work; onInsert?: Insert }) {
   const { t, feedback } = useI18n()
   const [data, setData] = useState<ReturnType<typeof openWork>>()
   const [error, setError] = useState('')
@@ -47,10 +47,16 @@ function Preview({ work }: { work: Work }) {
     {data.artifact ? <ArtifactPanel artifact={data.artifact} /> : <div className="message-body work-content">
       <MessageContent message={data.message} artifacts={new WeakMap()} onArtifact={() => {}} />
     </div>}
+    {onInsert && <footer className="insert-work">
+      {(work.kind === 'map' || work.kind === 'amap_route') && <p>{t('Sending this draft shares the referenced places and their coordinates.')}</p>}
+      <button className="primary" onClick={() => onInsert(workAttachment(work, data))}>
+        <Icon name="new" size={17} />{t('Add to draft')}
+      </button>
+    </footer>}
   </Suspense>
 }
 
-export default function WorksLibrary({ chat, onClose, onSource }: Props) {
+export default function WorksLibrary({ chat, onClose, onSource, onInsert }: Props) {
   const { locale, t, feedback } = useI18n()
   const [items, setItems] = useState<Work[]>()
   const [error, setError] = useState('')
@@ -87,7 +93,7 @@ export default function WorksLibrary({ chat, onClose, onSource }: Props) {
       }} />
   }
   const current = selected?.versions[selected.index]
-  return <Modal className="works-sheet" title={t('My works')} onClose={onClose}>
+  return <Modal className="works-sheet" title={onInsert ? t('Reference a work') : t('My works')} onClose={onClose}>
     <div className="sheet-body">
       <div className="works-tools">
         <label><Icon name="search" size={17} />
@@ -101,7 +107,7 @@ export default function WorksLibrary({ chat, onClose, onSource }: Props) {
       {error ? <p role="alert" className="chat-alert">{feedback(error)} <button onClick={() => {
         setError(''); setRevision(r => r + 1)
       }}>{t('Retry')}</button></p> : !items ? <p role="status">{t('Reading works…')}</p>
-        : !groups.length && !examples.length && <div className="works-empty">
+        : !groups.length && (onInsert || !examples.length) && <div className="works-empty">
           <Icon name="collection" size={36} />
           <p>{query.trim() ? t('No matching works.') : favorites ? t('No bookmarks yet.') :
             t('Your pages, code, maps and generated images will appear here. Bookmark any answer to keep it here too.')}</p>
@@ -122,14 +128,14 @@ export default function WorksLibrary({ chat, onClose, onSource }: Props) {
           </article>
         })}
       </div>
-      <div className="works-examples">
+      {!onInsert && <div className="works-examples">
         <div className="letter-tools"><strong>{t('Offline example')}</strong>
           <button onClick={() => setDemo({})}><Icon name="mail" size={15} />{t('Open the example')}</button>
         </div>
         {examples.map(id => <button className="example-link" key={id} onClick={() => setDemo({ start: id })}>
           <CatFace id={id} />{t('An afternoon at the bookstore')} · {cats[letterCats.indexOf(id)].name}<Icon name="right" size={14} />
         </button>)}
-      </div>
+      </div>}
     </div>
     {demo && <LetterDemo start={demo.start} temporary={false} onClose={() => { setDemo(undefined); setLetters(savedLetters()) }} />}
     {selected && current && <Modal className="preview-sheet" title={current.title} onClose={() => setSelected(undefined)}>
@@ -141,11 +147,11 @@ export default function WorksLibrary({ chat, onClose, onSource }: Props) {
           </option>)}
         </select>}
         {bookmark(current)}
-        <button className="config-button" onClick={() => onSource(current.chatId, current.nodeId)}>
+        {onSource && <button className="config-button" onClick={() => onSource(current.chatId, current.nodeId)}>
           <Icon name="back" size={15} />{t('Back to the source')}
-        </button>
+        </button>}
       </div>
-      <Preview key={selected.index} work={current} />
+      <Preview key={selected.index} work={current} onInsert={onInsert} />
     </Modal>}
   </Modal>
 }
