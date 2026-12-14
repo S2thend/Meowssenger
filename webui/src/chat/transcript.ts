@@ -2,6 +2,7 @@ import { userContent } from './attachments.ts'
 import type { AttachmentPart, Message, MessagePart } from './types.ts'
 import type { ModelSettings } from './settings'
 import type { SystemPrompt } from './systemPrompts'
+import { safeToolArguments, statusToolName } from './settingsRequests.ts'
 
 type Text = { type: 'text'; text: string }
 type ToolCall = { type: 'toolCall'; id: string; name: string; arguments: Record<string, unknown> }
@@ -25,7 +26,9 @@ export function recordMessage(message: Assistant | ToolResult, model: ModelSetti
       type: 'tool', created_time: message.timestamp,
       parts: [{ type: 'tool_output', payload: {
         tool_call_id: message.toolCallId, tool_name: message.toolName,
-        content: recall && !message.isError
+        content: message.toolName === statusToolName && !message.isError
+          ? [{ type: 'text', text: 'Settings status was available only during that reply.' }]
+          : recall && !message.isError
           ? [{ type: 'text', text: 'History results were available only during that reply.' }] : message.content,
         is_error: message.isError,
         // Keep exact geometry locally and out of the model's context on replay.
@@ -37,7 +40,7 @@ export function recordMessage(message: Assistant | ToolResult, model: ModelSetti
   const parts = message.content.map((block): MessagePart => {
     if (block.type === 'text') return { type: 'text', payload: { text: block.text } }
     if (block.type === 'toolCall') return { type: 'tool_call', payload: {
-      tool_call_id: block.id, tool_name: block.name, arguments: block.arguments,
+      tool_call_id: block.id, tool_name: block.name, arguments: safeToolArguments(block.name, block.arguments),
     } }
     return { type: 'metadata', source: source(model), payload: block }
   })
@@ -91,7 +94,7 @@ export function replayMessages(history: Message[], model: ModelSettings, pdfRefs
       if (part.type === 'metadata' && part.source === source(model)) content.push(part.payload)
       if (part.type === 'tool_call') {
         const call: ToolCall = { type: 'toolCall', id: part.payload.tool_call_id,
-          name: part.payload.tool_name, arguments: part.payload.arguments }
+          name: part.payload.tool_name, arguments: safeToolArguments(part.payload.tool_name, part.payload.arguments) }
         content.push(call)
         pending.set(call.id, call)
       }

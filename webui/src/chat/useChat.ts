@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { UploadProgress } from './upload-progress'
 import type { ReplyReader } from './useReplyAudio'
 import { prepareReply, streamReply } from './completions'
 import { useI18n } from '../i18n/useI18n'
 import { useSetting } from './settings'
+import { observeSettingsGrant, settingsGrant } from './settingsAccess'
+import type { SettingsRequest } from './settingsRequests'
 import { activePrompt, defaultPromptId, type SystemPrompt } from './systemPrompts'
 import { answerTurns, modelContext } from './answers'
 import { createDrafts } from './drafts'
@@ -18,12 +20,15 @@ import { emptyTree, updateBranch, indexNodes, newNode, openBranch, pathTo, type 
 import { errorMessage, newChatId, messageText, textParts, type AttachmentPart, type HistoryItem, type Project } from './types'
 
 type ReplyAudio = Pick<ReturnType<typeof import('./useReplyAudio').useReplyAudio>, 'onReplyStart' | 'stop'>
+export type LiveInteraction = { nodeId: string; grant: string; request: SettingsRequest }
 const keepPlayback = new DOMException('Voice input stopped generation', 'AbortError')
 
 export function useChat(audio: ReplyAudio) {
   const [id, setId] = useState(newChatId)
   const { locale } = useI18n()
   const prompts = useSetting('prompts')
+  const grant = useSyncExternalStore(observeSettingsGrant, settingsGrant)
+  const [interaction, setInteraction] = useState<LiveInteraction>()
   const [drafts] = useState(createDrafts)
   const [blankIds] = useState(() => new Map([['', id]]))
   const [pendingCats, setPendingCats] = useState(new Map<string, { catId: string; fresh: boolean; group: boolean }>())
@@ -154,6 +159,7 @@ export function useChat(audio: ReplyAudio) {
   }
 
   function stopRun(reason?: DOMException) {
+    setInteraction(undefined)
     active.current?.abort(reason)
     active.current = null
     setUploadProgress(null)
@@ -173,6 +179,7 @@ export function useChat(audio: ReplyAudio) {
     setFocus(undefined)
     const reader = callReader ?? audio.onReplyStart()
     const run = new AbortController()
+    setInteraction(undefined)
     setCompletedReply(null)
     active.current = run
     setBusy(true)
@@ -186,6 +193,7 @@ export function useChat(audio: ReplyAudio) {
       if (!prompts.record) throw new Error(prompts.error || 'Could not read settings from browser storage.')
       const setup = prepareReply({
         persona: speaker, locale, questionOnly, group, additionalInstructions: settings.additionalInstructions,
+        settingsGrant: !temporary && !callReader && grant ? grant : undefined,
       })
       const history = [...pathTo(indexNodes(current.current.nodes).byId, prompt.parentId), prompt]
       const isolated = modelContext(history, questionOnly).isolated
@@ -206,6 +214,7 @@ export function useChat(audio: ReplyAudio) {
         : { chatId: id, project: project && await chatProject(id, project) }
       run.signal.throwIfAborted()
       let first = true
+      let offered = false
       for await (const event of streamReply(history, run.signal, !temporary, report, setup, !!callReader, workspace)) {
         run.signal.throwIfAborted()
         answer = event.type === 'message' ? { ...answer, ...event.message }
@@ -223,7 +232,11 @@ export function useChat(audio: ReplyAudio) {
         if (first) { pickCat(); first = false }
         setForkPoint(null)
         if (event.type === 'message') {
-          if (event.naturalEnd) setCompletedReply(answer.id)
+          if (event.interaction && grant) {
+            offered = true
+            setInteraction({ nodeId: answer.id, grant, request: event.interaction })
+          }
+          if (event.naturalEnd && !offered) setCompletedReply(answer.id)
           answer = newNode(answer.id, 'bot', '')
         }
       }
@@ -405,6 +418,8 @@ export function useChat(audio: ReplyAudio) {
   }
 
   return {
+    assistance: !!grant, interaction: grant && interaction?.grant === grant && !busy ? interaction : undefined,
+    clearInteraction: () => setInteraction(undefined),
     drafts, prompts, persona, pickCat, pending, group, turns, answerAgain, context, bookmark, clearError: () => setError(''),
     project, projects, updateProject, removeProject, move, focus,
     id, messages, history, completedReply, busy, uploadProgress, loading: loading || availability === 'checking', error, send, edit, stop, select, remove,

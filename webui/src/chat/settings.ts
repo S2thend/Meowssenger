@@ -1,4 +1,4 @@
-import { readPreference as stored, writePreference } from './localUsers.ts'
+import { readPreference as stored, writePreference, type PreferenceGuard } from './localUsers.ts'
 import { useEffect, useState } from 'react'
 
 import { validatePluginSettings, withPluginDefaults } from '../plugins/index.ts'
@@ -239,7 +239,7 @@ function load<S extends Section>(section: S) {
   const value = readers[section]() as Sections[S]
   return { value, revision: stored(key(section)) }
 }
-export async function saveSetting<S extends Section>(section: S, input: Sections[S], expectedRevision: string | null) {
+export async function saveSetting<S extends Section>(section: S, input: Sections[S], expectedRevision: string | null, guard?: PreferenceGuard) {
   if (stored(key(section)) !== expectedRevision) throw new Error('Settings changed in another tab. Reload before saving.')
   const validators: { [K in Section]: (v: Sections[K]) => Sections[K] } = {
     model: validateModelPreferences, mcp: validateMcp, asr: validateAsr, tools: validatePluginSettings, prompts: validatePrompts,
@@ -247,7 +247,7 @@ export async function saveSetting<S extends Section>(section: S, input: Sections
   const value = validators[section](input)
   const name = key(section)
   const serialized = JSON.stringify(section === 'tools' ? { version: 2, plugins: value } : value)
-  const temporary = await writePreference(name, serialized, expectedRevision)
+  const temporary = await writePreference(name, serialized, expectedRevision, guard)
   return { value, revision: serialized, temporary }
 }
 

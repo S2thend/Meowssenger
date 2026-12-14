@@ -267,22 +267,39 @@ export function readPreference(name: string) {
   if (database) return null
   return temporarySettings.get(name) ?? null
 }
-export async function writePreference(name: string, value: string, expected?: string | null) {
+export type PreferenceGuard = { name: string; expected: string }
+type PreferenceEdit = { name: string; value: string; expected?: string | null }
+
+export function writePreference(name: string, value: string, expected?: string | null, guard?: PreferenceGuard) {
+  return writePreferences([{ name, value, expected }], guard)
+}
+
+// A confirmation can race with a revocation or another settings editor. Check
+// both the permission and all field revisions in the same write transaction.
+export async function writePreferences(edits: PreferenceEdit[], guard?: PreferenceGuard) {
+  function check(read: (name: string) => string | null) {
+    if (guard && read(guard.name) !== guard.expected) throw new Error('Settings assistance is no longer allowed.')
+    for (const { name, expected } of edits) {
+      if (expected !== undefined && read(name) !== expected) throw new Error('Settings changed in another tab. Reload before saving.')
+    }
+  }
   if (!session) {
     if (database) throw new Error(stale)
-    temporarySettings.set(name, value)
+    check(readPreference)
+    for (const { name, value } of edits) temporarySettings.set(name, value)
     return true
   }
   const current = session
   const prefs = await checked<Preferences>(current, [], 'readwrite', (record, tx, _watch, done) => {
     const latest = unpackSettings(current, record)
-    if (expected !== undefined && (latest[name] ?? null) !== expected) throw new Error('Settings changed in another tab. Reload before saving.')
-    latest[name] = value
+    check(name => latest[name] ?? null)
+    for (const { name, value } of edits) latest[name] = value
     tx.objectStore('users').put({ ...record, prefs: packSettings(current, latest) })
     done(latest)
   })
   if (current === session) {
-    current.prefs = prefs
+    if (guard) syncPreferences(current, prefs)
+    else current.prefs = prefs
     notify('settings', current.id)
   }
   return false
