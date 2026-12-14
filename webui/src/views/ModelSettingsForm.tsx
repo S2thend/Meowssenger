@@ -16,7 +16,7 @@ const keyPages: Record<ProviderId, string> = {
 }
 
 export default function ModelSettingsForm({ setting, panel, section, onSaved }: {
-  setting: Setting<'model'>; panel?: ModelPanel | 'first'; section?: 'voice' | 'model'; onSaved?: (notice: string) => void
+  setting: Setting<'model'>; panel?: ModelPanel | 'first'; section?: 'voice' | 'model'; onSaved?: (notice: string, tested: boolean) => void
 }) {
   const { t, feedback } = useI18n()
   const asr = useSetting('asr')
@@ -61,12 +61,7 @@ export default function ModelSettingsForm({ setting, panel, section, onSaved }: 
         }
       }
       if (test) {
-        try { await testModel(value, controller.signal) }
-        catch (cause) {
-          // A provider response may echo credentials. Never show it on the welcome screen.
-          if (panel === 'first') throw new Error('Connection failed. Check the provider, key and network, then try again.')
-          throw cause
-        }
+        await testModel(value, controller.signal)
         if (controller.signal.aborted) return
         if (action === 'test') setMessage('Model accepted the test request.')
       }
@@ -79,7 +74,7 @@ export default function ModelSettingsForm({ setting, panel, section, onSaved }: 
         const notice = saved.temporary ? 'Saved for this tab only. Browser storage is unavailable.'
           : panel === 'voice' ? 'Call settings saved. Tap the phone to start a call.' : 'Settings saved.'
         setMessage(notice)
-        onSaved?.(notice)
+        onSaved?.(notice, test)
       }
     } catch (cause) { if (!controller.signal.aborted) setMessage(errorMessage(cause)) }
     finally {
@@ -123,7 +118,7 @@ export default function ModelSettingsForm({ setting, panel, section, onSaved }: 
       {keyField}
       {message && !pending && <p role="alert">{feedback(message)}</p>}
       <button className="primary" value="connect" type="submit" aria-busy={!!pending}>
-        {pending === 'test' ? t('Contacting model…') : pending ? t('Saving…') : t('Connect and start chatting')}
+        {pending === 'test' ? t('Contacting model…') : pending ? t('Saving…') : t('Connect and chat')}
         {!pending && <Icon name="right" size={17} />}
       </button>
       <p className="first-privacy"><Icon name="lock" size={14} />

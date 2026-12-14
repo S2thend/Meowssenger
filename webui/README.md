@@ -6,7 +6,7 @@ The interface follows the browser language. Use **Settings → Appearance and pr
 
 ## Start with one text model key
 
-On a fresh profile, paste a personal API key for **DeepSeek** (default), **OpenAI** or **OpenRouter** and choose **Connect and start chatting**. The provider and model ID are preset. This sends one short test to the provider and may incur a charge. **Save without testing** skips the request. Custom connections show their URL and model ID fields. A local server can allow an empty key. Only use trusted devices. Passwordless profiles store preferences in plaintext.
+On a fresh profile, paste a personal API key for **DeepSeek** (default), **OpenAI** or **OpenRouter** and choose **Connect and chat**. The provider and model ID are preset. This sends one short test to the provider and may incur a charge. **Save without testing** skips the request. Custom connections show their URL and model ID fields. A local server can allow an empty key. Only use trusted devices. Passwordless profiles store preferences in plaintext.
 
 Choose **Try it first** to explore a sample invitation without a key. Its three replies, edits and comparisons are local. **Open workspace** takes you to user management and settings without a connection. Returning users with a configured model or existing work skip the welcome form.
 

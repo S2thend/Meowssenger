@@ -20,7 +20,7 @@
 .first-provider svg { flex: none; }
 .first-provider label svg { pointer-events: none; position: absolute; right: 4px; color: var(--ink); }
 .first-form .first-provider select { padding: 8px 23px 8px 0; border: 0; background: transparent; appearance: none; cursor: pointer; font-size: 16px; font-weight: 600; text-overflow: ellipsis; }
-.first-provider:has(a) label { max-width: 8.5em; }
+.first-provider:has(a) label { font-size: 16px; max-width: 8em; }
 .first-provider a { color: var(--accent); gap: 4px; flex: none; min-height: 44px; }
 .first-step button.primary { width: 100%; min-height: 48px; border-radius: 10px; font-size: 16px; }
 .first-form [role=alert] { color: var(--alert); overflow-wrap: anywhere; }
@@ -36,7 +36,8 @@
   .first-connection header .wordmark { font-size: 20px; }
   .first-connection header button { font-size: 13px; gap: 2px; }
   .first-step { padding-block: 20px 56px; }
-  .first-step:has(.skip-test) { padding-bottom: 27px; }
+  .skip-test, .first-form .first-provider select { min-height: 44px; }
+  .first-step:has(.skip-test) { padding-bottom: 15px; }
   .first-form { padding-block: 8px 16px; }
   .first-provider, .first-privacy { font-size: 12px; }
   .first-privacy { align-items: start; }

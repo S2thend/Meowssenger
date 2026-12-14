@@ -38,7 +38,7 @@ function ToolActivity({ label, errorLabel, children }: {
 }
 
 interface Props {
-  connected: boolean
+  firstConnection?: 'connected' | 'saved'
   onSettings: (tab: SettingsTab) => void
   panel?: ModelPanel
   setPanel: (panel?: ModelPanel) => void
@@ -53,7 +53,7 @@ interface Props {
   onDemo: () => void
 }
 
-export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat, onDemo, connected, panel, setPanel, onSettings }: Props) {
+export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat, onDemo, firstConnection, panel, setPanel, onSettings }: Props) {
   const { t, feedback, locale } = useI18n()
   const project = chat.project
   const { drafts, id } = chat
@@ -157,7 +157,7 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
         <p>{project.instructions || t('Add instructions or files to use across chats in this project.')}</p>
         {!!project.files.length && <div className="project-sources">{project.files.map(({ payload }) =>
           <span className="file-chip" key={payload.id}><Icon name="attach" size={13} /><span>{payload.name}</span></span>)}</div>}
-      </div> : <ChatWelcome connectedName={connected ? assistantName : undefined} />)}
+      </div> : <ChatWelcome name={assistantName} firstConnection={firstConnection} />)}
       {!welcome && <div className="message-scroll" ref={list} onScroll={event => {
         const element = event.currentTarget
         follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
@@ -248,7 +248,7 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
           <Icon name="history" size={16} />{t('Resume last chat')}<span>{resume.name}</span><Icon name="right" size={13} />
         </button>}
         {empty && <PromptSuggestions catId={chat.persona.id} onChoose={compose} />}
-        {empty && connected && !chat.assistance && <button className="assist-hint" onClick={() => setGuide(true)}>
+        {empty && firstConnection && !chat.assistance && <button className="assist-hint" onClick={() => setGuide(true)}>
           <Icon name="settings" size={15} />{t('Want help with voice or models? Let the cats guide you.')}
         </button>}
       </div>}

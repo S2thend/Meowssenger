@@ -165,8 +165,7 @@ function Model(props: ConnectionProps) {
     const next = assistedConnection(value, provider, id, key)
     validateModel(next)
     validateModelPreferences(next)
-    try { await testModel(next, signal) }
-    catch { throw new Error('Connection failed. Check the provider, key and network, then try again.') }
+    await testModel(next, signal)
     signal.throwIfAborted()
     return (await saveSetting('model', next, revision, guard)).temporary
   }

@@ -5,8 +5,8 @@ import deskCat from '../assets/desk-cat.webp'
 import ModelSettingsForm from './ModelSettingsForm'
 import './FirstConnection.css'
 
-export default function FirstConnection({ model, onConnected, onDemo, onSkip }: {
-  model: Setting<'model'>; onConnected: () => void; onDemo: () => void; onSkip: () => void
+export default function FirstConnection({ model, onSaved, onDemo, onSkip }: {
+  model: Setting<'model'>; onSaved: (tested: boolean) => void; onDemo: () => void; onSkip: () => void
 }) {
   const { t } = useI18n()
   return <main className="first-connection">
@@ -20,8 +20,8 @@ export default function FirstConnection({ model, onConnected, onDemo, onSkip }: 
         <h1>{t('One key.')}<br /><em>{t('Meet the cats.')}</em></h1>
         <img src={deskCat} width="640" height="476" alt="" />
       </div>
-      <p>{t('All you need to chat is one text model API key.')}</p>
-      <ModelSettingsForm setting={model} panel="first" onSaved={onConnected} />
+      <p>{t('Chat with one text model API key.')}</p>
+      <ModelSettingsForm setting={model} panel="first" onSaved={(_, tested) => onSaved(tested)} />
       <button className="first-demo" onClick={onDemo}>
         <Icon name="mail" size={17} />{t('Try it first')}<span>{t('No key needed')}</span>
       </button>

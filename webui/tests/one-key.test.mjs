@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { composerAsr, replyTts, speechPreferences, selectProvider, validateModel, saveSetting, readModel } from '../src/chat/settings.ts'
 import { runAgent } from '../src/chat/browser-agent.js'
+import { testModel } from '../src/chat/completions.ts'
 import { transcribeSpeech } from '../src/chat/speech.ts'
 import { streamingVoiceUrl } from '../src/chat/streaming-tts.ts'
 import { streamProviderSpeech } from '../src/chat/provider-speech.ts'
@@ -23,6 +24,36 @@ function replaceGlobal(t, name, value) {
     else delete globalThis[name]
   })
 }
+
+test('connection tests keep provider echoes out of the UI and give a local reason for the failure', async t => {
+  const input = preset('deepseek-official')
+  const signal = new AbortController().signal
+  let status
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.headers.Authorization, 'Bearer ' + apiKey)
+    assert.equal(url, input.baseUrl + '/chat/completions')
+    return Response.json({ error: { message: 'echo of secret ' + apiKey } }, { status })
+  })
+  for (const [code, hint] of [[401, /API key/], [402, /balance/], [403, /permissions/], [404, /model ID/],
+    [429, /quota/], [503, /unavailable/], [418, /Connection failed/]]) {
+    status = code
+    await assert.rejects(testModel(input, signal), error => {
+      assert.match(error.message, hint)
+      assert.doesNotMatch(error.message, /echo of secret|fixture-main-key/)
+      return true
+    })
+  }
+})
+
+test('connection tests preserve local input validation and cancellation', async t => {
+  const input = preset('openai-official')
+  const controller = new AbortController()
+  const network = t.mock.method(globalThis, 'fetch', async () => { throw new Error('unexpected') })
+  await assert.rejects(testModel({ ...input, apiKey: ' ' }, controller.signal), /Enter your OpenAI API key/)
+  controller.abort()
+  await assert.rejects(testModel(input, controller.signal), { name: 'AbortError' })
+  assert.equal(network.mock.callCount(), 0)
+})
 
 test('shared speech follows the selected provider without copying the model key into separate fields', async t => {
   let raw = null

@@ -34,7 +34,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
   const { t } = useI18n()
   const [dark, setDark] = useState(() => readPreference('meow-theme') === 'dark')
   const [settings, setSettings] = useState(false)
-  const [entry, setEntry] = useState<'start' | 'connected' | 'workspace'>('start')
+  const [entry, setEntry] = useState<'start' | 'saved' | 'connected' | 'workspace'>('start')
   const [tab, setTab] = useState<SettingsTab>('prompts')
   const [library, setLibrary] = useState<'demo' | 'works'>()
   const [panel, setPanel] = useState<ModelPanel>()
@@ -128,6 +128,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
   function openSettings(target: SettingsTab) {
     closeDrawer()
     chat.clearInteraction()
+    setEntry('workspace')
     setPanel(undefined)
     setTab(target)
     setSettings(true)
@@ -141,7 +142,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
   if (firstRun) return <div className="workspace-shell">
     {libraryDialog}
     {chat.availability !== 'checking' && <FirstConnection model={model} onSkip={() => setEntry('workspace')}
-      onDemo={() => setLibrary('demo')} onConnected={() => setEntry('connected')} />}
+      onDemo={() => setLibrary('demo')} onSaved={tested => setEntry(tested ? 'connected' : 'saved')} />}
   </div>
 
   const sidebar = {
@@ -221,7 +222,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
       <div className="workspace-main">
         <AppTopNavBar title={title} settings={settings} collapsed={collapsed}
           modelId={!settings && modelConfigured(model.record?.value) ? model.record?.value.id : undefined}
-          onModel={() => setPanel('switch')} busy={chat.busy}
+          onModel={() => { setEntry('workspace'); setPanel('switch') }} busy={chat.busy}
           onNew={!settings && !chat.temporary && sidebar.savedChatsAvailable ? sidebar.onNew : undefined}
           project={!settings ? chat.project?.name : undefined} onProject={() => { if (chat.project) openProject(chat.project.id) }}
           onWorkspace={() => settings ? setSettings(false) : chat.project && sidebar.onNew()} onSidebar={() => {
@@ -237,7 +238,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
           onTemporary={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onTemporary : undefined}
           onManageUser={user ? sidebar.onUser : undefined}
           onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView onDemo={() => setLibrary('demo')} avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
-          panel={panel} setPanel={setPanel} onSettings={openSettings} connected={entry === 'connected'} suggestion={suggestion}
+          panel={panel} setPanel={setPanel} onSettings={openSettings} suggestion={suggestion}
+          firstConnection={entry === 'connected' || entry === 'saved' ? entry : undefined}
           key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
     </div>
