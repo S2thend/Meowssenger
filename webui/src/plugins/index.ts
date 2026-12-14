@@ -1,4 +1,4 @@
-import { MapSources } from '../chat/map.ts'
+import type { MapSources } from '../chat/map.ts'
 import { world } from './world/index.ts'
 import { amap } from './amap/index.ts'
 import { currentPosition, locationPlugin } from './location/index.ts'
@@ -37,7 +37,9 @@ export function validatePluginSettings(input: PluginSettings): PluginSettings {
   return settings
 }
 
-export async function pluginTools(settings: PluginSettings, sources = new MapSources()) {
+// The agent supplies its per-reply map references. Reading plugin defaults on
+// the welcome screen must not pull in map parsing and schema validation.
+export async function pluginTools(settings: PluginSettings, sources?: MapSources) {
   const enabled = plugins.filter(plugin => {
     const config = settings[plugin.id]
     // Amap can be enabled before a key is entered. Keep live tools out of

@@ -3,8 +3,7 @@ import { UserDialog } from './components/LocalUsers'
 import { useI18n } from './i18n/useI18n'
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import './App.css'
-import SettingsView, { type SettingsTab } from './views/SettingsView'
-import ChatView from './views/ChatView'
+import type { SettingsTab } from './views/SettingsView'
 import FirstConnection from './views/FirstConnection'
 import ChatManager from './components/ChatManager'
 import ChatHistorySideBar, { CompactSidebar } from './components/ChatHistorySideBar'
@@ -21,6 +20,8 @@ import { useMcpStatus } from './chat/mcp'
 import './components/Conversation.css'
 import './components/Sheets.css'
 
+const ChatView = lazy(() => import('./views/ChatView'))
+const SettingsView = lazy(() => import('./views/SettingsView'))
 const LetterDemo = lazy(() => import('./components/LetterDemo'))
 const WorksLibrary = lazy(() => import('./components/WorksLibrary'))
 
@@ -55,9 +56,9 @@ export default function App({ user, onUserChanged, onSwitch }: {
   const hasDrafts = useSyncExternalStore(chat.drafts.subscribe, chat.drafts.hasAny)
   const tools = useSetting('tools')
   const suggestion = useAutoSuggest(chat, tools.record?.value.autoSuggest.enabled === true, model.revision)
-  const mcp = useMcpStatus()
   const firstRun = entry === 'start' && model.record && !modelConfigured(model.record.value)
     && !chat.error && !chat.history.length && !chat.projects.length && !chat.temporary && !chat.hasContent && !hasDrafts && !settings
+  const mcp = useMcpStatus(!firstRun)
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -233,14 +234,19 @@ export default function App({ user, onUserChanged, onSwitch }: {
           <p role="status"><strong>{chat.availability === 'unavailable' ? t('Chat storage unavailable. ') : t('Temporary chat. ')}</strong>{t('This tab holds one chat with no autosave. Export it manually before leaving or reloading.')}</p>
           <button className="config-button" onClick={() => setManaging(true)} disabled={!chat.hasContent}>{t('Export chat')}</button>
         </aside>}
-        {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={appearance} tools={tools} mcp={mcp} model={model} assistance={chat.assistance}
-          onManageChats={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onManage : undefined}
-          onTemporary={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onTemporary : undefined}
-          onManageUser={user ? sidebar.onUser : undefined}
-          onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView onDemo={() => setLibrary('demo')} avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
-          panel={panel} setPanel={setPanel} onSettings={openSettings} suggestion={suggestion}
-          firstConnection={entry === 'connected' || entry === 'saved' ? entry : undefined}
-          key={chat.id} chat={chat} model={model} audio={audio} />}
+        <Suspense fallback={<p role="status" className="workspace-loading">
+          {settings ? t('Loading settings…') : t('Loading conversation…')}
+        </p>}>
+          {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={appearance} tools={tools} mcp={mcp} model={model} assistance={chat.assistance}
+            onManageChats={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onManage : undefined}
+            onTemporary={!chat.temporary && sidebar.savedChatsAvailable ? sidebar.onTemporary : undefined}
+            onManageUser={user ? sidebar.onUser : undefined}
+            onTransfer={user ? () => setManagingUser('transfer') : undefined} /> :
+            <ChatView onDemo={() => setLibrary('demo')} avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
+              panel={panel} setPanel={setPanel} onSettings={openSettings} suggestion={suggestion}
+              firstConnection={entry === 'connected' || entry === 'saved' ? entry : undefined}
+              key={chat.id} chat={chat} model={model} audio={audio} />}
+        </Suspense>
       </div>
     </div>
   )

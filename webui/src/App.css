@@ -50,6 +50,7 @@ button:focus-visible, textarea:focus-visible, input:focus-visible, summary:focus
 }
 .workspace-shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 .workspace-main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.workspace-loading { margin: auto; color: var(--sub); }
 .desktop-sidebar { flex: 0 0 clamp(226px, 19vw, 272px); min-width: 0; }
 .compact-sidebar, .rail-bottom { display: flex; flex-direction: column; align-items: center; gap: 9px; }
 .compact-sidebar { flex: none; width: 66px; padding: 14px 0; border-right: 1px solid var(--line); background: var(--rail); overflow-y: auto; }
