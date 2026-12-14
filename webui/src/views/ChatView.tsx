@@ -35,6 +35,7 @@ function ToolActivity({ label, errorLabel, children }: {
 }
 
 interface Props {
+  connected: boolean
   avatar?: string
   chat: ReturnType<typeof useChat>
   model: Setting<'model'>
@@ -46,7 +47,7 @@ interface Props {
   onDemo: () => void
 }
 
-export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat, onDemo }: Props) {
+export default function ChatView({ avatar, chat, model, audio, suggestion, onEditProject, onSearchProject, onSelectChat, onDemo, connected }: Props) {
   const { t, feedback, locale } = useI18n()
   const project = chat.project
   const { drafts, id } = chat
@@ -149,7 +150,7 @@ export default function ChatView({ avatar, chat, model, audio, suggestion, onEdi
         <p>{project.instructions || t('Add instructions or files to use across chats in this project.')}</p>
         {!!project.files.length && <div className="project-sources">{project.files.map(({ payload }) =>
           <span className="file-chip" key={payload.id}><Icon name="attach" size={13} /><span>{payload.name}</span></span>)}</div>}
-      </div> : <ChatWelcome />)}
+      </div> : <ChatWelcome connectedName={connected ? assistantName : undefined} />)}
       {!welcome && <div className="message-scroll" ref={list} onScroll={event => {
         const element = event.currentTarget
         follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80

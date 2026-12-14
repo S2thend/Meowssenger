@@ -3,13 +3,20 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { testModel } from '../chat/completions'
 import { defaultMaxRoundsPerReply, selectProvider, speechPreferences, useSetting, validateModel, validateModelPreferences, type ModelSettings, type Setting } from '../chat/settings'
 import { imagePreferences, providerPreset, supportsImageQuality, type ImageSettings, type ProviderId } from '../chat/providers'
+import Icon from '../components/Icon'
 import SpeechSettingsFields from './SpeechSettingsFields'
 import { errorMessage } from '../chat/types'
 
 export type ModelPanel = 'connect' | 'switch' | 'voice'
 
+const keyPages: Record<ProviderId, string> = {
+  'deepseek-official': 'https://platform.deepseek.com/api_keys',
+  'openai-official': 'https://platform.openai.com/api-keys',
+  openrouter: 'https://openrouter.ai/keys',
+}
+
 export default function ModelSettingsForm({ setting, panel, onSaved }: {
-  setting: Setting<'model'>; panel?: ModelPanel; onSaved?: (notice: string) => void
+  setting: Setting<'model'>; panel?: ModelPanel | 'first'; onSaved?: (notice: string) => void
 }) {
   const { t, feedback } = useI18n()
   const asr = useSetting('asr')
@@ -34,7 +41,7 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (request.current) return
-    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
+    const action = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? (panel === 'first' ? 'connect' : 'save')
     const test = action === 'test' || action === 'connect'
     const controller = new AbortController()
     request.current = controller
@@ -49,7 +56,12 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
         }
       }
       if (test) {
-        await testModel(value, controller.signal)
+        try { await testModel(value, controller.signal) }
+        catch (cause) {
+          // A provider response may echo credentials. Never show it on the welcome screen.
+          if (panel === 'first') throw new Error('Connection failed. Check the provider, key and network, then try again.')
+          throw cause
+        }
         if (controller.signal.aborted) return
         if (action === 'test') setMessage('Model accepted the test request.')
       }
@@ -75,32 +87,56 @@ export default function ModelSettingsForm({ setting, panel, onSaved }: {
   </label>
   const showModel = !preset || panel === 'switch'
 
+  const provider = <select aria-label={t('API provider')} value={value.provider ?? value.api} onChange={e => {
+    update(selectProvider(value, e.target.value as ProviderId | ModelSettings['api']))
+  }}>
+    <option value="deepseek-official">{panel === 'first' ? 'DeepSeek' : t('DeepSeek Official')}</option>
+    <option value="openai-official">{panel === 'first' ? 'OpenAI' : t('OpenAI Official')}</option>
+    <option value="openrouter">OpenRouter</option>
+    <option value="openai-completions">{t('OpenAI-compatible · Chat Completions')}</option>
+    <option value="anthropic-messages">Anthropic · Messages</option>
+  </select>
+  const endpoint = !preset && <label>{t('API base URL')}
+    <input type="url" required value={value.baseUrl} onChange={e => update({ baseUrl: e.target.value, apiKey: '' })}
+      placeholder={value.api === 'anthropic-messages' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1'} />
+  </label>
+  const keyField = <input required={!!preset} type="password" autoComplete="new-password" spellCheck={false}
+    aria-label={t('API key')} value={value.apiKey} onFocus={e => e.target.select()} onChange={e => update({ apiKey: e.target.value })}
+    placeholder={preset ? t('{provider} API key', { provider: preset.name }) : t('Optional for local servers')} />
+
+  if (panel === 'first') return <form className="first-form" noValidate onSubmit={submit}>
+    <fieldset className="config-fields" disabled={!!pending}>
+      <div className="first-provider">
+        <label>{provider}<Icon name="down" size={15} /></label>
+        {preset && value.provider && <a href={keyPages[value.provider]} target="_blank" rel="noreferrer">
+          {t('Get an API key')}<Icon name="external" size={14} />
+        </a>}
+      </div>
+      {endpoint}
+      {!preset && modelField}
+      {keyField}
+      {message && !pending && <p role="alert">{feedback(message)}</p>}
+      <button className="primary" value="connect" type="submit" aria-busy={!!pending}>
+        {pending === 'test' ? t('Contacting model…') : pending ? t('Saving…') : t('Connect and start chatting')}
+        {!pending && <Icon name="right" size={17} />}
+      </button>
+      <p className="first-privacy"><Icon name="lock" size={14} />
+        {t('Stored on this device. The test goes to your provider and may cost money.')}</p>
+      {(!preset || value.apiKey.trim()) && <button className="skip-test" type="submit" value="save">{t('Save without testing')}</button>}
+    </fieldset>
+  </form>
+
   return <form className="model-form" noValidate onSubmit={submit}>
     <fieldset disabled={pending !== null}>
       <section className="settings-card" aria-labelledby="model-heading">
         <h2 id="model-heading" className={panel ? 'sr-only' : undefined}>{t('Model API')}</h2>
         {panel && <p>{panel === 'switch' && t('Switching models affects all chats for this user.')} {t('Your draft stays here until you send it.')}</p>}
         <fieldset className="config-fields" disabled={pending !== null}>
-          <label>{t('API provider')}
-            <select value={value.provider ?? value.api} onChange={e => {
-              update(selectProvider(value, e.target.value as ProviderId | ModelSettings['api']))
-            }}>
-              <option value="deepseek-official">{t('DeepSeek Official')}</option>
-              <option value="openai-official">{t('OpenAI Official')}</option>
-              <option value="openrouter">OpenRouter</option>
-              <option value="openai-completions">{t('OpenAI-compatible · Chat Completions')}</option>
-              <option value="anthropic-messages">Anthropic · Messages</option>
-            </select>
-          </label>
+          <label>{t('API provider')}{provider}</label>
           {value.provider !== setting.record?.value.provider && setting.record?.value.apiKey && <p>{t('Changing the provider clears the model key for a different endpoint. Recheck shared voice and image settings.')}</p>}
-          {!preset && <label>{t('API base URL')} <input type="url" required value={value.baseUrl} onChange={e => update({ baseUrl: e.target.value, ...(value.apiKey && value.apiKey === setting.record?.value.apiKey && value.baseUrl === setting.record.value.baseUrl ? { apiKey: '' } : {}) })}
-              placeholder={value.api === 'anthropic-messages' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1'} />
-          </label>}
+          {endpoint}
           {showModel && modelField}
-          <label>{t('API key')}
-            <input required={!!preset} type="password" autoComplete="new-password" spellCheck={false} value={value.apiKey}
-              onFocus={e => e.target.select()} onChange={e => update({ apiKey: e.target.value })} placeholder={preset ? t('{provider} API key', { provider: preset.name }) : t('Optional for local servers')} />
-          </label>
+          <label>{t('API key')}{keyField}</label>
           <details className="config-disclosure">
             <summary>{t('Advanced settings')}{!showModel && <span>{value.id}</span>}</summary>
             <div className="config-fields">

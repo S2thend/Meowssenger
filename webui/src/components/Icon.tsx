@@ -1,4 +1,5 @@
 const paths = {
+  external: 'M14 4h6v6m0-6L9 15M10 5H4v15h15v-6',
   collection: 'M4 4v16M8 4v16M12 6v14M16 4l5 15M3 20h11',
   bookmark: 'M6 4h12v17l-6-4-6 4z',
   compare: 'M3 5h7v14H3zM14 5h7v14h-7z',

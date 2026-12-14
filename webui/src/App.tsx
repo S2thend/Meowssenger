@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import './App.css'
 import SettingsView, { type SettingsTab } from './views/SettingsView'
 import ChatView from './views/ChatView'
+import FirstConnection from './views/FirstConnection'
 import ChatManager from './components/ChatManager'
 import ChatHistorySideBar from './components/ChatHistorySideBar'
 import AppTopNavBar, { Appearance } from './components/AppTopNavBar'
@@ -14,7 +15,7 @@ import { HistorySearch, MoveChat, ProjectEditor } from './components/ProjectDial
 import type { HistoryItem, Project } from './chat/types'
 
 import { useReplyAudio } from './chat/useReplyAudio'
-import { replyTts, useSetting } from './chat/settings'
+import { modelConfigured, replyTts, useSetting } from './chat/settings'
 import { useMcpStatus } from './chat/mcp'
 import './components/Conversation.css'
 import './components/Sheets.css'
@@ -32,6 +33,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
   const { t } = useI18n()
   const [dark, setDark] = useState(() => readPreference('meow-theme') === 'dark')
   const [settings, setSettings] = useState(false)
+  const [entry, setEntry] = useState<'start' | 'connected' | 'workspace'>('start')
   const [tab, setTab] = useState<SettingsTab>('model')
   const [library, setLibrary] = useState<'demo' | 'works'>()
   const [collapsed, setCollapsed] = useState(false)
@@ -52,6 +54,8 @@ export default function App({ user, onUserChanged, onSwitch }: {
   const tools = useSetting('tools')
   const suggestion = useAutoSuggest(chat, tools.record?.value.autoSuggest.enabled === true, model.revision)
   const mcp = useMcpStatus()
+  const firstRun = entry === 'start' && model.record && !modelConfigured(model.record.value)
+    && !chat.error && !chat.history.length && !chat.projects.length && !chat.temporary && !chat.hasContent && !hasDrafts && !settings
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -86,7 +90,7 @@ export default function App({ user, onUserChanged, onSwitch }: {
   }, [chatToDelete])
 
   useEffect(() => {
-    if (chat.availability !== 'available' || chat.temporary) return
+    if (chat.availability !== 'available' || chat.temporary || firstRun) return
     function find(event: KeyboardEvent) {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return
       event.preventDefault()
@@ -94,10 +98,11 @@ export default function App({ user, onUserChanged, onSwitch }: {
     }
     window.addEventListener('keydown', find)
     return () => window.removeEventListener('keydown', find)
-  }, [chat.availability, chat.temporary, chat.project?.id])
+  }, [chat.availability, chat.temporary, chat.project?.id, firstRun])
 
   function closeDrawer() { drawer.current?.close() }
   function openChat(target: Destination) {
+    setEntry('workspace')
     if (target.mode === 'users') { chat.stop(); onSwitch(); return }
     if (target.mode === 'temporary') chat.startTemporary()
     else void chat.select(target.id, target.projectId, target.nodeId)
@@ -148,6 +153,9 @@ export default function App({ user, onUserChanged, onSwitch }: {
         {library === 'works' && <WorksLibrary chat={chat} onClose={() => setLibrary(undefined)}
           onSource={(id, nodeId) => { setLibrary(undefined); requestChat({ mode: 'saved', id, nodeId }) }} />}
       </Suspense>
+      {firstRun ? chat.availability === 'checking' ? null :
+        <FirstConnection model={model} onSkip={() => setEntry('workspace')}
+          onDemo={() => setLibrary('demo')} onConnected={() => setEntry('connected')} /> : <>
       {!collapsed && <div className="desktop-sidebar"><ChatHistorySideBar {...sidebar} onCollapse={() => setCollapsed(true)} /></div>}
       <dialog ref={drawer} className="mobile-drawer" aria-label={t('Workspace navigation')} onClose={() => setDrawerOpen(false)}
         onClick={event => { if (event.target === event.currentTarget) closeDrawer() }}>
@@ -209,8 +217,9 @@ export default function App({ user, onUserChanged, onSwitch }: {
         {settings ? <SettingsView key={settingsRevision} tab={tab} setTab={setTab} appearance={!user ? appearance : undefined} tools={tools} mcp={mcp} model={model}
           onManageUser={user ? sidebar.onUser : undefined}
           onTransfer={user ? () => setManagingUser('transfer') : undefined} /> : <ChatView onDemo={() => setLibrary('demo')} avatar={user?.avatar} onEditProject={editProject} onSearchProject={search} onSelectChat={sidebar.onSelect}
-          suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
+          connected={entry === 'connected'} suggestion={suggestion} key={chat.id} chat={chat} model={model} audio={audio} />}
       </div>
+      </>}
     </div>
   )
 }

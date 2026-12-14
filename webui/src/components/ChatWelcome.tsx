@@ -20,11 +20,14 @@ const creative: Starter[] = [
   { label: 'Give me a riddle', icon: 'cat', prompt: 'Give me a playful riddle and let me guess the answer.' },
 ]
 
-export default function ChatWelcome() {
+export default function ChatWelcome({ connectedName }: { connectedName?: string }) {
   const { t } = useI18n()
   return (
-    <div className="welcome-heading">
-      <h1><span>{t('What shall we')}</span><br /><em>{t('work on?')}</em></h1>
+    <div className={'welcome-heading' + (connectedName ? ' connected' : '')}>
+      {connectedName ? <div role="status">
+        <h1>{t('Hello, I’m {name}!', { name: connectedName })}</h1>
+        <p>{t('We’re connected. Write a message or pick another cat to join in.')}</p>
+      </div> : <h1><span>{t('What shall we')}</span><br /><em>{t('work on?')}</em></h1>}
       <img src={deskCat} width="640" height="476" alt="" className="desk-cat" />
     </div>
   )

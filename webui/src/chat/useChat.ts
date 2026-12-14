@@ -108,8 +108,8 @@ export function useChat(audio: ReplyAudio) {
       try {
         await checkHistoryStorage()
         if (!mounted) return
-        setAvailability('available')
         await refresh(true)
+        if (mounted) setAvailability('available')
       } catch {
         if (!mounted) return
         setAvailability('unavailable')

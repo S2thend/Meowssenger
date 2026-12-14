@@ -12,6 +12,10 @@
 .cat-face .cat-mouth { opacity: 0; }
 
 /* Home and composer */
+.welcome-heading.connected { align-items: center; }
+.welcome-heading.connected h1 { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; font-size: min(7cqw, 56px); color: var(--accent); }
+.welcome-heading.connected p { font-size: clamp(13px, 3.1cqw, 16px); color: var(--sub); margin-top: 12px; text-wrap: pretty; }
+.welcome-heading.connected img { flex: none; }
 .home-actions { min-width: 0; padding-top: 2px; min-height: 54px; }
 .home-actions[data-resume=true] { min-height: 96px; }
 .onboarding, .onboarding button, .resume-chat, .isolation-notice, .composer-notice {
